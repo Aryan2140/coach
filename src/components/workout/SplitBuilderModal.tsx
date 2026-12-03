@@ -230,8 +230,8 @@ function SortableExerciseRow({
             </label>
             <input
               type="number"
-              step="0.25"
-              min="0.25"
+              step="any"
+              min="0.01"
               value={displayStep}
               onChange={(e) => {
                 const raw = Math.max(0.25, Number(e.target.value) || 0.25);
@@ -528,7 +528,7 @@ export function SplitBuilderModal({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4"
+        className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4"
       >
         <motion.div
           initial={{ y: 36, opacity: 0 }}

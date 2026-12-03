@@ -25,6 +25,11 @@ export function getTodayIsoDate(): string {
   return `${y}-${m}-${d}`;
 }
 
+export function getLookbackIsoDate(daysBack: number): string {
+  const ms = Date.now() - Math.max(0, daysBack) * 86_400_000;
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
 export function isSplitScheduledOnDate(
   split: Pick<
     Split,

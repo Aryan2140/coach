@@ -1,5 +1,6 @@
 import React, { Suspense } from 'react';
 import { PreferencesProvider } from '@/components/providers/PreferencesProvider';
+import { QuickActionProvider } from '@/components/providers/QuickActionProvider';
 import { requireAuthenticatedContext } from '@/lib/session-data';
 
 async function AuthenticatedSessionWrapper({
@@ -11,7 +12,7 @@ async function AuthenticatedSessionWrapper({
 
   return (
     <PreferencesProvider initialProfile={profile} initialPreferences={preferences}>
-      {children}
+      <QuickActionProvider>{children}</QuickActionProvider>
     </PreferencesProvider>
   );
 }

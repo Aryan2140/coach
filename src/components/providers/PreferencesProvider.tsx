@@ -9,6 +9,12 @@ interface PreferencesContextValue {
   preferences: UserPreferences;
   isSaving: boolean;
   saveError: string | null;
+  sessionMode: 'regular' | 'short';
+  setSessionMode: (mode: 'regular' | 'short') => void;
+  activeSplitOverrideId: string | null;
+  setActiveSplitOverrideId: (splitId: string | null) => void;
+  activeWorkoutLogId: string | null;
+  setActiveWorkoutLogId: (workoutLogId: string | null) => void;
   updatePreferences: (patch: Partial<UserPreferences>) => Promise<void>;
   toggleMassUnit: (unit: 'kg' | 'lbs') => Promise<void>;
   toggleEnergyUnit: (unit: 'kcal' | 'kj') => Promise<void>;
@@ -49,14 +55,14 @@ export function PreferencesProvider({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  const [sessionMode, setSessionMode] = useState<'regular' | 'short'>('regular');
+  const [activeSplitOverrideId, setActiveSplitOverrideId] = useState<string | null>(null);
+  const [activeWorkoutLogId, setActiveWorkoutLogId] = useState<string | null>(null);
+
   const updatePreferences = useCallback(
     async (patch: Partial<UserPreferences>) => {
       setSaveError(null);
-      let nextState: UserPreferences | null = null;
-      setPreferences((prev) => {
-        nextState = { ...prev, ...patch };
-        return nextState;
-      });
+      setPreferences((prev) => ({ ...prev, ...patch }));
 
       if (!initialPreferences?.user_id && !preferences.user_id) return;
 
@@ -88,7 +94,6 @@ export function PreferencesProvider({
       const nextKg = unit === 'kg' ? !preferences.show_kg : preferences.show_kg;
       const nextLbs = unit === 'lbs' ? !preferences.show_lbs : preferences.show_lbs;
 
-      // Ensure at least one unit remains visible; if user turns off the sole active unit, flip to the other.
       const finalKg = !nextKg && !nextLbs ? unit !== 'kg' : nextKg;
       const finalLbs = !nextKg && !nextLbs ? unit !== 'lbs' : nextLbs;
       const primary_mass_unit: 'kg' | 'lbs' =
@@ -136,6 +141,12 @@ export function PreferencesProvider({
       preferences,
       isSaving,
       saveError,
+      sessionMode,
+      setSessionMode,
+      activeSplitOverrideId,
+      setActiveSplitOverrideId,
+      activeWorkoutLogId,
+      setActiveWorkoutLogId,
       updatePreferences,
       toggleMassUnit,
       toggleEnergyUnit,
@@ -145,6 +156,9 @@ export function PreferencesProvider({
       preferences,
       isSaving,
       saveError,
+      sessionMode,
+      activeSplitOverrideId,
+      activeWorkoutLogId,
       updatePreferences,
       toggleMassUnit,
       toggleEnergyUnit,

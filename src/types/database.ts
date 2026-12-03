@@ -177,6 +177,38 @@ export interface Meal {
   updated_at: string;
 }
 
+export interface MealIngredient {
+  id: string;
+  user_id: string;
+  meal_id: string;
+  food_item_id: string;
+  quantity: number;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface MealSchedule {
+  id: string;
+  user_id: string;
+  meal_id: string;
+  recurrence_type: 'daily' | 'weekdays' | 'interval_days';
+  weekdays: number[];
+  interval_value: number;
+  anchor_date: string;
+  scheduled_time: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MacroTotals {
+  energy_kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  micros: Record<string, number>;
+}
+
 export interface NutritionLog {
   id: string;
   user_id: string;
