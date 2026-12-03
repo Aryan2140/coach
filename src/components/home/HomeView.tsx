@@ -17,12 +17,14 @@ import {
 import { AppShell } from '@/components/shell/AppShell';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
+import { accentHex } from '@/components/nutrition/NutritionSettingsPanel';
 import { createClient } from '@/lib/supabase/client';
 import { subscribeAppDataUpdated } from '@/lib/events';
 import {
   aggregateDailyNutrition,
   computeRemainingMacros,
   formatTimeShort,
+  getResolvedMacroTargets,
   getScheduledMealsForDate,
   MEAL_SLOT_LABELS,
   type ScheduledMealItem,
@@ -224,10 +226,15 @@ export function HomeView({
     [nutritionLogs, todayIso]
   );
 
+  const resolvedTargets = useMemo(
+    () => getResolvedMacroTargets(preferences, todayIso),
+    [preferences, todayIso]
+  );
+
   const totals = useMemo(() => aggregateDailyNutrition(todayLogs), [todayLogs]);
   const remaining = useMemo(
-    () => computeRemainingMacros(totals, preferences),
-    [preferences, totals]
+    () => computeRemainingMacros(totals, preferences, todayIso),
+    [preferences, todayIso, totals]
   );
 
   const foodById = useMemo(
@@ -327,10 +334,10 @@ export function HomeView({
   };
 
   const energyPct =
-    preferences.daily_energy_target_kcal > 0
+    resolvedTargets.energy_kcal > 0
       ? Math.min(
           100,
-          Math.round((totals.energy_kcal / preferences.daily_energy_target_kcal) * 100)
+          Math.round((totals.energy_kcal / resolvedTargets.energy_kcal) * 100)
         )
       : 0;
 
@@ -339,7 +346,7 @@ export function HomeView({
       key: 'protein',
       label: 'Protein',
       val: totals.protein_g,
-      target: preferences.daily_protein_target_g,
+      target: resolvedTargets.protein_g,
       unit: 'g',
       color: '#00E5FF',
     },
@@ -347,7 +354,7 @@ export function HomeView({
       key: 'carbs',
       label: 'Carbs',
       val: totals.carbs_g,
-      target: preferences.daily_carbs_target_g,
+      target: resolvedTargets.carbs_g,
       unit: 'g',
       color: '#B8FF3B',
     },
@@ -355,7 +362,7 @@ export function HomeView({
       key: 'fat',
       label: 'Fat',
       val: totals.fat_g,
-      target: preferences.daily_fat_target_g,
+      target: resolvedTargets.fat_g,
       unit: 'g',
       color: '#FF5A5F',
     },
@@ -363,16 +370,9 @@ export function HomeView({
       key: def.key,
       label: def.label,
       val: totals.micros[def.key] ?? 0,
-      target: def.target,
+      target: resolvedTargets.custom_targets[def.key] ?? def.target,
       unit: def.unit,
-      color:
-        def.color === 'cyan'
-          ? '#00E5FF'
-          : def.color === 'lime'
-          ? '#B8FF3B'
-          : def.color === 'coral'
-          ? '#FF5A5F'
-          : '#9D6BFF',
+      color: accentHex(def.color),
     })),
   ];
 
@@ -503,13 +503,21 @@ export function HomeView({
           className="rounded-2xl bg-[#141418] border border-white/[0.08] p-3 space-y-2"
         >
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-[#FF5A5F]" />
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Flame className="w-3.5 h-3.5 text-[#FF5A5F] shrink-0" />
               <span className="text-[10px] font-mono uppercase tracking-wider text-[#8E8E98]">
                 Daily Macros
               </span>
+              {resolvedTargets.profileName && (
+                <span
+                  className="px-1.5 py-0.5 rounded text-[9px] font-mono uppercase truncate border border-white/[0.10]"
+                  style={{ color: accentHex(resolvedTargets.profileColor) }}
+                >
+                  {resolvedTargets.profileName}
+                </span>
+              )}
             </div>
-            <div className="text-[11px] font-mono text-[#8E8E98] flex items-baseline gap-1">
+            <div className="text-[11px] font-mono text-[#8E8E98] flex items-baseline gap-1 shrink-0">
               <UnitDisplay
                 type="energy"
                 value={totals.energy_kcal}
@@ -519,7 +527,7 @@ export function HomeView({
               <span>/</span>
               <UnitDisplay
                 type="energy"
-                value={preferences.daily_energy_target_kcal}
+                value={resolvedTargets.energy_kcal}
                 primaryClassName="text-[11px] font-mono text-[#8E8E98] tabular-nums"
                 secondaryClassName="text-[10px] font-mono text-[#8E8E98]/80 tabular-nums"
               />

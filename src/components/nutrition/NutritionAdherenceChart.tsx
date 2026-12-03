@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
-import { buildAdherenceSeries } from '@/lib/nutrition';
+import { buildAdherenceSeries, getResolvedMacroTargets } from '@/lib/nutrition';
 import { getTodayIsoDate } from '@/lib/schedule';
 import type { NutritionLog } from '@/types/database';
 
@@ -22,27 +22,18 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
       buildAdherenceSeries(
         logs,
         days,
-        {
-          energy_kcal: Number(preferences.daily_energy_target_kcal) || 2400,
-          protein_g: Number(preferences.daily_protein_target_g) || 180,
-          carbs_g: Number(preferences.daily_carbs_target_g) || 250,
-          fat_g: Number(preferences.daily_fat_target_g) || 70,
-        },
+        (dateStr) => getResolvedMacroTargets(preferences, dateStr),
         todayStr
       ),
-    [
-      days,
-      logs,
-      preferences.daily_carbs_target_g,
-      preferences.daily_energy_target_kcal,
-      preferences.daily_fat_target_g,
-      preferences.daily_protein_target_g,
-      todayStr,
-    ]
+    [days, logs, preferences, todayStr]
   );
 
   const activeIdx = selectedIndex !== null && series[selectedIndex] ? selectedIndex : series.length - 1;
   const activePoint = series[activeIdx];
+  const activeDayTargets = getResolvedMacroTargets(
+    preferences,
+    activePoint?.date ?? todayStr
+  );
 
   const getMetricVal = (pt: (typeof series)[number]) =>
     metric === 'energy'
@@ -64,12 +55,12 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
 
   const targetVal =
     metric === 'energy'
-      ? Number(preferences.daily_energy_target_kcal) || 2400
+      ? activeDayTargets.energy_kcal || 2400
       : metric === 'protein'
-      ? Number(preferences.daily_protein_target_g) || 180
+      ? activeDayTargets.protein_g || 180
       : metric === 'carbs'
-      ? Number(preferences.daily_carbs_target_g) || 250
-      : Number(preferences.daily_fat_target_g) || 70;
+      ? activeDayTargets.carbs_g || 250
+      : activeDayTargets.fat_g || 70;
 
   const maxY = Math.max(
     targetVal * 1.2,

@@ -19,6 +19,23 @@ export interface CustomNutrientDefinition {
   color: AccentColor;
 }
 
+export interface MacroProfile {
+  id: string;
+  name: string;
+  color: AccentColor;
+  energy_kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  custom_targets?: Record<string, number>;
+}
+
+export interface MacroScheduleConfig {
+  profiles: MacroProfile[];
+  weekday_profile_ids: Record<string, string>;
+  date_profile_ids: Record<string, string>;
+}
+
 export interface Profile {
   id: string;
   username: string;
@@ -41,6 +58,7 @@ export interface UserPreferences {
   daily_carbs_target_g: number;
   daily_fat_target_g: number;
   custom_nutrients: CustomNutrientDefinition[];
+  macro_schedule?: MacroScheduleConfig;
   created_at: string;
   updated_at: string;
 }

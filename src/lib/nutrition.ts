@@ -42,6 +42,10 @@ export function formatTimeShort(timeStr: string | null | undefined): string {
   return timeStr.slice(0, 5);
 }
 
+export function generateMacroProfileId(): string {
+  return `mp_${Date.now()}`;
+}
+
 export function computeMealTotals(
   ingredients: Array<{ quantity: number; foodItem: FoodItem }>
 ): MacroTotals {
@@ -236,6 +240,99 @@ export function aggregateDailyNutrition(logs: NutritionLog[]): MacroTotals {
   };
 }
 
+export interface ResolvedMacroTargets {
+  profileId: string | null;
+  profileName: string | null;
+  profileColor: UserPreferences['macro_schedule'] extends undefined
+    ? never
+    : NonNullable<UserPreferences['macro_schedule']>['profiles'][number]['color'] | null;
+  isDateOverride: boolean;
+  energy_kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  custom_targets: Record<string, number>;
+}
+
+export function normalizeMacroSchedule(
+  raw?: UserPreferences['macro_schedule'] | null
+): NonNullable<UserPreferences['macro_schedule']> {
+  return {
+    profiles: Array.isArray(raw?.profiles) ? raw.profiles : [],
+    weekday_profile_ids:
+      raw?.weekday_profile_ids && typeof raw.weekday_profile_ids === 'object'
+        ? raw.weekday_profile_ids
+        : {},
+    date_profile_ids:
+      raw?.date_profile_ids && typeof raw.date_profile_ids === 'object'
+        ? raw.date_profile_ids
+        : {},
+  };
+}
+
+export function getResolvedMacroTargets(
+  preferences: Pick<
+    UserPreferences,
+    | 'daily_energy_target_kcal'
+    | 'daily_protein_target_g'
+    | 'daily_carbs_target_g'
+    | 'daily_fat_target_g'
+    | 'custom_nutrients'
+    | 'macro_schedule'
+  >,
+  dateStr: string
+): ResolvedMacroTargets {
+  const schedule = normalizeMacroSchedule(preferences.macro_schedule);
+  const customDefaults: Record<string, number> = {};
+  for (const def of preferences.custom_nutrients ?? []) {
+    customDefaults[def.key] = Number(def.target) || 0;
+  }
+
+  const dateOverrideId = schedule.date_profile_ids[dateStr];
+  const dayOfWeek = String(new Date(parseIsoDateUtc(dateStr)).getUTCDay());
+  const weekdayProfileId = schedule.weekday_profile_ids[dayOfWeek];
+
+  const chosenId = dateOverrideId || weekdayProfileId || null;
+  const profile = chosenId
+    ? schedule.profiles.find((p) => p.id === chosenId) ?? null
+    : null;
+
+  if (!profile) {
+    return {
+      profileId: null,
+      profileName: null,
+      profileColor: null,
+      isDateOverride: false,
+      energy_kcal: Number(preferences.daily_energy_target_kcal) || 0,
+      protein_g: Number(preferences.daily_protein_target_g) || 0,
+      carbs_g: Number(preferences.daily_carbs_target_g) || 0,
+      fat_g: Number(preferences.daily_fat_target_g) || 0,
+      custom_targets: customDefaults,
+    };
+  }
+
+  const mergedCustom: Record<string, number> = { ...customDefaults };
+  if (profile.custom_targets) {
+    for (const [k, v] of Object.entries(profile.custom_targets)) {
+      if (Number.isFinite(Number(v))) {
+        mergedCustom[k] = Number(v);
+      }
+    }
+  }
+
+  return {
+    profileId: profile.id,
+    profileName: profile.name,
+    profileColor: profile.color,
+    isDateOverride: Boolean(dateOverrideId && dateOverrideId === profile.id),
+    energy_kcal: Number(profile.energy_kcal) || 0,
+    protein_g: Number(profile.protein_g) || 0,
+    carbs_g: Number(profile.carbs_g) || 0,
+    fat_g: Number(profile.fat_g) || 0,
+    custom_targets: mergedCustom,
+  };
+}
+
 export interface RemainingMacrosResult {
   energy_kcal: number;
   protein_g: number;
@@ -261,11 +358,25 @@ export function computeRemainingMacros(
     | 'daily_carbs_target_g'
     | 'daily_fat_target_g'
     | 'custom_nutrients'
-  >
+    | 'macro_schedule'
+  >,
+  dateStr?: string
 ): RemainingMacrosResult {
+  const resolved = dateStr
+    ? getResolvedMacroTargets(preferences, dateStr)
+    : {
+        energy_kcal: Number(preferences.daily_energy_target_kcal) || 0,
+        protein_g: Number(preferences.daily_protein_target_g) || 0,
+        carbs_g: Number(preferences.daily_carbs_target_g) || 0,
+        fat_g: Number(preferences.daily_fat_target_g) || 0,
+        custom_targets: Object.fromEntries(
+          (preferences.custom_nutrients ?? []).map((def) => [def.key, Number(def.target) || 0])
+        ),
+      };
+
   const custom = (preferences.custom_nutrients ?? []).map((def) => {
     const consumed = round2(totals.micros[def.key] ?? 0);
-    const target = Number(def.target) || 0;
+    const target = Number(resolved.custom_targets[def.key] ?? def.target) || 0;
     return {
       key: def.key,
       label: def.label,
@@ -278,10 +389,10 @@ export function computeRemainingMacros(
   });
 
   return {
-    energy_kcal: round2((Number(preferences.daily_energy_target_kcal) || 0) - totals.energy_kcal),
-    protein_g: round2((Number(preferences.daily_protein_target_g) || 0) - totals.protein_g),
-    carbs_g: round2((Number(preferences.daily_carbs_target_g) || 0) - totals.carbs_g),
-    fat_g: round2((Number(preferences.daily_fat_target_g) || 0) - totals.fat_g),
+    energy_kcal: round2(resolved.energy_kcal - totals.energy_kcal),
+    protein_g: round2(resolved.protein_g - totals.protein_g),
+    carbs_g: round2(resolved.carbs_g - totals.carbs_g),
+    fat_g: round2(resolved.fat_g - totals.fat_g),
     custom,
   };
 }
@@ -308,15 +419,24 @@ function addDaysIso(dateStr: string, deltaDays: number): string {
   return `${y}-${m}-${d}`;
 }
 
+export type AdherenceTargetInput =
+  | {
+      energy_kcal: number;
+      protein_g: number;
+      carbs_g: number;
+      fat_g: number;
+    }
+  | ((dateStr: string) => {
+      energy_kcal: number;
+      protein_g: number;
+      carbs_g: number;
+      fat_g: number;
+    });
+
 export function buildAdherenceSeries(
   logs: NutritionLog[],
   days: 7 | 14 | 30,
-  targets: {
-    energy_kcal: number;
-    protein_g: number;
-    carbs_g: number;
-    fat_g: number;
-  },
+  targetsOrResolver: AdherenceTargetInput,
   endDateStr: string
 ): AdherencePoint[] {
   const byDate = new Map<string, NutritionLog[]>();
@@ -337,6 +457,9 @@ export function buildAdherenceSeries(
         ? dt.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }).slice(0, 2)
         : `${dt.getUTCMonth() + 1}/${dt.getUTCDate()}`;
 
+    const dayTargets =
+      typeof targetsOrResolver === 'function' ? targetsOrResolver(date) : targetsOrResolver;
+
     const pct = (val: number, target: number) =>
       target > 0 ? Math.round((val / target) * 100) : 0;
 
@@ -347,10 +470,10 @@ export function buildAdherenceSeries(
       protein_g: totals.protein_g,
       carbs_g: totals.carbs_g,
       fat_g: totals.fat_g,
-      energyPct: pct(totals.energy_kcal, targets.energy_kcal),
-      proteinPct: pct(totals.protein_g, targets.protein_g),
-      carbsPct: pct(totals.carbs_g, targets.carbs_g),
-      fatPct: pct(totals.fat_g, targets.fat_g),
+      energyPct: pct(totals.energy_kcal, dayTargets.energy_kcal),
+      proteinPct: pct(totals.protein_g, dayTargets.protein_g),
+      carbsPct: pct(totals.carbs_g, dayTargets.carbs_g),
+      fatPct: pct(totals.fat_g, dayTargets.fat_g),
     });
   }
 

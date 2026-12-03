@@ -34,6 +34,11 @@ const FALLBACK_PREFERENCES: UserPreferences = {
   daily_carbs_target_g: 250,
   daily_fat_target_g: 70,
   custom_nutrients: [],
+  macro_schedule: {
+    profiles: [],
+    weekday_profile_ids: {},
+    date_profile_ids: {},
+  },
   created_at: '',
   updated_at: '',
 };

@@ -4,6 +4,7 @@ import {
   buildAdherenceSeries,
   computeMealTotals,
   computeRemainingMacros,
+  getResolvedMacroTargets,
   getScheduledMealsForDate,
   isMealScheduledOnDate,
 } from '../src/lib/nutrition.ts';
@@ -258,4 +259,51 @@ test('nutrition: computeRemainingMacros and buildAdherenceSeries', () => {
   assert.equal(series.length, 7);
   assert.equal(series[6].date, '2026-12-03');
   assert.equal(series[6].energyPct, 100);
+});
+
+test('nutrition: getResolvedMacroTargets resolves default, weekday profile, and date override', () => {
+  const prefs = {
+    daily_energy_target_kcal: 2400,
+    daily_protein_target_g: 180,
+    daily_carbs_target_g: 250,
+    daily_fat_target_g: 70,
+    custom_nutrients: [{ key: 'fiber', label: 'Fibre', unit: 'g', target: 35, color: 'lime' }],
+    macro_schedule: {
+      profiles: [
+        {
+          id: 'carb-load',
+          name: 'Carb Load',
+          color: 'lime',
+          energy_kcal: 3000,
+          protein_g: 170,
+          carbs_g: 420,
+          fat_g: 60,
+          custom_targets: { fiber: 42 },
+        },
+      ],
+      // 2026-12-05 is Saturday (UTCDay === 6)
+      weekday_profile_ids: { '6': 'carb-load' },
+      // Override Thursday 2026-12-03 to Carb Load
+      date_profile_ids: { '2026-12-03': 'carb-load' },
+    },
+  };
+
+  // Unscheduled Friday -> Default
+  const fri = getResolvedMacroTargets(prefs, '2026-12-04');
+  assert.equal(fri.profileName, null);
+  assert.equal(fri.carbs_g, 250);
+  assert.equal(fri.custom_targets.fiber, 35);
+
+  // Scheduled Saturday -> Carb Load
+  const sat = getResolvedMacroTargets(prefs, '2026-12-05');
+  assert.equal(sat.profileName, 'Carb Load');
+  assert.equal(sat.isDateOverride, false);
+  assert.equal(sat.carbs_g, 420);
+  assert.equal(sat.custom_targets.fiber, 42);
+
+  // Overridden Thursday -> Carb Load
+  const thu = getResolvedMacroTargets(prefs, '2026-12-03');
+  assert.equal(thu.profileName, 'Carb Load');
+  assert.equal(thu.isDateOverride, true);
+  assert.equal(thu.energy_kcal, 3000);
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Check,
@@ -20,26 +20,16 @@ import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
 import { SplitBuilderModal } from '@/components/workout/SplitBuilderModal';
 import { SplitShareModal } from '@/components/settings/SplitShareModal';
+import { NutritionSettingsPanel, accentHex } from '@/components/nutrition/NutritionSettingsPanel';
 import { createClient } from '@/lib/supabase/client';
 import { formatRecurrenceSummary } from '@/lib/schedule';
-import { formatNumber, kcalToKj, kjToKcal } from '@/lib/units';
 import type {
-  AccentColor,
-  CustomNutrientDefinition,
   Exercise,
-  NutritionMode,
   Split,
   SplitExercise,
 } from '@/types/database';
 
 type SettingsTab = 'units' | 'nutrition' | 'splits' | 'account';
-
-const COLOR_OPTIONS: Array<{ id: AccentColor; hex: string }> = [
-  { id: 'cyan', hex: '#00E5FF' },
-  { id: 'lime', hex: '#B8FF3B' },
-  { id: 'coral', hex: '#FF5A5F' },
-  { id: 'violet', hex: '#9D6BFF' },
-];
 
 export function SettingsView({
   initialSplits = [],
@@ -75,12 +65,6 @@ export function SettingsView({
     split: Split | null;
   }>({ mode: null, split: null });
 
-  // Custom nutrition tracker state
-  const [newLabel, setNewLabel] = useState('');
-  const [newUnit, setNewUnit] = useState('g');
-  const [newTarget, setNewTarget] = useState('35');
-  const [newColor, setNewColor] = useState<AccentColor>('lime');
-
   // Account state
   const [displayName, setDisplayName] = useState(
     profile?.display_name ?? profile?.username ?? ''
@@ -88,11 +72,6 @@ export function SettingsView({
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-
-  const fiberTracked = useMemo(
-    () => (preferences.custom_nutrients ?? []).some((n) => n.key === 'fiber_g'),
-    [preferences.custom_nutrients]
-  );
 
   const massMode: 'kg' | 'lbs' | 'both' =
     preferences.show_kg && preferences.show_lbs
@@ -126,45 +105,6 @@ export function SettingsView({
     } else {
       await updatePreferences({ show_kcal: true, show_kj: true });
     }
-  };
-
-  const handleToggleFiber = async () => {
-    const current = preferences.custom_nutrients ?? [];
-    if (fiberTracked) {
-      await updatePreferences({
-        custom_nutrients: current.filter((n) => n.key !== 'fiber_g'),
-      });
-    } else {
-      await updatePreferences({
-        custom_nutrients: [
-          ...current,
-          { key: 'fiber_g', label: 'Fibre', unit: 'g', target: 35, color: 'lime' },
-        ],
-      });
-    }
-  };
-
-  const handleAddCustomNutrient = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const label = newLabel.trim();
-    if (!label) return;
-    const key = label
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '');
-    const target = Math.max(0, Number(newTarget) || 0);
-    const nextList: CustomNutrientDefinition[] = [
-      ...(preferences.custom_nutrients ?? []).filter((n) => n.key !== key),
-      { key, label, unit: newUnit.trim() || 'g', target, color: newColor },
-    ];
-    await updatePreferences({ custom_nutrients: nextList });
-    setNewLabel('');
-  };
-
-  const handleRemoveCustomNutrient = async (key: string) => {
-    await updatePreferences({
-      custom_nutrients: (preferences.custom_nutrients ?? []).filter((n) => n.key !== key),
-    });
   };
 
   const handleDeleteSplit = async (splitId: string) => {
@@ -204,11 +144,6 @@ export function SettingsView({
     router.replace('/login');
     router.refresh();
   };
-
-  const displayEnergyTarget =
-    preferences.primary_energy_unit === 'kj'
-      ? Math.round(kcalToKj(preferences.daily_energy_target_kcal))
-      : Math.round(preferences.daily_energy_target_kcal);
 
   const tabs: Array<{ id: SettingsTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'units', label: 'Units', icon: Scale },
@@ -437,221 +372,7 @@ export function SettingsView({
         )}
 
         {/* TAB 2: NUTRITION MODE & CUSTOM TRACKERS */}
-        {activeTab === 'nutrition' && (
-          <div className="space-y-4">
-            <section className="rounded-2xl bg-[#141418] border border-white/[0.08] p-4 space-y-4">
-              <h2 className="text-[12px] font-mono uppercase tracking-wider text-[#8E8E98]">
-                Nutrition Mode
-              </h2>
-
-              <div className="grid grid-cols-2 gap-2">
-                {(
-                  [
-                    { id: 'meal_plan', label: 'Daily Meal Builder' },
-                    { id: 'overall_macros', label: 'Overall Macros Only' },
-                  ] as { id: NutritionMode; label: string }[]
-                ).map((opt) => {
-                  const active = preferences.nutrition_mode === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => updatePreferences({ nutrition_mode: opt.id })}
-                      className={`h-11 px-3 rounded-xl border text-[13px] font-medium transition-colors ${
-                        active
-                          ? 'bg-[#9D6BFF]/15 border-[#9D6BFF]/50 text-[#F5F5F7]'
-                          : 'bg-[#0A0A0C] border-white/[0.07] text-[#8E8E98]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] p-3">
-                  <label className="block text-[10px] font-mono uppercase text-[#8E8E98] mb-1">
-                    Energy ({preferences.primary_energy_unit === 'kj' ? 'kJ' : 'kcal'})
-                  </label>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    value={displayEnergyTarget}
-                    onChange={(e) => {
-                      const val = Math.max(0, Number(e.target.value) || 0);
-                      const baseKcal =
-                        preferences.primary_energy_unit === 'kj' ? kjToKcal(val) : val;
-                      updatePreferences({ daily_energy_target_kcal: Number(baseKcal.toFixed(2)) });
-                    }}
-                    className="w-full bg-transparent text-[15px] font-mono font-semibold text-[#F5F5F7] focus:outline-none tabular-nums"
-                  />
-                </div>
-
-                <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] p-3">
-                  <label className="block text-[10px] font-mono uppercase text-[#00E5FF] mb-1">
-                    Protein (g)
-                  </label>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    value={preferences.daily_protein_target_g}
-                    onChange={(e) =>
-                      updatePreferences({
-                        daily_protein_target_g: Math.max(0, Number(e.target.value) || 0),
-                      })
-                    }
-                    className="w-full bg-transparent text-[15px] font-mono font-semibold text-[#F5F5F7] focus:outline-none tabular-nums"
-                  />
-                </div>
-
-                <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] p-3">
-                  <label className="block text-[10px] font-mono uppercase text-[#B8FF3B] mb-1">
-                    Carbs (g)
-                  </label>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    value={preferences.daily_carbs_target_g}
-                    onChange={(e) =>
-                      updatePreferences({
-                        daily_carbs_target_g: Math.max(0, Number(e.target.value) || 0),
-                      })
-                    }
-                    className="w-full bg-transparent text-[15px] font-mono font-semibold text-[#F5F5F7] focus:outline-none tabular-nums"
-                  />
-                </div>
-
-                <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] p-3">
-                  <label className="block text-[10px] font-mono uppercase text-[#FF5A5F] mb-1">
-                    Fat (g)
-                  </label>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    value={preferences.daily_fat_target_g}
-                    onChange={(e) =>
-                      updatePreferences({
-                        daily_fat_target_g: Math.max(0, Number(e.target.value) || 0),
-                      })
-                    }
-                    className="w-full bg-transparent text-[15px] font-mono font-semibold text-[#F5F5F7] focus:outline-none tabular-nums"
-                  />
-                </div>
-              </div>
-            </section>
-
-            {/* Fibre Quick Toggle + Custom Tracked Nutrients */}
-            <section className="rounded-2xl bg-[#141418] border border-white/[0.08] p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-[12px] font-mono uppercase tracking-wider text-[#8E8E98]">
-                  Tracked Nutrients
-                </h2>
-                <button
-                  type="button"
-                  onClick={handleToggleFiber}
-                  className={`px-3 h-7 rounded-lg border text-[11px] font-mono transition-colors ${
-                    fiberTracked
-                      ? 'bg-[#B8FF3B]/15 border-[#B8FF3B]/45 text-[#B8FF3B]'
-                      : 'bg-[#0A0A0C] border-white/[0.07] text-[#8E8E98]'
-                  }`}
-                >
-                  {fiberTracked ? 'Fibre: ON (35g)' : '+ Enable Fibre'}
-                </button>
-              </div>
-
-              {(preferences.custom_nutrients ?? []).length > 0 && (
-                <div className="space-y-2">
-                  {preferences.custom_nutrients.map((item) => (
-                    <div
-                      key={item.key}
-                      className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0A0A0C] border border-white/[0.07]"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          className="w-2.5 h-2.5 rounded-full"
-                          style={{
-                            backgroundColor:
-                              COLOR_OPTIONS.find((c) => c.id === item.color)?.hex ?? '#00E5FF',
-                          }}
-                        />
-                        <span className="text-[13px] font-medium text-[#F5F5F7]">{item.label}</span>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <span className="text-[12px] font-mono text-[#8E8E98] tabular-nums">
-                          {formatNumber(item.target, 0)} {item.unit}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveCustomNutrient(item.key)}
-                          aria-label={`Remove ${item.label}`}
-                          className="text-[#8E8E98] hover:text-[#FF5A5F] p-1"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <form onSubmit={handleAddCustomNutrient} className="space-y-2.5 pt-1">
-                <div className="grid grid-cols-12 gap-2">
-                  <input
-                    type="text"
-                    placeholder="Nutrient (Sodium, Creatine…)"
-                    value={newLabel}
-                    onChange={(e) => setNewLabel(e.target.value)}
-                    className="col-span-6 h-10 px-3 rounded-xl bg-[#0A0A0C] border border-white/[0.08] text-[13px] text-[#F5F5F7] placeholder:text-[#8E8E98]/50 focus:outline-none focus:border-[#00E5FF]/50"
-                  />
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    placeholder="Target"
-                    value={newTarget}
-                    onChange={(e) => setNewTarget(e.target.value)}
-                    className="col-span-3 h-10 px-2.5 rounded-xl bg-[#0A0A0C] border border-white/[0.08] text-[13px] font-mono text-[#F5F5F7] focus:outline-none"
-                  />
-                  <input
-                    type="text"
-                    placeholder="g/mg"
-                    value={newUnit}
-                    onChange={(e) => setNewUnit(e.target.value)}
-                    className="col-span-3 h-10 px-2.5 rounded-xl bg-[#0A0A0C] border border-white/[0.08] text-[13px] font-mono text-[#F5F5F7] focus:outline-none"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    {COLOR_OPTIONS.map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => setNewColor(c.id)}
-                        aria-label={`Accent ${c.id}`}
-                        className={`w-7 h-7 rounded-lg border flex items-center justify-center ${
-                          newColor === c.id ? 'border-white/60 bg-[#0A0A0C]' : 'border-white/[0.07]'
-                        }`}
-                      >
-                        <span
-                          className="w-3 h-3 rounded-full"
-                          style={{ backgroundColor: c.hex }}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="submit"
-                    className="h-9 px-4 rounded-xl bg-[#00E5FF] text-[#0A0A0C] text-[12px] font-semibold inline-flex items-center gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Tracker</span>
-                  </button>
-                </div>
-              </form>
-            </section>
-          </div>
-        )}
+        {activeTab === 'nutrition' && <NutritionSettingsPanel />}
 
         {/* TAB 3: SPLIT & ROUTINE MANAGER + WORKOUT SHARING */}
         {activeTab === 'splits' && (
@@ -715,9 +436,7 @@ export function SettingsView({
                             <span
                               className="w-2 h-2 rounded-full shrink-0"
                               style={{
-                                backgroundColor:
-                                  COLOR_OPTIONS.find((c) => c.id === s.accent_color)?.hex ??
-                                  '#00E5FF',
+                                backgroundColor: accentHex(s.accent_color),
                               }}
                             />
                             <span className="text-[14px] font-semibold text-[#F5F5F7] truncate">

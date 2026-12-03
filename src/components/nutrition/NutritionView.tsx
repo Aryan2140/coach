@@ -12,8 +12,10 @@ import {
   Plus,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Trash2,
   Utensils,
+  X,
 } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
@@ -22,6 +24,7 @@ import { FoodItemModal } from '@/components/nutrition/FoodItemModal';
 import { MealBuilderModal } from '@/components/nutrition/MealBuilderModal';
 import { EditNutritionLogModal } from '@/components/nutrition/EditNutritionLogModal';
 import { NutritionAdherenceChart } from '@/components/nutrition/NutritionAdherenceChart';
+import { NutritionSettingsPanel, accentHex } from '@/components/nutrition/NutritionSettingsPanel';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
 import { createClient } from '@/lib/supabase/client';
 import { subscribeAppDataUpdated } from '@/lib/events';
@@ -29,6 +32,7 @@ import {
   aggregateDailyNutrition,
   computeMealTotals,
   formatTimeShort,
+  getResolvedMacroTargets,
   getScheduledMealsForDate,
   MEAL_SLOT_LABELS,
   type ScheduledMealItem,
@@ -86,6 +90,7 @@ export function NutritionView({
   const [mealModalOpen, setMealModalOpen] = useState(false);
   const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
   const [editingLog, setEditingLog] = useState<NutritionLog | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Mode B inline fast logger state
   const [entryMode, setEntryMode] = useState<'meal' | 'totals'>('meal');
@@ -318,11 +323,16 @@ export function NutritionView({
     router.refresh();
   };
 
+  const resolvedTargets = useMemo(
+    () => getResolvedMacroTargets(preferences, todayStr),
+    [preferences, todayStr]
+  );
+
   const energyPct =
-    preferences.daily_energy_target_kcal > 0
+    resolvedTargets.energy_kcal > 0
       ? Math.min(
           100,
-          Math.round((totals.energy_kcal / preferences.daily_energy_target_kcal) * 100)
+          Math.round((totals.energy_kcal / resolvedTargets.energy_kcal) * 100)
         )
       : 0;
 
@@ -335,31 +345,54 @@ export function NutritionView({
           : 'Overall Macros Only'
       }
       rightSlot={
-        <button
-          type="button"
-          onClick={openLogMacros}
-          className="h-8 px-2.5 rounded-lg bg-[#FF5A5F]/15 border border-[#FF5A5F]/40 text-[#FF5A5F] text-[11px] font-mono font-medium inline-flex items-center gap-1"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Log</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Nutrition Settings"
+            className="h-8 px-2.5 rounded-lg bg-[#141418] border border-white/[0.08] text-[#F5F5F7] text-[11px] font-mono font-medium inline-flex items-center gap-1.5 hover:border-white/20"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#00E5FF]" />
+            <span>Targets</span>
+          </button>
+          <button
+            type="button"
+            onClick={openLogMacros}
+            className="h-8 px-2.5 rounded-lg bg-[#FF5A5F]/15 border border-[#FF5A5F]/40 text-[#FF5A5F] text-[11px] font-mono font-medium inline-flex items-center gap-1"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Log</span>
+          </button>
+        </div>
       }
     >
       <div className="space-y-4">
         {/* Daily Intake Summary */}
         <section className="rounded-2xl bg-[#141418] border border-white/[0.08] p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Flame className="w-4 h-4 text-[#FF5A5F]" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Flame className="w-4 h-4 text-[#FF5A5F] shrink-0" />
               <span className="text-[12px] font-mono uppercase tracking-wider text-[#8E8E98]">
                 Today&apos;s Intake
               </span>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                className="px-2 py-0.5 rounded-md bg-[#0A0A0C] border border-white/[0.08] text-[10px] font-mono uppercase truncate"
+                style={{
+                  color: resolvedTargets.profileName
+                    ? accentHex(resolvedTargets.profileColor)
+                    : '#8E8E98',
+                }}
+              >
+                {resolvedTargets.profileName ?? 'Default'} · Edit
+              </button>
             </div>
-            <span className="text-[11px] font-mono text-[#B8FF3B]">
+            <span className="text-[11px] font-mono text-[#B8FF3B] shrink-0">
               Target{' '}
               <UnitDisplay
                 type="energy"
-                value={preferences.daily_energy_target_kcal}
+                value={resolvedTargets.energy_kcal}
                 className="text-[11px]"
               />
             </span>
@@ -387,19 +420,19 @@ export function NutritionView({
               {
                 label: 'Protein',
                 val: totals.protein_g,
-                target: preferences.daily_protein_target_g,
+                target: resolvedTargets.protein_g,
                 color: '#00E5FF',
               },
               {
                 label: 'Carbs',
                 val: totals.carbs_g,
-                target: preferences.daily_carbs_target_g,
+                target: resolvedTargets.carbs_g,
                 color: '#B8FF3B',
               },
               {
                 label: 'Fat',
                 val: totals.fat_g,
-                target: preferences.daily_fat_target_g,
+                target: resolvedTargets.fat_g,
                 color: '#FF5A5F',
               },
             ].map((m) => {
@@ -432,16 +465,10 @@ export function NutritionView({
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-0.5">
               {preferences.custom_nutrients.map((def) => {
                 const val = totals.micros[def.key] ?? 0;
+                const dayTarget = resolvedTargets.custom_targets[def.key] ?? def.target;
                 const pct =
-                  def.target > 0 ? Math.min(100, Math.round((val / def.target) * 100)) : 0;
-                const hex =
-                  def.color === 'cyan'
-                    ? '#00E5FF'
-                    : def.color === 'lime'
-                    ? '#B8FF3B'
-                    : def.color === 'coral'
-                    ? '#FF5A5F'
-                    : '#9D6BFF';
+                  dayTarget > 0 ? Math.min(100, Math.round((val / dayTarget) * 100)) : 0;
+                const hex = accentHex(def.color);
                 return (
                   <div
                     key={def.key}
@@ -450,7 +477,7 @@ export function NutritionView({
                     <div className="flex items-center justify-between text-[10px] font-mono">
                       <span className="text-[#8E8E98] truncate">{def.label}</span>
                       <span className="text-[#F5F5F7] tabular-nums">
-                        {Math.round(val)}/{Math.round(def.target)}
+                        {Math.round(val)}/{Math.round(dayTarget)}
                         {def.unit}
                       </span>
                     </div>
@@ -1138,6 +1165,48 @@ export function NutritionView({
           }}
         />
       )}
+
+      {/* Nutrition Settings & Day-Specific Macro Profiles Modal */}
+      <AnimatePresence>
+        {settingsOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setSettingsOpen(false)}
+            className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4"
+          >
+            <motion.div
+              initial={{ y: 36, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 36, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-xl max-h-[90dvh] rounded-2xl bg-[#0A0A0C] border border-white/[0.10] flex flex-col overflow-hidden"
+            >
+              <div className="px-4 py-3 border-b border-white/[0.08] bg-[#141418] flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-2">
+                  <SlidersHorizontal className="w-4 h-4 text-[#00E5FF]" />
+                  <h2 className="text-[15px] font-semibold text-[#F5F5F7]">
+                    Nutrition Settings &amp; Day Macros
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(false)}
+                  aria-label="Close nutrition settings"
+                  className="text-[#8E8E98] hover:text-[#F5F5F7]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-3.5">
+                <NutritionSettingsPanel />
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </AppShell>
   );
 }
