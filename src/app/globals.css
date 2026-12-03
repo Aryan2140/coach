@@ -23,8 +23,8 @@
   --color-lime: var(--accent-lime);
   --color-coral: var(--accent-coral);
   --color-violet: var(--accent-violet);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans-ui);
+  --font-mono: var(--font-mono-ui);
 }
 
 html,
@@ -37,7 +37,7 @@ body {
 }
 
 body {
-  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans-ui), system-ui, -apple-system, sans-serif;
 }
 
 .tabular-nums {

@@ -151,6 +151,7 @@ export function BottomNav() {
                 <Link
                   key={tab.href}
                   href={tab.href}
+                  prefetch={true}
                   onClick={() => setMenuOpen(false)}
                   className={`flex flex-col items-center justify-center gap-0.5 h-11 landscape:h-9 rounded-2xl transition-colors ${
                     active ? 'text-[#00E5FF]' : 'text-[#8E8E98] hover:text-[#F5F5F7]'
@@ -210,6 +211,7 @@ export function BottomNav() {
                 <Link
                   key={tab.href}
                   href={tab.href}
+                  prefetch={true}
                   onClick={() => setMenuOpen(false)}
                   className={`flex flex-col items-center justify-center gap-0.5 h-11 landscape:h-9 rounded-2xl transition-colors ${
                     active ? 'text-[#00E5FF]' : 'text-[#8E8E98] hover:text-[#F5F5F7]'

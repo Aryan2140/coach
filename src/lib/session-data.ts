@@ -1,12 +1,13 @@
+import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import type { Profile, UserPreferences } from '@/types/database';
 
-export async function requireAuthenticatedContext(): Promise<{
+export const requireAuthenticatedContext = cache(async (): Promise<{
   userId: string;
   profile: Profile | null;
   preferences: UserPreferences | null;
-}> {
+}> => {
   const supabase = await createClient();
   const { data: claimsData, error: claimsErr } = await supabase.auth.getClaims();
 
@@ -30,4 +31,4 @@ export async function requireAuthenticatedContext(): Promise<{
     profile: profile ?? null,
     preferences: preferences ?? null,
   };
-}
+});
