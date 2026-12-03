@@ -81,7 +81,7 @@ export function NutritionView({ initialLogs }: { initialLogs: NutritionLog[] }) 
   return (
     <AppShell
       title="Nutrition"
-      subtitle={`Mode: ${preferences.nutrition_mode === 'meal_plan' ? 'Meal Plan' : 'Overall Macros'}`}
+      subtitle={`Mode: ${preferences.nutrition_mode === 'meal_plan' ? 'Daily Meal Builder' : 'Overall Macros Only'}`}
       rightSlot={
         <button
           type="button"

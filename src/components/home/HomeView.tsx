@@ -1,15 +1,22 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Dumbbell, Flame, SlidersHorizontal } from 'lucide-react';
+import { ArrowUpRight, Dumbbell, Flame, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
-import type { NutritionLog, SetLog, Split, WorkoutLog } from '@/types/database';
+import {
+  generateDailyPriorityGoal,
+  type ExerciseSessionHistory,
+} from '@/lib/progressionEngine';
+import { formatRecurrenceSummary, getTodayIsoDate, isSplitScheduledOnDate } from '@/lib/schedule';
+import type { NutritionLog, SetLog, Split, SplitExercise, WorkoutLog } from '@/types/database';
 
 interface HomeViewProps {
   splits: Split[];
+  splitExercises: (SplitExercise & { exercise_name?: string })[];
+  historyByExercise: Record<string, ExerciseSessionHistory[]>;
   recentWorkouts: WorkoutLog[];
   recentSets: (SetLog & { exercise_name?: string })[];
   todayNutrition: NutritionLog[];
@@ -17,11 +24,40 @@ interface HomeViewProps {
 
 export function HomeView({
   splits,
+  splitExercises,
+  historyByExercise,
   recentWorkouts,
   recentSets,
   todayNutrition,
 }: HomeViewProps) {
   const { preferences } = usePreferences();
+
+  const todayIso = getTodayIsoDate();
+  const scheduledToday = useMemo(
+    () => splits.filter((s) => isSplitScheduledOnDate(s, todayIso)),
+    [splits, todayIso]
+  );
+
+  const dailyGoal = useMemo(() => {
+    const items = scheduledToday.flatMap((split) =>
+      splitExercises
+        .filter((se) => se.split_id === split.id && se.is_active)
+        .sort((a, b) => a.sort_order - b.sort_order)
+        .map((se) => ({
+          config: {
+            exerciseId: se.exercise_id,
+            exerciseName: se.exercise_name ?? 'Exercise',
+            targetSets: se.target_sets,
+            repMin: se.rep_min,
+            repMax: se.rep_max,
+            weightStepKg: Number(se.weight_step_kg),
+          },
+          sessions: historyByExercise[se.exercise_id] ?? [],
+        }))
+    );
+
+    return generateDailyPriorityGoal(items, preferences);
+  }, [historyByExercise, preferences, scheduledToday, splitExercises]);
 
   const totalKcal = todayNutrition.reduce((acc, item) => acc + Number(item.energy_kcal || 0), 0);
   const totalProtein = todayNutrition.reduce((acc, item) => acc + Number(item.protein_g || 0), 0);
@@ -52,6 +88,28 @@ export function HomeView({
       }
     >
       <div className="space-y-4">
+        {/* Daily Priority Goal Card */}
+        <section className="rounded-2xl bg-[#141418] border border-white/[0.08] p-4 space-y-2">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#00E5FF]" />
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#00E5FF]">
+                Daily Priority Goal
+              </span>
+            </div>
+            <Link
+              href="/workout"
+              className="inline-flex items-center gap-1 text-[11px] font-mono text-[#8E8E98] hover:text-[#00E5FF]"
+            >
+              <span>Train</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <p className="text-[14px] font-medium text-[#F5F5F7] leading-snug">
+            {dailyGoal.headline}
+          </p>
+        </section>
+
         {/* Daily Fuel Snapshot */}
         <section className="rounded-2xl bg-[#141418] border border-white/[0.08] p-4 space-y-3.5">
           <div className="flex items-center justify-between">
@@ -166,33 +224,45 @@ export function HomeView({
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {splits.slice(0, 4).map((split) => (
-                <Link
-                  key={split.id}
-                  href="/workout"
-                  className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] p-3 flex items-center justify-between hover:border-white/[0.15] transition-colors"
-                >
-                  <div>
-                    <div className="text-[14px] font-medium text-[#F5F5F7]">{split.name}</div>
-                    <div className="text-[11px] font-mono text-[#8E8E98] uppercase mt-0.5">
-                      {split.recurrence_type.replace('_', ' ')}
+              {splits.slice(0, 4).map((split) => {
+                const isToday = isSplitScheduledOnDate(split, todayIso);
+                return (
+                  <Link
+                    key={split.id}
+                    href="/workout"
+                    className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] p-3 flex items-center justify-between hover:border-white/[0.15] transition-colors"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[14px] font-medium text-[#F5F5F7]">
+                          {split.name}
+                        </span>
+                        {isToday && (
+                          <span className="px-1.5 py-0.5 rounded bg-[#00E5FF]/15 text-[#00E5FF] text-[9px] font-mono uppercase">
+                            Today
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] font-mono text-[#8E8E98] mt-0.5">
+                        {formatRecurrenceSummary(split)}
+                      </div>
                     </div>
-                  </div>
-                  <span
-                    className="w-2 h-2 rounded-full"
-                    style={{
-                      backgroundColor:
-                        split.accent_color === 'cyan'
-                          ? '#00E5FF'
-                          : split.accent_color === 'lime'
-                          ? '#B8FF3B'
-                          : split.accent_color === 'coral'
-                          ? '#FF5A5F'
-                          : '#9D6BFF',
-                    }}
-                  />
-                </Link>
-              ))}
+                    <span
+                      className="w-2 h-2 rounded-full"
+                      style={{
+                        backgroundColor:
+                          split.accent_color === 'cyan'
+                            ? '#00E5FF'
+                            : split.accent_color === 'lime'
+                            ? '#B8FF3B'
+                            : split.accent_color === 'coral'
+                            ? '#FF5A5F'
+                            : '#9D6BFF',
+                      }}
+                    />
+                  </Link>
+                );
+              })}
             </div>
           )}
         </section>

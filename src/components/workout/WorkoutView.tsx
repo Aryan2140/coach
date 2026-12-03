@@ -3,14 +3,25 @@
 import React, { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Layers, Plus, Search, X, Zap } from 'lucide-react';
+import { Edit3, Plus, Search, Sparkles, X, Zap } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { ExercisePostureSvg } from '@/components/workout/ExercisePostureSvg';
+import { SplitBuilderModal } from '@/components/workout/SplitBuilderModal';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
 import { createClient } from '@/lib/supabase/client';
+import {
+  calculateNextSessionTarget,
+  generateDailyPriorityGoal,
+  type ExerciseSessionHistory,
+} from '@/lib/progressionEngine';
+import {
+  formatRecurrenceSummary,
+  getTodayIsoDate,
+  isSplitScheduledOnDate,
+} from '@/lib/schedule';
 import { lbsToKg } from '@/lib/units';
-import type { AccentColor, Exercise, RecurrenceType, Split } from '@/types/database';
+import type { Exercise, Split, SplitExercise } from '@/types/database';
 
 const MUSCLE_FILTERS = [
   'All',
@@ -28,14 +39,16 @@ const MUSCLE_FILTERS = [
   'Full Body',
 ];
 
-const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
 export function WorkoutView({
   initialSplits,
-  exercises,
+  initialSplitExercises,
+  initialExercises,
+  historyByExercise,
 }: {
   initialSplits: Split[];
-  exercises: Exercise[];
+  initialSplitExercises: SplitExercise[];
+  initialExercises: Exercise[];
+  historyByExercise: Record<string, ExerciseSessionHistory[]>;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -44,24 +57,60 @@ export function WorkoutView({
   const actionParam = searchParams.get('action');
 
   const [splits, setSplits] = useState<Split[]>(initialSplits);
+  const [splitExercises, setSplitExercises] = useState<SplitExercise[]>(initialSplitExercises);
+  const [exercises, setExercises] = useState<Exercise[]>(initialExercises);
+  const [editingSplit, setEditingSplit] = useState<Split | null>(null);
+  const [manualBuilderOpen, setManualBuilderOpen] = useState(false);
+  const [sessionModes, setSessionModes] = useState<Record<string, 'regular' | 'short'>>({});
+
   const [search, setSearch] = useState('');
   const [muscle, setMuscle] = useState('All');
 
-  // New Split modal state
-  const [splitName, setSplitName] = useState('');
-  const [recurrenceType, setRecurrenceType] = useState<RecurrenceType>('weekdays');
-  const [weekdays, setWeekdays] = useState<number[]>([1, 3, 5]);
-  const [intervalVal, setIntervalVal] = useState(2);
-  const [accentColor, setAccentColor] = useState<AccentColor>('cyan');
-  const [savingSplit, setSavingSplit] = useState(false);
-
   // Unscheduled quick exercise log modal state
-  const [selectedExerciseId, setSelectedExerciseId] = useState<string>(exercises[0]?.id ?? '');
+  const [selectedExerciseId, setSelectedExerciseId] = useState<string>(
+    initialExercises[0]?.id ?? ''
+  );
   const [weightInput, setWeightInput] = useState('60');
   const [repsInput, setRepsInput] = useState('10');
   const [isEstimated, setIsEstimated] = useState(false);
   const [savingSet, setSavingSet] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  const exercisesById = useMemo(
+    () => new Map(exercises.map((e) => [e.id, e])),
+    [exercises]
+  );
+
+  const todayIso = getTodayIsoDate();
+
+  const scheduledTodaySplits = useMemo(
+    () => splits.filter((s) => isSplitScheduledOnDate(s, todayIso)),
+    [splits, todayIso]
+  );
+
+  const dailyPriorityGoal = useMemo(() => {
+    const items = scheduledTodaySplits.flatMap((split) =>
+      splitExercises
+        .filter((se) => se.split_id === split.id && se.is_active)
+        .sort((a, b) => a.sort_order - b.sort_order)
+        .map((se) => {
+          const ex = exercisesById.get(se.exercise_id);
+          return {
+            config: {
+              exerciseId: se.exercise_id,
+              exerciseName: ex?.name ?? 'Exercise',
+              targetSets: se.target_sets,
+              repMin: se.rep_min,
+              repMax: se.rep_max,
+              weightStepKg: Number(se.weight_step_kg),
+            },
+            sessions: historyByExercise[se.exercise_id] ?? [],
+          };
+        })
+    );
+
+    return generateDailyPriorityGoal(items, preferences);
+  }, [exercisesById, historyByExercise, preferences, scheduledTodaySplits, splitExercises]);
 
   const filteredExercises = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -76,44 +125,13 @@ export function WorkoutView({
     });
   }, [exercises, muscle, search]);
 
+  const builderOpen = manualBuilderOpen || actionParam === 'new-split';
+
   const closeActionModal = () => {
-    router.replace('/workout');
-  };
-
-  const handleCreateSplit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!splitName.trim()) return;
-    setSavingSplit(true);
-    try {
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data, error } = await supabase
-        .from('splits')
-        .insert({
-          user_id: user.id,
-          name: splitName.trim(),
-          accent_color: accentColor,
-          recurrence_type: recurrenceType,
-          weekdays: recurrenceType === 'weekdays' ? weekdays : [],
-          interval_value:
-            recurrenceType === 'fortnightly' ? 2 : Math.max(1, Number(intervalVal) || 1),
-        })
-        .select('*')
-        .single<Split>();
-
-      if (!error && data) {
-        setSplits((prev) => [...prev, data]);
-        setSplitName('');
-        setToast(`Created split "${data.name}"`);
-        closeActionModal();
-        router.refresh();
-      }
-    } finally {
-      setSavingSplit(false);
+    setManualBuilderOpen(false);
+    setEditingSplit(null);
+    if (actionParam) {
+      router.replace('/workout');
     }
   };
 
@@ -167,11 +185,14 @@ export function WorkoutView({
   return (
     <AppShell
       title="Workout"
-      subtitle={`${exercises.length} Science-Based Exercises`}
+      subtitle={`${splits.length} Splits · ${exercises.length} Exercises`}
       rightSlot={
         <button
           type="button"
-          onClick={() => router.push('/workout?action=new-split')}
+          onClick={() => {
+            setEditingSplit(null);
+            setManualBuilderOpen(true);
+          }}
           className="h-8 px-2.5 rounded-lg bg-[#9D6BFF]/15 border border-[#9D6BFF]/40 text-[#9D6BFF] text-[11px] font-mono font-medium inline-flex items-center gap-1"
         >
           <Plus className="w-3.5 h-3.5" />
@@ -189,11 +210,31 @@ export function WorkoutView({
           </div>
         )}
 
-        {/* Splits Strip */}
-        <section className="rounded-2xl bg-[#141418] border border-white/[0.08] p-4 space-y-3">
+        {/* Daily Priority Coaching Goal */}
+        <section className="rounded-2xl bg-[#141418] border border-white/[0.08] p-4 space-y-1.5">
           <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#00E5FF]" />
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#00E5FF]">
+                Daily Priority Goal
+              </span>
+            </div>
+            <span className="text-[10px] font-mono uppercase text-[#8E8E98]">
+              {scheduledTodaySplits.length > 0
+                ? scheduledTodaySplits.map((s) => s.name).join(' · ')
+                : 'Rest / Unscheduled'}
+            </span>
+          </div>
+          <p className="text-[14px] font-medium text-[#F5F5F7] leading-snug">
+            {dailyPriorityGoal.headline}
+          </p>
+        </section>
+
+        {/* Programmed Splits & Double Progression Targets */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between px-0.5">
             <span className="text-[12px] font-mono uppercase tracking-wider text-[#8E8E98]">
-              Splits ({splits.length})
+              Programmed Splits ({splits.length})
             </span>
             <button
               type="button"
@@ -205,58 +246,198 @@ export function WorkoutView({
           </div>
 
           {splits.length === 0 ? (
-            <div className="rounded-xl bg-[#0A0A0C] border border-dashed border-white/[0.10] p-3.5 text-[12px] text-[#8E8E98] flex items-center justify-between">
-              <span>Create your first recurring split.</span>
-              <UnitDisplay type="mass" value={20} className="text-[12px]" />
+            <div className="rounded-2xl bg-[#141418] border border-dashed border-white/[0.10] p-4 flex items-center justify-between">
+              <span className="text-[13px] text-[#8E8E98]">
+                Build a custom split to unlock daily progression targets.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingSplit(null);
+                  setManualBuilderOpen(true);
+                }}
+                className="px-3 h-8 rounded-lg bg-[#9D6BFF] text-[#0A0A0C] text-[12px] font-semibold shrink-0"
+              >
+                + Builder
+              </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {splits.map((s) => (
-                <div
-                  key={s.id}
-                  className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] px-3.5 py-3 flex items-center justify-between"
-                >
-                  <div>
-                    <div className="text-[14px] font-medium text-[#F5F5F7]">{s.name}</div>
-                    <div className="text-[11px] font-mono text-[#8E8E98] mt-0.5">
-                      {s.recurrence_type === 'weekdays'
-                        ? s.weekdays.map((d) => WEEKDAY_LABELS[d]).join(' · ') || 'Custom days'
-                        : s.recurrence_type.replace('_', ' ')}
+            <div className="space-y-3">
+              {splits.map((s) => {
+                const mode = sessionModes[s.id] ?? 'regular';
+                const scheduledToday = isSplitScheduledOnDate(s, todayIso);
+                const rows = splitExercises
+                  .filter((se) => se.split_id === s.id && se.is_active)
+                  .sort((a, b) => a.sort_order - b.sort_order)
+                  .filter((se) => (mode === 'short' && s.short_enabled ? se.include_in_short : true));
+
+                const archivedCount = splitExercises.filter(
+                  (se) => se.split_id === s.id && !se.is_active
+                ).length;
+
+                return (
+                  <div
+                    key={s.id}
+                    className="rounded-2xl bg-[#141418] border border-white/[0.08] p-4 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{
+                              backgroundColor:
+                                s.accent_color === 'cyan'
+                                  ? '#00E5FF'
+                                  : s.accent_color === 'lime'
+                                  ? '#B8FF3B'
+                                  : s.accent_color === 'coral'
+                                  ? '#FF5A5F'
+                                  : '#9D6BFF',
+                            }}
+                          />
+                          <h3 className="text-[15px] font-semibold text-[#F5F5F7] truncate">
+                            {s.name}
+                          </h3>
+                          {scheduledToday && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#00E5FF]/15 border border-[#00E5FF]/35 text-[#00E5FF] text-[9px] font-mono uppercase">
+                              Today
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] font-mono text-[#8E8E98] mt-0.5">
+                          {formatRecurrenceSummary(s)} · {rows.length} active
+                          {archivedCount > 0 ? ` · ${archivedCount} archived` : ''}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {s.short_enabled && (
+                          <div className="inline-flex rounded-lg bg-[#0A0A0C] border border-white/[0.08] p-0.5">
+                            {(['regular', 'short'] as const).map((m) => (
+                              <button
+                                key={m}
+                                type="button"
+                                onClick={() =>
+                                  setSessionModes((prev) => ({ ...prev, [s.id]: m }))
+                                }
+                                className={`px-2 py-1 rounded-md text-[10px] font-mono uppercase ${
+                                  mode === m
+                                    ? 'bg-[#B8FF3B] text-[#0A0A0C] font-semibold'
+                                    : 'text-[#8E8E98]'
+                                }`}
+                              >
+                                {m === 'regular' ? 'Reg' : 'Short'}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingSplit(s);
+                            setManualBuilderOpen(true);
+                          }}
+                          aria-label={`Edit ${s.name}`}
+                          className="w-8 h-8 rounded-lg bg-[#0A0A0C] border border-white/[0.08] flex items-center justify-center text-[#8E8E98] hover:text-[#F5F5F7]"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
+
+                    {rows.length > 0 && (
+                      <div className="space-y-1.5">
+                        {rows.map((se) => {
+                          const ex = exercisesById.get(se.exercise_id);
+                          const setsCount =
+                            mode === 'short' && s.short_enabled
+                              ? se.short_target_sets ?? Math.max(1, se.target_sets - 1)
+                              : se.target_sets;
+
+                          const target = calculateNextSessionTarget(
+                            {
+                              exerciseId: se.exercise_id,
+                              exerciseName: ex?.name ?? 'Exercise',
+                              targetSets: setsCount,
+                              repMin: se.rep_min,
+                              repMax: se.rep_max,
+                              weightStepKg: Number(se.weight_step_kg),
+                            },
+                            historyByExercise[se.exercise_id] ?? []
+                          );
+
+                          return (
+                            <div
+                              key={se.id}
+                              className="rounded-xl bg-[#0A0A0C] border border-white/[0.06] px-3 py-2 flex items-center justify-between gap-3"
+                            >
+                              <div className="min-w-0">
+                                <div className="text-[13px] font-medium text-[#F5F5F7] truncate">
+                                  {ex?.name ?? 'Exercise'}
+                                </div>
+                                <div className="text-[10px] font-mono text-[#8E8E98]">
+                                  {setsCount}×{se.rep_min}–{se.rep_max} · Target:{' '}
+                                  {target.targetRepsPerSet.join(',')} reps
+                                </div>
+                              </div>
+
+                              <div className="shrink-0 text-right">
+                                {target.targetWeightKg !== null ? (
+                                  <UnitDisplay
+                                    type="mass"
+                                    value={target.targetWeightKg}
+                                    className="text-[12px]"
+                                  />
+                                ) : (
+                                  <span className="text-[11px] font-mono text-[#8E8E98]">
+                                    Baseline
+                                  </span>
+                                )}
+                                <div
+                                  className={`text-[9px] font-mono uppercase ${
+                                    target.action === 'increase_weight'
+                                      ? 'text-[#B8FF3B]'
+                                      : target.action === 'confirm_estimated'
+                                      ? 'text-[#FF5A5F]'
+                                      : 'text-[#00E5FF]'
+                                  }`}
+                                >
+                                  {target.action === 'increase_weight'
+                                    ? 'Weight Jump'
+                                    : target.action === 'confirm_estimated'
+                                    ? 'Confirm Est'
+                                    : target.action === 'add_reps'
+                                    ? 'Rep Push'
+                                    : 'New'}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                  <span
-                    className="w-2.5 h-2.5 rounded-full"
-                    style={{
-                      backgroundColor:
-                        s.accent_color === 'cyan'
-                          ? '#00E5FF'
-                          : s.accent_color === 'lime'
-                          ? '#B8FF3B'
-                          : s.accent_color === 'coral'
-                          ? '#FF5A5F'
-                          : '#9D6BFF',
-                    }}
-                  />
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
 
         {/* Exercise Library with Interactive Start/End Posture SVG */}
-        <section className="space-y-3">
+        <section className="space-y-3 pt-1">
           <div className="relative">
             <Search className="w-4 h-4 text-[#8E8E98] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search 168 exercises, equipment, or muscle…"
+              placeholder={`Search ${exercises.length} exercises, equipment, or muscle…`}
               className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#141418] border border-white/[0.08] text-[14px] text-[#F5F5F7] placeholder:text-[#8E8E98]/60 focus:outline-none focus:border-[#00E5FF]/50"
             />
           </div>
 
-          {/* Muscle Group Chips */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
             {MUSCLE_FILTERS.map((m) => {
               const active = muscle === m;
@@ -298,6 +479,11 @@ export function WorkoutView({
                     <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#0A0A0C] border border-white/[0.07] text-[#8E8E98]">
                       {ex.equipment}
                     </span>
+                    {ex.is_custom && (
+                      <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[#9D6BFF]/15 border border-[#9D6BFF]/35 text-[#9D6BFF]">
+                        Custom
+                      </span>
+                    )}
                   </div>
                   <h3 className="text-[14px] font-semibold text-[#F5F5F7] leading-snug truncate">
                     {ex.name}
@@ -312,9 +498,38 @@ export function WorkoutView({
         </section>
       </div>
 
-      {/* Context-Aware Sheets */}
+      {/* Full Custom Split & Routine Builder Modal */}
+      {builderOpen && (
+        <SplitBuilderModal
+          isOpen={builderOpen}
+          editingSplit={editingSplit}
+          existingSplitExercises={
+            editingSplit
+              ? splitExercises.filter((se) => se.split_id === editingSplit.id)
+              : []
+          }
+          exercises={exercises}
+          onClose={closeActionModal}
+          onExerciseCreated={(ex) => setExercises((prev) => [ex, ...prev])}
+          onSaved={({ split, splitExercises: savedRows }) => {
+            setSplits((prev) => {
+              const exists = prev.some((s) => s.id === split.id);
+              return exists ? prev.map((s) => (s.id === split.id ? split : s)) : [...prev, split];
+            });
+            setSplitExercises((prev) => [
+              ...prev.filter((se) => se.split_id !== split.id),
+              ...savedRows,
+            ]);
+            setToast(`Saved split "${split.name}"`);
+            closeActionModal();
+            router.refresh();
+          }}
+        />
+      )}
+
+      {/* Unscheduled Exercise Quick Log Modal */}
       <AnimatePresence>
-        {(actionParam === 'new-split' || actionParam === 'unscheduled') && (
+        {actionParam === 'unscheduled' && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -330,194 +545,81 @@ export function WorkoutView({
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-md rounded-2xl bg-[#141418] border border-white/[0.10] p-5 space-y-4"
             >
-              {actionParam === 'new-split' ? (
-                <form onSubmit={handleCreateSplit} className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Layers className="w-4 h-4 text-[#9D6BFF]" />
-                      <h2 className="text-[15px] font-semibold text-[#F5F5F7]">Create New Split</h2>
-                    </div>
-                    <button type="button" onClick={closeActionModal} className="text-[#8E8E98]">
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <input
-                    type="text"
-                    required
-                    value={splitName}
-                    onChange={(e) => setSplitName(e.target.value)}
-                    placeholder="Upper Hypertrophy, Push A…"
-                    className="w-full h-11 px-3.5 rounded-xl bg-[#0A0A0C] border border-white/[0.09] text-[14px] text-[#F5F5F7] focus:outline-none focus:border-[#9D6BFF]"
-                  />
-
-                  <div className="grid grid-cols-2 gap-2">
-                    {(
-                      [
-                        ['daily', 'Daily'],
-                        ['weekdays', 'Specific Weekdays'],
-                        ['interval_days', 'Every N Days'],
-                        ['fortnightly', 'Fortnightly'],
-                      ] as [RecurrenceType, string][]
-                    ).map(([id, label]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => setRecurrenceType(id)}
-                        className={`h-9 rounded-xl border text-[12px] font-medium ${
-                          recurrenceType === id
-                            ? 'bg-[#9D6BFF]/15 border-[#9D6BFF]/50 text-[#F5F5F7]'
-                            : 'bg-[#0A0A0C] border-white/[0.07] text-[#8E8E98]'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {recurrenceType === 'weekdays' && (
-                    <div className="grid grid-cols-7 gap-1">
-                      {WEEKDAY_LABELS.map((lbl, idx) => {
-                        const on = weekdays.includes(idx);
-                        return (
-                          <button
-                            key={lbl}
-                            type="button"
-                            onClick={() =>
-                              setWeekdays((prev) =>
-                                prev.includes(idx)
-                                  ? prev.filter((d) => d !== idx)
-                                  : [...prev, idx].sort()
-                              )
-                            }
-                            className={`h-9 rounded-lg text-[11px] font-mono border ${
-                              on
-                                ? 'bg-[#00E5FF]/15 border-[#00E5FF]/50 text-[#00E5FF]'
-                                : 'bg-[#0A0A0C] border-white/[0.07] text-[#8E8E98]'
-                            }`}
-                          >
-                            {lbl}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {(recurrenceType === 'interval_days' || recurrenceType === 'interval_weeks') && (
-                    <div className="flex items-center justify-between rounded-xl bg-[#0A0A0C] border border-white/[0.07] px-3.5 h-11">
-                      <span className="text-[12px] font-mono text-[#8E8E98]">Repeat Every</span>
-                      <input
-                        type="number"
-                        min={1}
-                        value={intervalVal}
-                        onChange={(e) => setIntervalVal(Number(e.target.value) || 1)}
-                        className="w-16 text-right bg-transparent font-mono text-[14px] text-[#F5F5F7] focus:outline-none"
-                      />
-                    </div>
-                  )}
-
+              <form onSubmit={handleLogUnscheduledSet} className="space-y-4">
+                <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    {(['cyan', 'lime', 'coral', 'violet'] as AccentColor[]).map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => setAccentColor(c)}
-                        className={`h-8 flex-1 rounded-lg border text-[11px] font-mono uppercase ${
-                          accentColor === c
-                            ? 'border-white/50 text-[#F5F5F7] bg-[#1C1C22]'
-                            : 'border-white/[0.07] text-[#8E8E98] bg-[#0A0A0C]'
-                        }`}
-                      >
-                        {c}
-                      </button>
-                    ))}
+                    <Zap className="w-4 h-4 text-[#00E5FF]" />
+                    <h2 className="text-[15px] font-semibold text-[#F5F5F7]">
+                      Log Unscheduled Exercise
+                    </h2>
+                  </div>
+                  <button type="button" onClick={closeActionModal} className="text-[#8E8E98]">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <select
+                  value={selectedExerciseId}
+                  onChange={(e) => setSelectedExerciseId(e.target.value)}
+                  className="w-full h-11 px-3 rounded-xl bg-[#0A0A0C] border border-white/[0.09] text-[13px] text-[#F5F5F7] focus:outline-none focus:border-[#00E5FF]"
+                >
+                  {exercises.map((ex) => (
+                    <option key={ex.id} value={ex.id}>
+                      {ex.name} ({ex.primary_muscle})
+                    </option>
+                  ))}
+                </select>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.08] p-3">
+                    <label className="block text-[10px] font-mono uppercase text-[#8E8E98] mb-1">
+                      Weight ({preferences.primary_mass_unit})
+                    </label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      inputMode="decimal"
+                      value={weightInput}
+                      onChange={(e) => setWeightInput(e.target.value)}
+                      className="w-full bg-transparent text-[16px] font-mono font-semibold text-[#F5F5F7] focus:outline-none"
+                    />
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={savingSplit}
-                    className="w-full h-11 rounded-xl bg-[#9D6BFF] text-[#0A0A0C] text-[14px] font-semibold"
-                  >
-                    {savingSplit ? 'Saving…' : 'Create Split'}
-                  </button>
-                </form>
-              ) : (
-                <form onSubmit={handleLogUnscheduledSet} className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Zap className="w-4 h-4 text-[#00E5FF]" />
-                      <h2 className="text-[15px] font-semibold text-[#F5F5F7]">
-                        Log Unscheduled Exercise
-                      </h2>
-                    </div>
-                    <button type="button" onClick={closeActionModal} className="text-[#8E8E98]">
-                      <X className="w-4 h-4" />
-                    </button>
+                  <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.08] p-3">
+                    <label className="block text-[10px] font-mono uppercase text-[#8E8E98] mb-1">
+                      Reps
+                    </label>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      value={repsInput}
+                      onChange={(e) => setRepsInput(e.target.value)}
+                      className="w-full bg-transparent text-[16px] font-mono font-semibold text-[#F5F5F7] focus:outline-none"
+                    />
                   </div>
+                </div>
 
-                  <select
-                    value={selectedExerciseId}
-                    onChange={(e) => setSelectedExerciseId(e.target.value)}
-                    className="w-full h-11 px-3 rounded-xl bg-[#0A0A0C] border border-white/[0.09] text-[13px] text-[#F5F5F7] focus:outline-none focus:border-[#00E5FF]"
-                  >
-                    {exercises.map((ex) => (
-                      <option key={ex.id} value={ex.id}>
-                        {ex.name} ({ex.primary_muscle})
-                      </option>
-                    ))}
-                  </select>
+                <button
+                  type="button"
+                  onClick={() => setIsEstimated((prev) => !prev)}
+                  className={`w-full h-10 px-3.5 rounded-xl border text-[12px] font-mono flex items-center justify-between ${
+                    isEstimated
+                      ? 'bg-[#B8FF3B]/10 border-[#B8FF3B]/40 text-[#B8FF3B]'
+                      : 'bg-[#0A0A0C] border-white/[0.08] text-[#8E8E98]'
+                  }`}
+                >
+                  <span>Mark as Estimated</span>
+                  <span>{isEstimated ? 'TRUE' : 'FALSE'}</span>
+                </button>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.08] p-3">
-                      <label className="block text-[10px] font-mono uppercase text-[#8E8E98] mb-1">
-                        Weight ({preferences.primary_mass_unit})
-                      </label>
-                      <input
-                        type="number"
-                        step="0.5"
-                        inputMode="decimal"
-                        value={weightInput}
-                        onChange={(e) => setWeightInput(e.target.value)}
-                        className="w-full bg-transparent text-[16px] font-mono font-semibold text-[#F5F5F7] focus:outline-none"
-                      />
-                    </div>
-
-                    <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.08] p-3">
-                      <label className="block text-[10px] font-mono uppercase text-[#8E8E98] mb-1">
-                        Reps
-                      </label>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        value={repsInput}
-                        onChange={(e) => setRepsInput(e.target.value)}
-                        className="w-full bg-transparent text-[16px] font-mono font-semibold text-[#F5F5F7] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsEstimated((prev) => !prev)}
-                    className={`w-full h-10 px-3.5 rounded-xl border text-[12px] font-mono flex items-center justify-between ${
-                      isEstimated
-                        ? 'bg-[#B8FF3B]/10 border-[#B8FF3B]/40 text-[#B8FF3B]'
-                        : 'bg-[#0A0A0C] border-white/[0.08] text-[#8E8E98]'
-                    }`}
-                  >
-                    <span>Mark as Estimated</span>
-                    <span>{isEstimated ? 'TRUE' : 'FALSE'}</span>
-                  </button>
-
-                  <button
-                    type="submit"
-                    disabled={savingSet}
-                    className="w-full h-11 rounded-xl bg-[#00E5FF] text-[#0A0A0C] text-[14px] font-semibold"
-                  >
-                    {savingSet ? 'Logging…' : 'Log Set'}
-                  </button>
-                </form>
-              )}
+                <button
+                  type="submit"
+                  disabled={savingSet}
+                  className="w-full h-11 rounded-xl bg-[#00E5FF] text-[#0A0A0C] text-[14px] font-semibold"
+                >
+                  {savingSet ? 'Logging…' : 'Log Set'}
+                </button>
+              </form>
             </motion.div>
           </motion.div>
         )}

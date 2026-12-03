@@ -95,6 +95,7 @@ export interface Split {
   weekdays: number[];
   interval_value: number;
   anchor_date: string;
+  short_enabled: boolean;
   is_active: boolean;
   sort_order: number;
   created_at: string;
