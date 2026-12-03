@@ -57,12 +57,12 @@ export function AuthForm() {
           </div>
           <div>
             <div className="text-[15px] font-semibold tracking-tight text-[#F5F5F7]">
-              KINETIC <span className="text-[#00E5FF] font-mono text-[12px]">V2</span>
+              COACH
             </div>
           </div>
         </div>
         <span className="text-[10px] font-mono uppercase tracking-widest text-[#8E8E98]">
-          Private Vault
+          The no-nonsense gym partner
         </span>
       </div>
 

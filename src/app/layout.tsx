@@ -15,14 +15,14 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'KINETIC V2',
-  description: 'Precision Gym & Nutrition Companion',
+  title: 'COACH',
+  description: 'The no-nonsense gym partner',
   manifest: '/manifest.json',
-  applicationName: 'KINETIC V2',
+  applicationName: 'COACH',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'KINETIC',
+    title: 'COACH',
   },
   formatDetection: {
     telephone: false,

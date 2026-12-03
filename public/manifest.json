@@ -1,7 +1,7 @@
 {
-  "name": "KINETIC V2",
-  "short_name": "KINETIC",
-  "description": "Precision Gym & Nutrition Companion",
+  "name": "COACH",
+  "short_name": "COACH",
+  "description": "The no-nonsense gym partner",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
