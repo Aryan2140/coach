@@ -388,7 +388,7 @@ export function QuickActionProvider({ children }: { children: React.ReactNode })
               )}
 
               {nutritionTab === 'saved' && preferences.nutrition_mode === 'meal_plan' ? (
-                <div className="space-y-2 max-h-72 overflow-y-auto">
+                <div className="space-y-2">
                   {mealSummaries.length === 0 ? (
                     <div className="rounded-xl bg-canvas border border-dashed border-line-strong p-4 text-center space-y-2">
                       <p className="text-[12px] text-muted">No saved meals yet.</p>
