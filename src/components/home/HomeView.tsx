@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -175,6 +175,8 @@ export function HomeView() {
     [foodItems]
   );
 
+  const nextMealCardRef = useRef<HTMLDivElement | null>(null);
+
   const scheduledMealsToday = useMemo(
     () =>
       getScheduledMealsForDate(
@@ -183,9 +185,10 @@ export function HomeView() {
         foodById,
         mealSchedules,
         todayLogs,
-        todayIso
+        todayIso,
+        resolvedTargets.profileId
       ),
-    [foodById, mealIngredients, mealSchedules, meals, todayIso, todayLogs]
+    [foodById, mealIngredients, mealSchedules, meals, resolvedTargets.profileId, todayIso, todayLogs]
   );
 
   const nextMeal = useMemo(
@@ -544,48 +547,68 @@ export function HomeView() {
             </div>
 
             {nextMeal ? (
-              <motion.div
-                drag="x"
-                dragConstraints={{ left: 0, right: 110 }}
-                dragElastic={0.18}
-                onDragEnd={(_e, info) => {
-                  if (info.offset.x > 65) {
-                    void handleCompleteNextMeal(nextMeal);
-                  }
-                }}
-                className="rounded-xl bg-canvas border border-line px-3 py-2 flex items-center justify-between gap-2.5 cursor-grab active:cursor-grabbing"
-              >
-                <div className="min-w-0">
-                  <div className="text-[14px] font-semibold text-ink truncate">
-                    {nextMeal.meal.name}
-                  </div>
-                  <div className="text-[11px] font-mono text-muted flex items-center gap-1.5 flex-wrap">
-                    <span>{MEAL_SLOT_LABELS[nextMeal.meal.meal_slot]}</span>
-                    <span>·</span>
-                    <UnitDisplay
-                      type="energy"
-                      value={nextMeal.totals.energy_kcal}
-                      className="text-[11px]"
-                    />
-                    <span>·</span>
-                    <span>
-                      P{Math.round(nextMeal.totals.protein_g)} C
-                      {Math.round(nextMeal.totals.carbs_g)} F
-                      {Math.round(nextMeal.totals.fat_g)}
-                    </span>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleCompleteNextMeal(nextMeal)}
-                  aria-label={`Log ${nextMeal.meal.name}`}
-                  className="h-9 px-3.5 rounded-lg bg-positive text-on-positive text-[12px] font-semibold inline-flex items-center gap-1 shrink-0"
+              <div ref={nextMealCardRef} className="overflow-hidden rounded-xl">
+                <motion.div
+                  drag="x"
+                  dragDirectionLock
+                  dragMomentum={false}
+                  dragConstraints={{ left: 0, right: 320 }}
+                  dragElastic={0.05}
+                  onDragEnd={(_e, info) => {
+                    const width = nextMealCardRef.current?.offsetWidth ?? 320;
+                    if (info.offset.x >= width * 0.85) {
+                      void handleCompleteNextMeal(nextMeal);
+                    }
+                  }}
+                  className="rounded-xl bg-canvas border border-line px-3 py-2.5 space-y-2 cursor-grab active:cursor-grabbing"
                 >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>Log</span>
-                </button>
-              </motion.div>
+                  <div className="flex items-center justify-between gap-2.5">
+                    <div className="min-w-0">
+                      <div className="text-[14px] font-semibold text-ink">
+                        {nextMeal.meal.name}
+                      </div>
+                      <div className="text-[11px] font-mono text-muted flex items-center gap-1.5 flex-wrap">
+                        <span>{MEAL_SLOT_LABELS[nextMeal.meal.meal_slot]}</span>
+                        <span>·</span>
+                        <UnitDisplay
+                          type="energy"
+                          value={nextMeal.totals.energy_kcal}
+                          className="text-[11px]"
+                        />
+                        <span>·</span>
+                        <span>
+                          P{Math.round(nextMeal.totals.protein_g)} C
+                          {Math.round(nextMeal.totals.carbs_g)} F
+                          {Math.round(nextMeal.totals.fat_g)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleCompleteNextMeal(nextMeal)}
+                      aria-label={`Log ${nextMeal.meal.name}`}
+                      className="h-9 px-3.5 rounded-lg bg-positive text-on-positive text-[12px] font-semibold inline-flex items-center gap-1 shrink-0"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Log</span>
+                    </button>
+                  </div>
+
+                  {nextMeal.ingredients.length > 0 && (
+                    <div className="pt-1.5 border-t border-line flex flex-wrap gap-1.5">
+                      {nextMeal.ingredients.map((ing) => (
+                        <span
+                          key={ing.id}
+                          className="px-2 py-0.5 rounded-md bg-surface border border-line text-[11px] font-mono text-ink/90"
+                        >
+                          {ing.quantity}× {ing.foodItem.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </motion.div>
+              </div>
             ) : (
               <div className="rounded-xl bg-canvas border border-line px-3 py-2.5 flex items-center justify-between">
                 <span className="text-[12px] text-muted">

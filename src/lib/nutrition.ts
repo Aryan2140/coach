@@ -131,7 +131,8 @@ export function getScheduledMealsForDate(
   foodItemsById: Map<string, FoodItem>,
   schedules: MealSchedule[],
   todayLogs: NutritionLog[],
-  dateStr: string
+  dateStr: string,
+  activeProfileId?: string | null
 ): ScheduledMealItem[] {
   const scheduleByMealId = new Map<string, MealSchedule>();
   for (const s of schedules) {
@@ -158,6 +159,9 @@ export function getScheduledMealsForDate(
 
   for (const meal of meals) {
     if (meal.is_archived) continue;
+    if (meal.macro_profile_id && meal.macro_profile_id !== (activeProfileId ?? null)) {
+      continue;
+    }
     const schedule = scheduleByMealId.get(meal.id);
     if (!schedule || !isMealScheduledOnDate(schedule, dateStr)) continue;
 

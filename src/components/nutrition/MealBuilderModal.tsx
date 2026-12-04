@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Minus, Plus, Search, Trash2, Utensils, X } from 'lucide-react';
 import { useAppData } from '@/components/providers/AppDataProvider';
+import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
 import { createClient } from '@/lib/supabase/client';
@@ -55,9 +56,14 @@ export function MealBuilderModal({
   }) => void;
 }) {
   const { userId } = useAppData();
+  const { preferences } = usePreferences();
+  const macroProfiles = preferences.macro_schedule?.profiles ?? [];
   const [name, setName] = useState(editingMeal?.name ?? '');
   const [mealSlot, setMealSlot] = useState<Meal['meal_slot']>(
     editingMeal?.meal_slot ?? 'breakfast'
+  );
+  const [macroProfileId, setMacroProfileId] = useState<string>(
+    editingMeal?.macro_profile_id ?? ''
   );
   const [scheduledTime, setScheduledTime] = useState(
     existingSchedule?.scheduled_time?.slice(0, 5) ?? '08:00'
@@ -153,6 +159,7 @@ export function MealBuilderModal({
         mealId: editingMeal?.id,
         name,
         meal_slot: mealSlot,
+        macro_profile_id: macroProfileId || null,
         ingredients: draftIngredients,
         schedule: {
           recurrence_type: recurrenceType,
@@ -235,6 +242,41 @@ export function MealBuilderModal({
                   </button>
                 ))}
               </div>
+
+              {macroProfiles.length > 0 && (
+                <div className="rounded-xl bg-canvas border border-line p-2.5 space-y-1.5">
+                  <span className="block text-[10px] font-mono uppercase text-muted">
+                    Macro Profile (e.g. Carb Loading vs Rest Day)
+                  </span>
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                    <button
+                      type="button"
+                      onClick={() => setMacroProfileId('')}
+                      className={`px-2.5 h-7 rounded-lg text-[11px] font-mono whitespace-nowrap border ${
+                        macroProfileId === ''
+                          ? 'bg-accent/15 border-accent/50 text-accent font-semibold'
+                          : 'bg-surface border-line text-muted'
+                      }`}
+                    >
+                      All Days
+                    </button>
+                    {macroProfiles.map((mp) => (
+                      <button
+                        key={mp.id}
+                        type="button"
+                        onClick={() => setMacroProfileId(mp.id)}
+                        className={`px-2.5 h-7 rounded-lg text-[11px] font-mono whitespace-nowrap border ${
+                          macroProfileId === mp.id
+                            ? 'bg-accent/15 border-accent/50 text-accent font-semibold'
+                            : 'bg-surface border-line text-muted'
+                        }`}
+                      >
+                        {mp.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="rounded-xl bg-canvas border border-line p-3 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">

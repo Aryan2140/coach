@@ -192,6 +192,7 @@ export interface Meal {
   user_id: string;
   name: string;
   meal_slot: 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'pre_workout' | 'post_workout' | 'meal';
+  macro_profile_id?: string | null;
   notes: string | null;
   is_archived: boolean;
   created_at: string;

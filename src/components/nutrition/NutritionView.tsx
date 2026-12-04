@@ -113,6 +113,11 @@ export function NutritionView() {
 
   const totals = useMemo(() => aggregateDailyNutrition(todayLogs), [todayLogs]);
 
+  const resolvedTargets = useMemo(
+    () => getResolvedMacroTargets(preferences, todayStr),
+    [preferences, todayStr]
+  );
+
   const scheduledMeals = useMemo(
     () =>
       getScheduledMealsForDate(
@@ -121,9 +126,18 @@ export function NutritionView() {
         foodById,
         mealSchedules,
         todayLogs,
-        todayStr
+        todayStr,
+        resolvedTargets.profileId
       ),
-    [foodById, mealIngredients, mealSchedules, meals, todayLogs, todayStr]
+    [
+      foodById,
+      mealIngredients,
+      mealSchedules,
+      meals,
+      resolvedTargets.profileId,
+      todayLogs,
+      todayStr,
+    ]
   );
 
   const nextMeal = useMemo(
@@ -258,11 +272,6 @@ export function NutritionView() {
       setActionError(err instanceof Error ? err.message : 'Failed to delete meal.');
     }
   };
-
-  const resolvedTargets = useMemo(
-    () => getResolvedMacroTargets(preferences, todayStr),
-    [preferences, todayStr]
-  );
 
   const energyPct =
     resolvedTargets.energy_kcal > 0
@@ -491,17 +500,7 @@ export function NutritionView() {
                   </div>
 
                   {nextMeal ? (
-                    <motion.div
-                      drag="x"
-                      dragConstraints={{ left: 0, right: 120 }}
-                      dragElastic={0.2}
-                      onDragEnd={(_e, info) => {
-                        if (info.offset.x > 70) {
-                          void handleCompleteScheduledMeal(nextMeal);
-                        }
-                      }}
-                      className="rounded-xl bg-canvas border border-line p-3.5 space-y-2.5 cursor-grab active:cursor-grabbing"
-                    >
+                    <div className="rounded-xl bg-canvas border border-line p-3.5 space-y-2.5">
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <div className="text-[15px] font-semibold text-ink">
@@ -537,7 +536,7 @@ export function NutritionView() {
                           className="text-[12px] shrink-0"
                         />
                       </div>
-                    </motion.div>
+                    </div>
                   ) : (
                     <div className="rounded-xl bg-canvas border border-dashed border-line-strong p-3.5 flex items-center justify-between gap-3">
                       <span className="text-[12px] text-muted">
@@ -594,16 +593,8 @@ export function NutritionView() {
 
                     <div className="space-y-2">
                       {scheduledMeals.map((item) => (
-                        <motion.div
+                        <div
                           key={item.meal.id}
-                          drag={item.isCompleted ? false : 'x'}
-                          dragConstraints={{ left: 0, right: 90 }}
-                          dragElastic={0.2}
-                          onDragEnd={(_e, info) => {
-                            if (info.offset.x > 65 && !item.isCompleted) {
-                              void handleCompleteScheduledMeal(item);
-                            }
-                          }}
                           className={`rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-3 ${
                             item.isCompleted
                               ? 'bg-canvas/60 border-positive/25 opacity-75'
@@ -654,7 +645,7 @@ export function NutritionView() {
                               </button>
                             )}
                           </div>
-                        </motion.div>
+                        </div>
                       ))}
                     </div>
                   </section>

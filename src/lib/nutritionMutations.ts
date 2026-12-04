@@ -91,6 +91,7 @@ export interface SaveMealInput {
   mealId?: string;
   name: string;
   meal_slot: Meal['meal_slot'];
+  macro_profile_id?: string | null;
   notes?: string | null;
   ingredients: Array<{ food_item_id: string; quantity: number }>;
   schedule: {
@@ -116,6 +117,7 @@ export async function saveMealWithIngredientsAndSchedule(
     user_id: userId,
     name: input.name.trim(),
     meal_slot: input.meal_slot,
+    macro_profile_id: input.macro_profile_id || null,
     notes: input.notes?.trim() || null,
     is_archived: false,
   };
