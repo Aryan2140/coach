@@ -454,93 +454,21 @@ export function HomeView() {
           )}
         </section>
 
-        {/* 3. MACRO PROGRESS BARS WIDGET */}
-        <section
-          data-testid="widget-macro-progress"
-          className="rounded-2xl bg-surface border border-line p-3.5 space-y-2"
-        >
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Flame className="w-3.5 h-3.5 text-danger shrink-0" />
-              <span className="text-[10px] font-mono uppercase tracking-wider text-muted">
-                Daily Macros
-              </span>
-              {resolvedTargets.profileName && (
-                <span
-                  className="px-2 py-0.5 rounded text-[9px] font-mono uppercase border border-line-strong"
-                  style={{ color: accentColorVar(resolvedTargets.profileColor) }}
-                >
-                  {resolvedTargets.profileName}
-                </span>
-              )}
-            </div>
-            <div className="text-[11px] font-mono text-muted flex items-baseline gap-1 shrink-0">
-              <UnitDisplay
-                type="energy"
-                value={totals.energy_kcal}
-                primaryClassName="text-[12px] font-mono font-semibold text-ink tabular-nums"
-                secondaryClassName="text-[11px] font-mono text-muted tabular-nums"
-              />
-              <span>/</span>
-              <UnitDisplay
-                type="energy"
-                value={resolvedTargets.energy_kcal}
-                primaryClassName="text-[11px] font-mono text-muted tabular-nums"
-                secondaryClassName="text-[10px] font-mono text-muted/80 tabular-nums"
-              />
-            </div>
-          </div>
-
-          <div className="h-1.5 rounded-full bg-canvas overflow-hidden border border-line">
-            <div
-              className="h-full rounded-full bg-positive transition-all duration-300"
-              style={{ width: `${energyPct}%` }}
-            />
-          </div>
-
-          <div className="space-y-1.5 pt-0.5">
-            {macroBars.map((m) => {
-              const pct =
-                m.target > 0 ? Math.min(100, Math.round((m.val / m.target) * 100)) : 0;
-              return (
-                <div key={m.key} className="space-y-0.5">
-                  <div className="flex items-center justify-between text-[11px] font-mono">
-                    <span className="text-muted">{m.label}</span>
-                    <span className="text-ink tabular-nums">
-                      {Math.round(m.val)}
-                      <span className="text-muted">
-                        /{Math.round(m.target)}
-                        {m.unit}
-                      </span>
-                    </span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-canvas overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-300"
-                      style={{ width: `${pct}%`, backgroundColor: m.color }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* 4. NEXT MEAL WIDGET (Hidden automatically in Overall Macros Only mode) */}
+        {/* 3. NEXT MEAL WIDGET (Highlighted above Daily Macros, hidden in Overall Macros Only mode) */}
         {preferences.nutrition_mode === 'meal_plan' && (
           <section
             data-testid="widget-next-meal"
-            className="relative overflow-hidden rounded-2xl bg-surface border border-line p-3.5 space-y-2"
+            className="relative overflow-hidden rounded-2xl bg-positive/10 border border-positive/40 p-3.5 space-y-2"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 <Utensils className="w-3.5 h-3.5 text-positive" />
-                <span className="text-[10px] font-mono uppercase tracking-wider text-muted">
+                <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-positive">
                   Next Meal
                 </span>
               </div>
               {nextMeal?.schedule.scheduled_time && (
-                <span className="text-[10px] font-mono text-accent">
+                <span className="text-[10px] font-mono text-ink font-semibold">
                   {formatTimeShort(nextMeal.schedule.scheduled_time)}
                 </span>
               )}
@@ -560,7 +488,7 @@ export function HomeView() {
                       void handleCompleteNextMeal(nextMeal);
                     }
                   }}
-                  className="rounded-xl bg-canvas border border-line px-3 py-2.5 space-y-2 cursor-grab active:cursor-grabbing"
+                  className="rounded-xl bg-canvas border border-positive/25 px-3 py-2.5 space-y-2 cursor-grab active:cursor-grabbing"
                 >
                   <div className="flex items-center justify-between gap-2.5">
                     <div className="min-w-0">
@@ -652,6 +580,78 @@ export function HomeView() {
             </AnimatePresence>
           </section>
         )}
+
+        {/* 4. MACRO PROGRESS BARS WIDGET */}
+        <section
+          data-testid="widget-macro-progress"
+          className="rounded-2xl bg-surface border border-line p-3.5 space-y-2"
+        >
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Flame className="w-3.5 h-3.5 text-danger shrink-0" />
+              <span className="text-[10px] font-mono uppercase tracking-wider text-muted">
+                Daily Macros
+              </span>
+              {resolvedTargets.profileName && (
+                <span
+                  className="px-2 py-0.5 rounded text-[9px] font-mono uppercase border border-line-strong"
+                  style={{ color: accentColorVar(resolvedTargets.profileColor) }}
+                >
+                  {resolvedTargets.profileName}
+                </span>
+              )}
+            </div>
+            <div className="text-[11px] font-mono text-muted flex items-baseline gap-1 shrink-0">
+              <UnitDisplay
+                type="energy"
+                value={totals.energy_kcal}
+                primaryClassName="text-[12px] font-mono font-semibold text-ink tabular-nums"
+                secondaryClassName="text-[11px] font-mono text-muted tabular-nums"
+              />
+              <span>/</span>
+              <UnitDisplay
+                type="energy"
+                value={resolvedTargets.energy_kcal}
+                primaryClassName="text-[11px] font-mono text-muted tabular-nums"
+                secondaryClassName="text-[10px] font-mono text-muted/80 tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div className="h-1.5 rounded-full bg-canvas overflow-hidden border border-line">
+            <div
+              className="h-full rounded-full bg-positive transition-all duration-300"
+              style={{ width: `${energyPct}%` }}
+            />
+          </div>
+
+          <div className="space-y-1.5 pt-0.5">
+            {macroBars.map((m) => {
+              const pct =
+                m.target > 0 ? Math.min(100, Math.round((m.val / m.target) * 100)) : 0;
+              return (
+                <div key={m.key} className="space-y-0.5">
+                  <div className="flex items-center justify-between text-[11px] font-mono">
+                    <span className="text-muted">{m.label}</span>
+                    <span className="text-ink tabular-nums">
+                      {Math.round(m.val)}
+                      <span className="text-muted">
+                        /{Math.round(m.target)}
+                        {m.unit}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-canvas overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{ width: `${pct}%`, backgroundColor: m.color }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       </div>
 
       {/* REMAINING MACROS BREAKDOWN */}
