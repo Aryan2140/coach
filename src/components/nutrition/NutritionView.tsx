@@ -11,6 +11,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Share2,
   SlidersHorizontal,
   Trash2,
   Utensils,
@@ -25,6 +26,7 @@ import { MealBuilderModal } from '@/components/nutrition/MealBuilderModal';
 import { EditNutritionLogModal } from '@/components/nutrition/EditNutritionLogModal';
 import { NutritionAdherenceChart } from '@/components/nutrition/NutritionAdherenceChart';
 import { NutritionSettingsPanel } from '@/components/nutrition/NutritionSettingsPanel';
+import { NutritionShareModal } from '@/components/nutrition/NutritionShareModal';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
 import { accentColorVar } from '@/lib/accentColors';
@@ -81,6 +83,11 @@ export function NutritionView() {
   const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
   const [editingLog, setEditingLog] = useState<NutritionLog | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shareState, setShareState] = useState<{
+    open: boolean;
+    tab: 'import' | 'export' | 'ai';
+    singleMealId?: string;
+  }>({ open: false, tab: 'import' });
 
   // Mode B inline fast logger state
   const [entryMode, setEntryMode] = useState<'meal' | 'totals'>('meal');
@@ -266,28 +273,27 @@ export function NutritionView() {
     <AppShell
       title="Nutrition"
       subtitle={
-        preferences.nutrition_mode === 'meal_plan'
-          ? 'Daily Meal Builder'
-          : 'Overall Macros Only'
+        preferences.nutrition_mode === 'meal_plan' ? 'Meal Plan' : 'Macro Tracking'
       }
       rightSlot={
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Nutrition Settings"
-            className="h-8 px-2.5 rounded-lg bg-surface border border-line text-ink text-[11px] font-mono font-medium inline-flex items-center gap-1.5 hover:border-line-strong"
+            onClick={() => setShareState({ open: true, tab: 'import' })}
+            aria-label="Import or export meals JSON"
+            className="h-9 px-2.5 rounded-xl bg-surface border border-line text-ink text-[11px] font-mono font-medium inline-flex items-center gap-1.5 hover:border-line-strong"
           >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-accent" />
-            <span>Targets</span>
+            <Share2 className="w-3.5 h-3.5 text-positive" />
+            <span>JSON</span>
           </button>
           <button
             type="button"
-            onClick={openLogMacros}
-            className="h-8 px-2.5 rounded-lg bg-danger/15 border border-danger/40 text-danger text-[11px] font-mono font-medium inline-flex items-center gap-1"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Nutrition Settings"
+            className="h-9 px-2.5 rounded-xl bg-surface border border-line text-ink text-[11px] font-mono font-medium inline-flex items-center gap-1.5 hover:border-line-strong"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Log</span>
+            <SlidersHorizontal className="w-3.5 h-3.5 text-accent" />
+            <span>Targets</span>
           </button>
         </div>
       }
@@ -307,18 +313,6 @@ export function NutritionView() {
               <span className="text-[12px] font-mono uppercase tracking-wider text-muted">
                 Today&apos;s Intake
               </span>
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(true)}
-                className="px-2 py-0.5 rounded-md bg-canvas border border-line text-[10px] font-mono uppercase truncate"
-                style={{
-                  color: resolvedTargets.profileName
-                    ? accentColorVar(resolvedTargets.profileColor)
-                    : 'var(--text-muted)',
-                }}
-              >
-                {resolvedTargets.profileName ?? 'Default'} · Edit
-              </button>
             </div>
             <span className="text-[11px] font-mono text-positive shrink-0">
               Target{' '}
@@ -328,6 +322,30 @@ export function NutritionView() {
                 className="text-[11px]"
               />
             </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="px-2.5 py-1 rounded-lg bg-canvas border border-line text-[10px] font-mono uppercase hover:border-line-strong"
+              style={{
+                color: resolvedTargets.profileName
+                  ? accentColorVar(resolvedTargets.profileColor)
+                  : 'var(--text-muted)',
+              }}
+            >
+              {resolvedTargets.profileName ?? 'Default Targets'} · Edit
+            </button>
+
+            <button
+              type="button"
+              onClick={openLogMacros}
+              className="h-8 px-2.5 rounded-lg bg-danger/15 border border-danger/40 text-danger text-[11px] font-mono font-medium inline-flex items-center gap-1"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Log</span>
+            </button>
           </div>
 
           <div className="flex items-baseline justify-between">
@@ -646,26 +664,36 @@ export function NutritionView() {
 
             {subTab === 'meals' && (
               <section className="rounded-2xl bg-surface border border-line p-4 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-[12px] font-mono uppercase tracking-wider text-muted">
                     Saved Meals ({allMealsWithMeta.length})
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingMeal(null);
-                      setMealModalOpen(true);
-                    }}
-                    className="h-8 px-3 rounded-lg bg-positive text-on-positive text-[12px] font-semibold inline-flex items-center gap-1"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>New Meal</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShareState({ open: true, tab: 'import' })}
+                      className="h-9 px-3 rounded-lg bg-canvas border border-line-strong text-ink text-[11px] font-mono inline-flex items-center gap-1.5"
+                    >
+                      <Share2 className="w-3.5 h-3.5 text-positive" />
+                      <span>Import / Export</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingMeal(null);
+                        setMealModalOpen(true);
+                      }}
+                      className="h-9 px-3 rounded-lg bg-positive text-on-positive text-[12px] font-semibold inline-flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>New Meal</span>
+                    </button>
+                  </div>
                 </div>
 
                 {allMealsWithMeta.length === 0 ? (
                   <div className="rounded-xl bg-canvas border border-dashed border-line-strong p-4 text-[12px] text-muted text-center">
-                    Combine saved ingredients into recurring meals.
+                    Combine saved ingredients into recurring meals, or import from an AI spreadsheet prompt.
                   </div>
                 ) : (
                   <div className="space-y-2.5">
@@ -688,12 +716,26 @@ export function NutritionView() {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <UnitDisplay
                             type="energy"
                             value={mTotals.energy_kcal}
-                            className="text-[12px]"
+                            className="text-[12px] mr-0.5"
                           />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShareState({
+                                open: true,
+                                tab: 'export',
+                                singleMealId: meal.id,
+                              })
+                            }
+                            aria-label={`Export ${meal.name}`}
+                            className="w-9 h-9 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-positive"
+                          >
+                            <Share2 className="w-3.5 h-3.5" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => {
@@ -701,7 +743,7 @@ export function NutritionView() {
                               setMealModalOpen(true);
                             }}
                             aria-label={`Edit ${meal.name}`}
-                            className="w-8 h-8 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-ink"
+                            className="w-9 h-9 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-ink"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
@@ -709,7 +751,7 @@ export function NutritionView() {
                             type="button"
                             onClick={() => handleDeleteMeal(meal.id)}
                             aria-label={`Delete ${meal.name}`}
-                            className="w-8 h-8 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-danger"
+                            className="w-9 h-9 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-danger"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -723,21 +765,31 @@ export function NutritionView() {
 
             {subTab === 'ingredients' && (
               <section className="rounded-2xl bg-surface border border-line p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-[12px] font-mono uppercase tracking-wider text-muted">
                     Ingredient Library ({foodItems.length})
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingFood(null);
-                      setFoodModalOpen(true);
-                    }}
-                    className="h-8 px-3 rounded-lg bg-accent text-on-accent text-[12px] font-semibold inline-flex items-center gap-1"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Ingredient</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShareState({ open: true, tab: 'import' })}
+                      className="h-9 px-3 rounded-lg bg-canvas border border-line-strong text-ink text-[11px] font-mono inline-flex items-center gap-1.5"
+                    >
+                      <Share2 className="w-3.5 h-3.5 text-positive" />
+                      <span>Import / Export</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingFood(null);
+                        setFoodModalOpen(true);
+                      }}
+                      className="h-9 px-3 rounded-lg bg-accent text-on-accent text-[12px] font-semibold inline-flex items-center gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Ingredient</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="relative">
@@ -747,7 +799,7 @@ export function NutritionView() {
                     value={ingSearch}
                     onChange={(e) => setIngSearch(e.target.value)}
                     placeholder="Search saved food items…"
-                    className="w-full h-9 pl-9 pr-3 rounded-xl bg-canvas border border-line text-[13px] text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent/50"
+                    className="w-full h-10 pl-9 pr-3 rounded-xl bg-canvas border border-line text-[13px] text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent/50"
                   />
                 </div>
 
@@ -776,11 +828,11 @@ export function NutritionView() {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <UnitDisplay
                             type="energy"
                             value={Number(fi.energy_kcal)}
-                            className="text-[12px]"
+                            className="text-[12px] mr-0.5"
                           />
                           <button
                             type="button"
@@ -789,7 +841,7 @@ export function NutritionView() {
                               setFoodModalOpen(true);
                             }}
                             aria-label={`Edit ${fi.name}`}
-                            className="w-8 h-8 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-ink"
+                            className="w-9 h-9 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-ink"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
@@ -797,7 +849,7 @@ export function NutritionView() {
                             type="button"
                             onClick={() => handleDeleteIngredient(fi.id)}
                             aria-label={`Delete ${fi.name}`}
-                            className="w-8 h-8 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-danger"
+                            className="w-9 h-9 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-danger"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1133,6 +1185,16 @@ export function NutritionView() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Nutrition Meals & Ingredients Import / Export / AI Prompt Modal */}
+      {shareState.open && (
+        <NutritionShareModal
+          isOpen={shareState.open}
+          initialTab={shareState.tab}
+          singleMealId={shareState.singleMealId}
+          onClose={() => setShareState({ open: false, tab: 'import' })}
+        />
+      )}
     </AppShell>
   );
 }

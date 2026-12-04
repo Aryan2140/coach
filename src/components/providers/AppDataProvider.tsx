@@ -1,8 +1,26 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { createClient } from '@/lib/supabase/client';
 import type { AppDataSnapshot } from '@/lib/appDataTypes';
 import type { ExerciseSessionHistory } from '@/lib/progressionEngine';
+import {
+  enqueueWorkoutOp,
+  flushWorkoutQueue,
+  readPersistedActiveSession,
+  readWorkoutQueue,
+  writePersistedActiveSession,
+  writeWorkoutQueue,
+  type WorkoutSyncOp,
+} from '@/lib/offlineWorkoutQueue';
 import type {
   Exercise,
   FoodItem,
@@ -32,6 +50,7 @@ function applySetLog(
   s: SetLog
 ): Record<string, ExerciseSessionHistory[]> {
   const nextSet = {
+    setLogId: s.id,
     setNumber: s.set_number,
     weightKg: Number(s.weight_kg),
     reps: s.reps,
@@ -51,18 +70,43 @@ function applySetLog(
     };
   }
 
-  // Replace a re-logged set (same set number) instead of duplicating it.
   const session = existing[idx];
-  const sets = session.sets.some((x) => x.setNumber === nextSet.setNumber)
-    ? session.sets.map((x) => (x.setNumber === nextSet.setNumber ? nextSet : x))
+  const sets = session.sets.some(
+    (x) => (x.setLogId && x.setLogId === nextSet.setLogId) || x.setNumber === nextSet.setNumber
+  )
+    ? session.sets.map((x) =>
+        (x.setLogId && x.setLogId === nextSet.setLogId) || x.setNumber === nextSet.setNumber
+          ? nextSet
+          : x
+      )
     : [...session.sets, nextSet];
   const copy = [...existing];
   copy[idx] = { ...session, sets };
   return { ...prev, [s.exercise_id]: copy };
 }
 
+function removeSetsFromHistory(
+  prev: Record<string, ExerciseSessionHistory[]>,
+  setLogIds: Set<string>
+): Record<string, ExerciseSessionHistory[]> {
+  if (setLogIds.size === 0) return prev;
+  const next: Record<string, ExerciseSessionHistory[]> = {};
+  for (const [exId, sessions] of Object.entries(prev)) {
+    const filteredSessions = sessions
+      .map((sess) => ({
+        ...sess,
+        sets: sess.sets.filter((s) => !s.setLogId || !setLogIds.has(s.setLogId)),
+      }))
+      .filter((sess) => sess.sets.length > 0);
+    if (filteredSessions.length > 0) {
+      next[exId] = filteredSessions;
+    }
+  }
+  return next;
+}
+
 /* ------------------------------------------------------------------ */
-/* App data store                                                      */
+/* App data store + offline background sync                            */
 /* ------------------------------------------------------------------ */
 
 interface AppDataContextValue extends AppDataSnapshot {
@@ -71,6 +115,13 @@ interface AppDataContextValue extends AppDataSnapshot {
   removeSplit: (splitId: string) => void;
   addExercises: (exercises: Exercise[]) => void;
   recordSetLog: (setLog: SetLog) => void;
+  removeSetLogs: (setLogIds: string[]) => void;
+  queueWorkoutSyncOp: (op: WorkoutSyncOp) => void;
+  triggerWorkoutSync: () => Promise<void>;
+  pendingWorkoutSyncCount: number;
+  isSyncingWorkouts: boolean;
+  isOffline: boolean;
+  workoutSyncNote: string | null;
   // Nutrition
   upsertNutritionLog: (log: NutritionLog) => void;
   replaceNutritionLog: (tempId: string, log: NutritionLog) => void;
@@ -84,7 +135,7 @@ interface AppDataContextValue extends AppDataSnapshot {
 const AppDataContext = createContext<AppDataContextValue | null>(null);
 
 /* ------------------------------------------------------------------ */
-/* In-progress workout session (survives tab switches)                 */
+/* In-progress workout session (survives tab switches & reloads)       */
 /* ------------------------------------------------------------------ */
 
 export interface LoggedSlotRecord {
@@ -107,6 +158,8 @@ interface WorkoutSessionContextValue {
   setLoggedSlots: React.Dispatch<React.SetStateAction<Record<string, LoggedSlotRecord>>>;
   slotOverrides: Record<string, SlotOverride>;
   setSlotOverrides: React.Dispatch<React.SetStateAction<Record<string, SlotOverride>>>;
+  pendingFocusExerciseId: string | null;
+  setPendingFocusExerciseId: React.Dispatch<React.SetStateAction<string | null>>;
   resetCursor: () => void;
 }
 
@@ -130,6 +183,157 @@ export function AppDataProvider({
   const [mealSchedules, setMealSchedules] = useState(initialData.mealSchedules);
   const [nutritionLogs, setNutritionLogs] = useState(initialData.nutritionLogs);
 
+  const [pendingWorkoutSyncCount, setPendingWorkoutSyncCount] = useState(0);
+  const [isSyncingWorkouts, setIsSyncingWorkouts] = useState(false);
+  const [isOffline, setIsOffline] = useState(false);
+  const [workoutSyncNote, setWorkoutSyncNote] = useState<string | null>(null);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retryAttemptRef = useRef(0);
+
+  // Workout cursor lives here so leaving the Workout tab mid-session keeps progress.
+  const [exerciseIdx, setExerciseIdx] = useState(0);
+  const [setIdx, setSetIdx] = useState(0);
+  const [sessionCompleted, setSessionCompleted] = useState(false);
+  const [loggedSlots, setLoggedSlots] = useState<Record<string, LoggedSlotRecord>>({});
+  const [slotOverrides, setSlotOverrides] = useState<Record<string, SlotOverride>>({});
+  const [pendingFocusExerciseId, setPendingFocusExerciseId] = useState<string | null>(null);
+
+  const resetCursor = useCallback(() => {
+    setExerciseIdx(0);
+    setSetIdx(0);
+    setSessionCompleted(false);
+  }, []);
+
+  const scheduleRetryRef = useRef<() => void>(() => {});
+
+  const triggerWorkoutSync = useCallback(async () => {
+    if (!userId || typeof window === 'undefined') return;
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+
+    const queue = readWorkoutQueue(userId);
+    setPendingWorkoutSyncCount(queue.length);
+    if (queue.length === 0) {
+      setWorkoutSyncNote(null);
+      retryAttemptRef.current = 0;
+      return;
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setIsOffline(true);
+      setWorkoutSyncNote('Offline — saved on device');
+      return;
+    }
+
+    setIsSyncingWorkouts(true);
+    try {
+      const supabase = createClient();
+      const res = await flushWorkoutQueue(supabase, userId);
+      setPendingWorkoutSyncCount(res.remainingCount);
+      setIsOffline(res.offline);
+      setWorkoutSyncNote(res.lastError);
+
+      if (res.remainingCount === 0) {
+        retryAttemptRef.current = 0;
+        setWorkoutSyncNote(null);
+      } else {
+        const delays = [3000, 8000, 20000];
+        const delayMs = delays[Math.min(retryAttemptRef.current, delays.length - 1)];
+        retryAttemptRef.current += 1;
+        retryTimerRef.current = setTimeout(() => {
+          scheduleRetryRef.current();
+        }, delayMs);
+      }
+    } finally {
+      setIsSyncingWorkouts(false);
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    scheduleRetryRef.current = () => {
+      void triggerWorkoutSync();
+    };
+  }, [triggerWorkoutSync]);
+
+  const queueWorkoutSyncOp = useCallback(
+    (op: WorkoutSyncOp) => {
+      if (!userId) return;
+      const existing = readWorkoutQueue(userId);
+      const next = enqueueWorkoutOp(existing, op);
+      writeWorkoutQueue(userId, next);
+      setPendingWorkoutSyncCount(next.length);
+      if (next.length > 0) {
+        void triggerWorkoutSync();
+      } else {
+        setWorkoutSyncNote(null);
+      }
+    },
+    [triggerWorkoutSync, userId]
+  );
+
+  // Hydrate offline queue / session recovery & watch connectivity globally
+  useEffect(() => {
+    if (!userId || typeof window === 'undefined') return;
+
+    const bootstrapAsync = async () => {
+      await Promise.resolve();
+      const online = typeof navigator === 'undefined' ? true : navigator.onLine;
+      setIsOffline(!online);
+
+      const savedQueue = readWorkoutQueue(userId);
+      if (savedQueue.length > 0) {
+        // Re-apply any unsynced set upserts/deletes onto in-memory history in case user reloaded offline
+        for (const op of savedQueue) {
+          if (op.op === 'upsert_set') {
+            setHistoryByExercise((prev) => applySetLog(prev, { ...op.payload, rir: null }));
+          } else if (op.op === 'delete_set') {
+            setHistoryByExercise((prev) => removeSetsFromHistory(prev, new Set([op.payload.id])));
+          }
+        }
+        setPendingWorkoutSyncCount(savedQueue.length);
+        void triggerWorkoutSync();
+      }
+
+      const savedSession = readPersistedActiveSession(userId);
+      if (savedSession && !savedSession.sessionCompleted) {
+        setLoggedSlots((prev) =>
+          Object.keys(prev).length === 0 ? savedSession.loggedSlots : prev
+        );
+        setExerciseIdx((prev) => (prev === 0 ? savedSession.exerciseIdx : prev));
+        setSetIdx((prev) => (prev === 0 ? savedSession.setIdx : prev));
+      }
+    };
+
+    void bootstrapAsync();
+
+    const handleOnline = () => {
+      setIsOffline(false);
+      retryAttemptRef.current = 0;
+      void triggerWorkoutSync();
+    };
+    const handleOffline = () => {
+      setIsOffline(true);
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void triggerWorkoutSync();
+      }
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    };
+  }, [triggerWorkoutSync, userId]);
+
   const upsertSplit = useCallback((split: Split, rows?: SplitExercise[]) => {
     setSplits((prev) => upsertById(prev, split));
     if (rows) {
@@ -149,6 +353,12 @@ export function AppDataProvider({
 
   const recordSetLog = useCallback((setLog: SetLog) => {
     setHistoryByExercise((prev) => applySetLog(prev, setLog));
+  }, []);
+
+  const removeSetLogs = useCallback((setLogIds: string[]) => {
+    if (setLogIds.length === 0) return;
+    const idSet = new Set(setLogIds);
+    setHistoryByExercise((prev) => removeSetsFromHistory(prev, idSet));
   }, []);
 
   const upsertNutritionLog = useCallback((log: NutritionLog) => {
@@ -190,6 +400,26 @@ export function AppDataProvider({
     setMealSchedules((prev) => prev.filter((s) => s.meal_id !== mealId));
   }, []);
 
+  // Keep lightweight active-session recovery synced while logged slots exist, deleting when completed
+  useEffect(() => {
+    if (!userId) return;
+    if (sessionCompleted || Object.keys(loggedSlots).length === 0) {
+      writePersistedActiveSession(userId, null);
+      return;
+    }
+    const firstSlot = Object.values(loggedSlots)[0];
+    if (!firstSlot) return;
+    writePersistedActiveSession(userId, {
+      workoutLogId: null,
+      activeSplitId: null,
+      sessionMode: 'regular',
+      exerciseIdx,
+      setIdx,
+      sessionCompleted,
+      loggedSlots,
+    });
+  }, [exerciseIdx, loggedSlots, sessionCompleted, setIdx, userId]);
+
   const dataValue = useMemo<AppDataContextValue>(
     () => ({
       userId,
@@ -206,6 +436,13 @@ export function AppDataProvider({
       removeSplit,
       addExercises,
       recordSetLog,
+      removeSetLogs,
+      queueWorkoutSyncOp,
+      triggerWorkoutSync,
+      pendingWorkoutSyncCount,
+      isSyncingWorkouts,
+      isOffline,
+      workoutSyncNote,
       upsertNutritionLog,
       replaceNutritionLog,
       removeNutritionLog,
@@ -229,6 +466,13 @@ export function AppDataProvider({
       removeSplit,
       addExercises,
       recordSetLog,
+      removeSetLogs,
+      queueWorkoutSyncOp,
+      triggerWorkoutSync,
+      pendingWorkoutSyncCount,
+      isSyncingWorkouts,
+      isOffline,
+      workoutSyncNote,
       upsertNutritionLog,
       replaceNutritionLog,
       removeNutritionLog,
@@ -238,19 +482,6 @@ export function AppDataProvider({
       removeMeal,
     ]
   );
-
-  // Workout cursor lives here so leaving the Workout tab mid-session keeps progress.
-  const [exerciseIdx, setExerciseIdx] = useState(0);
-  const [setIdx, setSetIdx] = useState(0);
-  const [sessionCompleted, setSessionCompleted] = useState(false);
-  const [loggedSlots, setLoggedSlots] = useState<Record<string, LoggedSlotRecord>>({});
-  const [slotOverrides, setSlotOverrides] = useState<Record<string, SlotOverride>>({});
-
-  const resetCursor = useCallback(() => {
-    setExerciseIdx(0);
-    setSetIdx(0);
-    setSessionCompleted(false);
-  }, []);
 
   const sessionValue = useMemo<WorkoutSessionContextValue>(
     () => ({
@@ -264,14 +495,26 @@ export function AppDataProvider({
       setLoggedSlots,
       slotOverrides,
       setSlotOverrides,
+      pendingFocusExerciseId,
+      setPendingFocusExerciseId,
       resetCursor,
     }),
-    [exerciseIdx, setIdx, sessionCompleted, loggedSlots, slotOverrides, resetCursor]
+    [
+      exerciseIdx,
+      setIdx,
+      sessionCompleted,
+      loggedSlots,
+      slotOverrides,
+      pendingFocusExerciseId,
+      resetCursor,
+    ]
   );
 
   return (
     <AppDataContext.Provider value={dataValue}>
-      <WorkoutSessionContext.Provider value={sessionValue}>{children}</WorkoutSessionContext.Provider>
+      <WorkoutSessionContext.Provider value={sessionValue}>
+        {children}
+      </WorkoutSessionContext.Provider>
     </AppDataContext.Provider>
   );
 }

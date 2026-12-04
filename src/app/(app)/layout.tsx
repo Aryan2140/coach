@@ -4,6 +4,7 @@ import { PreferencesProvider } from '@/components/providers/PreferencesProvider'
 import { QuickActionProvider } from '@/components/providers/QuickActionProvider';
 import { AppShellSkeleton } from '@/components/shell/AppShellSkeleton';
 import { BottomNav } from '@/components/shell/BottomNav';
+import { OrientationGuard } from '@/components/shell/OrientationGuard';
 import { loadAppSession } from '@/lib/session-data';
 
 async function AuthenticatedSession({ children }: { children: React.ReactNode }) {
@@ -15,6 +16,7 @@ async function AuthenticatedSession({ children }: { children: React.ReactNode })
         <QuickActionProvider>
           {children}
           <BottomNav />
+          <OrientationGuard />
         </QuickActionProvider>
       </AppDataProvider>
     </PreferencesProvider>

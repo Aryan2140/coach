@@ -46,6 +46,13 @@ const VALID_RECURRENCE: RecurrenceType[] = [
   'fortnightly',
 ];
 
+function stripJsonCodeFences(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/^```(?:json|JSON)?\s*\n?([\s\S]*?)\n?```$/);
+  if (fenced) return fenced[1].trim();
+  return trimmed;
+}
+
 export function serializeSplitForExport(
   split: Split,
   splitExercises: SplitExercise[],
@@ -85,33 +92,22 @@ export function serializeSplitForExport(
     }),
   };
 
-  const slug = split.name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'split';
+  const slug =
+    split.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'split';
 
   return {
     payload,
-    json: JSON.stringify(payload),
+    json: JSON.stringify(payload, null, 2),
     filename: `${slug}.kinetic-split.json`,
   };
 }
 
-export function parseAndValidateSplitImport(
-  rawJson: string
+function validateSplitObject(
+  obj: Record<string, unknown>
 ): { ok: true; payload: PortableSplitPayload } | { ok: false; error: string } {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(rawJson.trim());
-  } catch {
-    return { ok: false, error: 'Invalid JSON syntax.' };
-  }
-
-  if (!parsed || typeof parsed !== 'object') {
-    return { ok: false, error: 'Import payload must be a JSON object.' };
-  }
-
-  const obj = parsed as Record<string, unknown>;
   const name = typeof obj.name === 'string' ? obj.name.trim() : '';
   if (!name || name.length > 80) {
     return { ok: false, error: 'Split name is required (1–80 characters).' };
@@ -141,7 +137,7 @@ export function parseAndValidateSplitImport(
 
   const rawExercises = Array.isArray(obj.exercises) ? obj.exercises : [];
   if (rawExercises.length === 0) {
-    return { ok: false, error: 'Split must contain at least one exercise.' };
+    return { ok: false, error: `Split "${name}" must contain at least one exercise.` };
   }
 
   const exercises: PortableSplitExercise[] = [];
@@ -194,7 +190,7 @@ export function parseAndValidateSplitImport(
   }
 
   if (exercises.length === 0) {
-    return { ok: false, error: 'No valid exercises found in import payload.' };
+    return { ok: false, error: `No valid exercises found in "${name}".` };
   }
 
   return {
@@ -212,3 +208,132 @@ export function parseAndValidateSplitImport(
     },
   };
 }
+
+export function parseAndValidateSplitImport(
+  rawJson: string
+): { ok: true; payload: PortableSplitPayload } | { ok: false; error: string } {
+  const many = parseAndValidateSplitImportMany(rawJson);
+  if (!many.ok) return many;
+  return { ok: true, payload: many.payloads[0] };
+}
+
+export function parseAndValidateSplitImportMany(
+  rawJson: string
+): { ok: true; payloads: PortableSplitPayload[] } | { ok: false; error: string } {
+  const cleaned = stripJsonCodeFences(rawJson);
+  if (!cleaned) {
+    return { ok: false, error: 'Paste JSON or upload a .json file first.' };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    return { ok: false, error: 'Invalid JSON syntax.' };
+  }
+
+  const rawSplits: Record<string, unknown>[] = [];
+  if (Array.isArray(parsed)) {
+    for (const item of parsed) {
+      if (item && typeof item === 'object') {
+        rawSplits.push(item as Record<string, unknown>);
+      }
+    }
+  } else if (parsed && typeof parsed === 'object') {
+    const obj = parsed as Record<string, unknown>;
+    if (Array.isArray(obj.splits)) {
+      for (const item of obj.splits) {
+        if (item && typeof item === 'object') {
+          rawSplits.push(item as Record<string, unknown>);
+        }
+      }
+    } else {
+      rawSplits.push(obj);
+    }
+  } else {
+    return { ok: false, error: 'Import payload must be a JSON object or array of splits.' };
+  }
+
+  if (rawSplits.length === 0) {
+    return { ok: false, error: 'No valid splits found in import payload.' };
+  }
+
+  const payloads: PortableSplitPayload[] = [];
+  for (const item of rawSplits) {
+    const res = validateSplitObject(item);
+    if (!res.ok) return res;
+    payloads.push(res.payload);
+  }
+
+  return { ok: true, payloads };
+}
+
+export const WORKOUT_EXAMPLE_JSON = JSON.stringify(
+  {
+    schema: 'kinetic.split.v2',
+    name: 'Push Day',
+    accent_color: 'cyan',
+    recurrence_type: 'weekdays',
+    weekdays: [1, 4],
+    interval_value: 1,
+    anchor_date: '2026-12-01',
+    short_enabled: true,
+    exercises: [
+      {
+        exercise_slug: 'incline-chest-press',
+        exercise_name: 'Incline Chest Press',
+        primary_muscle: 'Chest',
+        equipment: 'Machine',
+        movement_pattern: 'Incline Push',
+        form_cue: 'Keep shoulder blades retracted into pad and lower smoothly to upper chest stretch.',
+        sort_order: 0,
+        target_sets: 3,
+        short_target_sets: 2,
+        include_in_short: true,
+        rep_min: 6,
+        rep_max: 10,
+        weight_step_kg: 2.5,
+        rest_seconds: 150,
+        is_active: true,
+        notes: null,
+      },
+      {
+        exercise_slug: 'dumbbell-lateral-raise',
+        exercise_name: 'Dumbbell Lateral Raise',
+        primary_muscle: 'Shoulders',
+        equipment: 'Dumbbell',
+        movement_pattern: 'Isolation',
+        form_cue: 'Lead with elbows slightly forward in the scapular plane to shoulder height.',
+        sort_order: 1,
+        target_sets: 4,
+        short_target_sets: 2,
+        include_in_short: true,
+        rep_min: 10,
+        rep_max: 15,
+        weight_step_kg: 1.25,
+        rest_seconds: 90,
+        is_active: true,
+        notes: null,
+      },
+    ],
+  },
+  null,
+  2
+);
+
+export const WORKOUT_AI_PROMPT = `Convert my workout spreadsheet, notes, or routine below into valid JSON for the COACH app ("kinetic.split.v2" schema).
+
+RULES:
+1. Output ONLY raw valid JSON (no markdown explanation, no commentary).
+2. If I only have ONE workout day/split, output a single split JSON object matching the example. If I have MULTIPLE days/splits (e.g. Push / Pull / Legs), output { "splits": [ ... ] } containing an array of split objects in that same schema.
+3. For each split:
+   - "accent_color" MUST be one of: "cyan", "lime", "coral", "violet".
+   - "recurrence_type" MUST be "daily", "weekdays" (with "weekdays" array of 0=Sun..6=Sat), "interval_days", "interval_weeks", or "fortnightly".
+   - "weight_step_kg" MUST be in kg (convert lbs increments by dividing by 2.20462, default 2.5).
+   - Provide concise "form_cue", accurate "primary_muscle" and "equipment", plus "short_target_sets" & "include_in_short" if supporting quick sessions.
+
+EXAMPLE FORMAT:
+${WORKOUT_EXAMPLE_JSON}
+
+NOW CONVERT MY WORKOUT ROUTINE BELOW INTO THAT EXACT JSON FORMAT:
+[PASTE YOUR WORKOUT PLAN / SPREADSHEET / NOTES HERE]`;

@@ -259,3 +259,14 @@ select option {
   background: var(--border-strong);
   border-radius: 9999px;
 }
+
+.portrait-guard-overlay {
+  display: none;
+}
+
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .portrait-guard-overlay {
+    display: flex;
+  }
+}
+

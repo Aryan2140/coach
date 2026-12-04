@@ -13,7 +13,7 @@ import { computeMealTotals, MEAL_SLOT_LABELS } from '@/lib/nutrition';
 import { logCustomNutritionEntry } from '@/lib/nutritionMutations';
 import { getTodayIsoDate } from '@/lib/schedule';
 import { kjToKcal, lbsToKg } from '@/lib/units';
-import type { Meal, SetLog, WorkoutLog } from '@/types/database';
+import type { Meal, SetLog } from '@/types/database';
 
 type ActiveAction = 'nutrition' | 'unscheduled' | 'new-split' | null;
 
@@ -38,11 +38,13 @@ export function QuickActionProvider({ children }: { children: React.ReactNode })
   const {
     userId,
     exercises,
+    historyByExercise,
     meals,
     mealIngredients,
     foodItems,
     upsertNutritionLog,
     recordSetLog,
+    queueWorkoutSyncOp,
     upsertSplit,
     addExercises,
   } = useAppData();
@@ -66,7 +68,6 @@ export function QuickActionProvider({ children }: { children: React.ReactNode })
   const [exWeight, setExWeight] = useState(60);
   const [exReps, setExReps] = useState(10);
   const [exEstimated, setExEstimated] = useState(false);
-  const [savingEx, setSavingEx] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const openLogMacros = useCallback(() => {
@@ -200,74 +201,82 @@ export function QuickActionProvider({ children }: { children: React.ReactNode })
     }
   };
 
-  const handleQuickUnscheduledSet = async (e: React.FormEvent) => {
+  const handleQuickUnscheduledSet = (e: React.FormEvent) => {
     e.preventDefault();
     const targetId = selectedExId || filteredExercises[0]?.id;
     if (!targetId) return;
 
-    setSavingEx(true);
-    setActionError(null);
-    try {
-      const supabase = createClient();
-      const ex = exercises.find((item) => item.id === targetId);
-      const rawWeight = Math.max(0, exWeight || 0);
-      const weightKg =
-        preferences.primary_mass_unit === 'lbs' ? lbsToKg(rawWeight) : rawWeight;
-      const reps = Math.max(0, Math.round(exReps || 0));
+    const ex = exercises.find((item) => item.id === targetId);
+    const rawWeight = Math.max(0, exWeight || 0);
+    const weightKg =
+      preferences.primary_mass_unit === 'lbs' ? lbsToKg(rawWeight) : rawWeight;
+    const reps = Math.max(0, Math.round(exReps || 0));
+    const nowIso = new Date().toISOString();
 
-      let workoutLogId = activeWorkoutLogId;
-
-      if (!workoutLogId) {
-        const { data: wData, error: wErr } = await supabase
-          .from('workout_logs')
-          .insert({
-            user_id: userId,
-            title: ex?.name ?? 'Unscheduled Exercise',
-            session_type: 'unscheduled',
-            completed_at: new Date().toISOString(),
-          })
-          .select('*')
-          .single<WorkoutLog>();
-        if (wErr || !wData) throw new Error(wErr?.message || 'Failed to create workout log.');
-        workoutLogId = wData.id;
-        setActiveWorkoutLogId(wData.id);
-      }
-
-      const { data: existingSets } = await supabase
-        .from('set_logs')
-        .select('set_number')
-        .eq('workout_log_id', workoutLogId)
-        .eq('exercise_id', targetId);
-
-      const nextSetNum =
-        (existingSets ?? []).reduce(
-          (max, s) => Math.max(max, Number(s.set_number) || 0),
-          0
-        ) + 1;
-
-      const { data: sData, error: sErr } = await supabase
-        .from('set_logs')
-        .insert({
+    let workoutLogId = activeWorkoutLogId;
+    if (!workoutLogId) {
+      workoutLogId = crypto.randomUUID();
+      setActiveWorkoutLogId(workoutLogId);
+      queueWorkoutSyncOp({
+        id: crypto.randomUUID(),
+        op: 'start_session',
+        payload: {
+          id: workoutLogId,
           user_id: userId,
-          workout_log_id: workoutLogId,
-          exercise_id: targetId,
-          set_number: nextSetNum,
-          weight_kg: Number(weightKg.toFixed(3)),
-          reps,
-          is_estimated: exEstimated,
-        })
-        .select('*')
-        .single<SetLog>();
-
-      if (sErr || !sData) throw new Error(sErr?.message || 'Failed to log set.');
-
-      recordSetLog(sData);
-      closeModal();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to log exercise.');
-    } finally {
-      setSavingEx(false);
+          split_id: null,
+          title: ex?.name ?? 'Unscheduled Exercise',
+          session_type: 'unscheduled',
+          started_at: nowIso,
+        },
+      });
     }
+
+    const existingSess = (historyByExercise[targetId] ?? []).find(
+      (s) => s.workoutLogId === workoutLogId
+    );
+    const nextSetNum =
+      (existingSess?.sets ?? []).reduce(
+        (max, s) => Math.max(max, Number(s.setNumber) || 0),
+        0
+      ) + 1;
+
+    const setId = crypto.randomUUID();
+    const optimisticSet: SetLog = {
+      id: setId,
+      user_id: userId,
+      workout_log_id: workoutLogId,
+      exercise_id: targetId,
+      split_exercise_id: null,
+      set_number: nextSetNum,
+      weight_kg: Number(weightKg.toFixed(3)),
+      reps,
+      rir: null,
+      is_estimated: exEstimated,
+      is_warmup: false,
+      logged_at: nowIso,
+    };
+
+    recordSetLog(optimisticSet);
+    queueWorkoutSyncOp({
+      id: crypto.randomUUID(),
+      op: 'upsert_set',
+      payload: {
+        id: optimisticSet.id,
+        user_id: optimisticSet.user_id,
+        workout_log_id: optimisticSet.workout_log_id,
+        exercise_id: optimisticSet.exercise_id,
+        split_exercise_id: null,
+        set_number: optimisticSet.set_number,
+        weight_kg: optimisticSet.weight_kg,
+        reps: optimisticSet.reps,
+        is_estimated: optimisticSet.is_estimated,
+        is_warmup: false,
+        logged_at: optimisticSet.logged_at,
+      },
+    });
+
+    setExEstimated(false);
+    closeModal();
   };
 
   const value = useMemo(
@@ -667,25 +676,32 @@ export function QuickActionProvider({ children }: { children: React.ReactNode })
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setExEstimated((prev) => !prev)}
-                  className={`w-full h-9 px-3.5 rounded-xl border text-[11px] font-mono flex items-center justify-between ${
+                <label
+                  className={`w-full h-10 px-3.5 rounded-xl border text-[12px] font-medium flex items-center justify-between cursor-pointer select-none ${
                     exEstimated
                       ? 'bg-positive/10 border-positive/40 text-positive'
                       : 'bg-canvas border-line text-muted'
                   }`}
                 >
-                  <span>Mark as Estimated</span>
-                  <span>{exEstimated ? 'TRUE' : 'FALSE'}</span>
-                </button>
+                  <span className="inline-flex items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={exEstimated}
+                      onChange={(e) => setExEstimated(e.target.checked)}
+                      className="w-4 h-4 accent-[var(--accent-cyan)] rounded"
+                    />
+                    <span>Estimated set</span>
+                  </span>
+                  <span className="text-[10px] font-mono uppercase">
+                    {exEstimated ? 'On' : 'Off'}
+                  </span>
+                </label>
 
                 <button
                   type="submit"
-                  disabled={savingEx}
-                  className="w-full h-11 rounded-xl bg-accent text-on-accent text-[14px] font-semibold disabled:opacity-60"
+                  className="w-full h-11 rounded-xl bg-accent text-on-accent text-[14px] font-semibold"
                 >
-                  {savingEx ? 'Logging…' : 'Log Set'}
+                  Log Set
                 </button>
               </form>
             </motion.div>

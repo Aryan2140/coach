@@ -345,3 +345,116 @@ export async function deleteNutritionLog(
     throw new Error(error.message);
   }
 }
+
+export async function importNutritionPayload(
+  supabase: SupabaseClient,
+  userId: string,
+  payload: {
+    ingredients: Array<{
+      name: string;
+      brand: string | null;
+      serving_size: number;
+      serving_unit: string;
+      energy_kcal: number;
+      protein_g: number;
+      carbs_g: number;
+      fat_g: number;
+      micros: Record<string, number>;
+    }>;
+    meals: Array<{
+      name: string;
+      meal_slot: Meal['meal_slot'];
+      notes: string | null;
+      ingredients: Array<{ ingredient_name: string; quantity: number }>;
+      schedule: {
+        recurrence_type: MealSchedule['recurrence_type'];
+        weekdays: number[];
+        interval_value: number;
+        anchor_date: string;
+        scheduled_time: string | null;
+        is_active: boolean;
+      };
+    }>;
+  },
+  existingFoodItems: FoodItem[]
+): Promise<{
+  createdFoodItems: FoodItem[];
+  importedMeals: Array<{ meal: Meal; ingredients: MealIngredient[]; schedule: MealSchedule }>;
+  matchedIngredientCount: number;
+}> {
+  const foodByLowerName = new Map<string, FoodItem>(
+    existingFoodItems.map((f) => [f.name.trim().toLowerCase(), f])
+  );
+  const createdFoodItems: FoodItem[] = [];
+  let matchedIngredientCount = 0;
+
+  for (const ing of payload.ingredients) {
+    const key = ing.name.trim().toLowerCase();
+    if (!key) continue;
+    if (foodByLowerName.has(key)) {
+      matchedIngredientCount += 1;
+      continue;
+    }
+    const created = await upsertFoodItem(supabase, userId, {
+      name: ing.name,
+      brand: ing.brand,
+      serving_size: ing.serving_size,
+      serving_unit: ing.serving_unit,
+      energy_kcal: ing.energy_kcal,
+      protein_g: ing.protein_g,
+      carbs_g: ing.carbs_g,
+      fat_g: ing.fat_g,
+      micros: ing.micros,
+    });
+    foodByLowerName.set(key, created);
+    createdFoodItems.push(created);
+  }
+
+  const importedMeals: Array<{
+    meal: Meal;
+    ingredients: MealIngredient[];
+    schedule: MealSchedule;
+  }> = [];
+
+  for (const meal of payload.meals) {
+    const resolvedIngredients: Array<{ food_item_id: string; quantity: number }> = [];
+    for (const ref of meal.ingredients) {
+      const key = ref.ingredient_name.trim().toLowerCase();
+      if (!key) continue;
+      let food = foodByLowerName.get(key);
+      if (!food) {
+        food = await upsertFoodItem(supabase, userId, {
+          name: ref.ingredient_name.trim(),
+          serving_size: 100,
+          serving_unit: 'g',
+          energy_kcal: 0,
+          protein_g: 0,
+          carbs_g: 0,
+          fat_g: 0,
+        });
+        foodByLowerName.set(key, food);
+        createdFoodItems.push(food);
+      }
+      resolvedIngredients.push({
+        food_item_id: food.id,
+        quantity: ref.quantity,
+      });
+    }
+
+    const saved = await saveMealWithIngredientsAndSchedule(supabase, userId, {
+      name: meal.name,
+      meal_slot: meal.meal_slot,
+      notes: meal.notes,
+      ingredients: resolvedIngredients,
+      schedule: meal.schedule,
+    });
+    importedMeals.push(saved);
+  }
+
+  return {
+    createdFoodItems,
+    importedMeals,
+    matchedIngredientCount,
+  };
+}
+

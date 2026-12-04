@@ -15,7 +15,7 @@ import {
   Utensils,
 } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
-import { useAppData } from '@/components/providers/AppDataProvider';
+import { useAppData, useWorkoutSession } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
 import { accentColorVar } from '@/lib/accentColors';
@@ -39,6 +39,14 @@ import {
 } from '@/lib/schedule';
 import type { NutritionLog } from '@/types/database';
 
+const GOAL_BADGE_LABELS: Record<string, string> = {
+  close_to_jump: 'Unlock Jump',
+  stalled: 'Break Plateau',
+  progression: 'Weight Jump',
+  baseline: 'Baseline Focus',
+  rest: 'Recovery',
+};
+
 export function HomeView() {
   const router = useRouter();
   const {
@@ -59,10 +67,13 @@ export function HomeView() {
     meals,
     mealIngredients,
     mealSchedules,
+    pendingWorkoutSyncCount,
+    isOffline,
     upsertNutritionLog,
     replaceNutritionLog,
     removeNutritionLog,
   } = useAppData();
+  const { setExerciseIdx, setSetIdx, setSessionCompleted } = useWorkoutSession();
   const { undoState, showUndo, clearUndo } = useUndoToast();
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -125,6 +136,23 @@ export function HomeView() {
     selectedSplit,
     sessionMode,
   ]);
+
+  const handleOpenCoachWorkout = (focusExerciseId?: string | null) => {
+    if (!selectedSplit) {
+      router.push('/workout');
+      return;
+    }
+    setActiveSplitOverrideId(selectedSplit.id);
+    if (focusExerciseId) {
+      const idx = activeSplitExercises.findIndex((se) => se.exercise_id === focusExerciseId);
+      if (idx >= 0) {
+        setExerciseIdx(idx);
+        setSetIdx(0);
+        setSessionCompleted(false);
+      }
+    }
+    router.push('/workout');
+  };
 
   const todayLogs = useMemo(
     () => nutritionLogs.filter((l) => l.logged_date === todayIso),
@@ -264,13 +292,17 @@ export function HomeView() {
   return (
     <AppShell
       title="Today"
-      subtitle={dateLabel}
+      subtitle={
+        pendingWorkoutSyncCount > 0
+          ? `${dateLabel} · ${isOffline ? 'Offline' : 'Syncing'} (${pendingWorkoutSyncCount})`
+          : dateLabel
+      }
       compactHeader
       rightSlot={
         <Link
           href="/settings"
           aria-label="Unit Settings"
-          className="w-8 h-8 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-ink"
+          className="w-10 h-10 rounded-xl bg-surface border border-line flex items-center justify-center text-muted hover:text-ink"
         >
           <SlidersHorizontal className="w-4 h-4" />
         </Link>
@@ -282,12 +314,50 @@ export function HomeView() {
         </div>
       )}
 
-      {/* STRICT ABOVE-THE-FOLD CONTAINER (iPhone 16 Pro tight spacing, zero wasted voids) */}
-      <div className="flex flex-col gap-2.5">
-        {/* 1. TODAY'S SPLIT WIDGET */}
+      <div className="flex flex-col gap-3">
+        {/* 1. PROMINENT HERO CARD: COACH · DAILY PRIORITY */}
+        <section
+          data-testid="widget-priority-goal"
+          className="rounded-2xl bg-accent/10 border-2 border-accent/45 p-4 space-y-2.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="w-7 h-7 rounded-lg bg-accent text-on-accent flex items-center justify-center shrink-0">
+                <Sparkles className="w-4 h-4" />
+              </span>
+              <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-accent truncate">
+                Coach · Daily Priority
+              </span>
+            </div>
+            <span className="px-2 py-0.5 rounded-md bg-accent/15 border border-accent/35 text-[9px] font-mono font-semibold uppercase text-accent shrink-0">
+              {GOAL_BADGE_LABELS[dailyGoal.category] ?? 'Priority'}
+            </span>
+          </div>
+
+          <p className="text-[16px] sm:text-[17px] font-bold text-ink leading-snug">
+            {dailyGoal.headline}
+          </p>
+
+          {selectedSplit && (
+            <button
+              type="button"
+              onClick={() => handleOpenCoachWorkout(dailyGoal.focusExerciseId)}
+              className="w-full h-11 px-4 rounded-xl bg-accent text-on-accent text-[13px] font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.99] transition-transform"
+            >
+              <span>
+                {dailyGoal.focusExerciseName
+                  ? `Train ${dailyGoal.focusExerciseName}`
+                  : `Start ${selectedSplit.name}`}
+              </span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          )}
+        </section>
+
+        {/* 2. TODAY'S SPLIT WIDGET (Spacious touch targets separating mode switch & Workout nav) */}
         <section
           data-testid="widget-today-split"
-          className="rounded-2xl bg-surface border border-line p-3 space-y-2"
+          className="rounded-2xl bg-surface border border-line p-3.5 space-y-2.5"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
@@ -300,53 +370,52 @@ export function HomeView() {
                   : 'Rest Day'}
               </span>
             </div>
-
-            {selectedSplit?.short_enabled && (
-              <div className="inline-flex rounded-lg bg-canvas border border-line p-0.5 shrink-0">
-                {(['regular', 'short'] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setSessionMode(m)}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-mono uppercase transition-colors ${
-                      sessionMode === m
-                        ? 'bg-positive text-on-positive font-semibold'
-                        : 'text-muted'
-                    }`}
-                  >
-                    {m === 'regular' ? 'Regular' : 'Short'}
-                  </button>
-                ))}
-              </div>
+            {selectedSplit && (
+              <span className="text-[11px] font-mono text-muted shrink-0">
+                {activeSplitExercises.length} exercises ·{' '}
+                {formatRecurrenceSummary(selectedSplit)}
+              </span>
             )}
           </div>
 
           {selectedSplit ? (
-            <div className="flex items-center justify-between gap-2.5">
-              <div className="min-w-0">
-                <div className="text-[15px] font-semibold text-ink truncate">
-                  {selectedSplit.name}
-                </div>
-                <div className="text-[11px] font-mono text-muted">
-                  {activeSplitExercises.length} exercises ·{' '}
-                  {formatRecurrenceSummary(selectedSplit)}
-                </div>
+            <>
+              <div className="text-[16px] font-semibold text-ink truncate">
+                {selectedSplit.name}
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveSplitOverrideId(selectedSplit.id);
-                  router.push('/workout');
-                }}
-                className="h-8 px-3 rounded-xl bg-accent text-on-accent text-[12px] font-semibold inline-flex items-center gap-1 shrink-0"
-              >
-                <span>Train</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
+              <div className="flex items-center gap-2.5 pt-0.5">
+                {selectedSplit.short_enabled && (
+                  <div className="inline-flex rounded-xl bg-canvas border border-line p-1 gap-0.5 shrink-0">
+                    {(['regular', 'short'] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setSessionMode(m)}
+                        className={`h-9 min-w-[68px] px-3 rounded-lg text-[11px] font-mono uppercase transition-colors ${
+                          sessionMode === m
+                            ? 'bg-positive text-on-positive font-semibold'
+                            : 'text-muted'
+                        }`}
+                      >
+                        {m === 'regular' ? 'Regular' : 'Short'}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => handleOpenCoachWorkout(null)}
+                  className="flex-1 h-11 px-4 rounded-xl bg-canvas border border-line-strong text-ink text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 hover:border-accent/45"
+                >
+                  <span>Open Workout</span>
+                  <ArrowRight className="w-4 h-4 text-accent" />
+                </button>
+              </div>
+            </>
           ) : (
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2.5">
               <span className="text-[13px] font-medium text-ink">
                 Recovery Day — no split scheduled
               </span>
@@ -359,7 +428,7 @@ export function HomeView() {
                     setActiveSplitOverrideId(e.target.value);
                     router.push('/workout');
                   }}
-                  className="h-8 px-2.5 rounded-xl bg-canvas border border-line-strong text-[11px] font-mono text-accent focus:outline-none"
+                  className="h-10 px-3 rounded-xl bg-canvas border border-line-strong text-[12px] font-mono text-accent focus:outline-none"
                 >
                   <option value="" disabled>
                     Start Split…
@@ -373,7 +442,7 @@ export function HomeView() {
               ) : (
                 <Link
                   href="/settings"
-                  className="h-8 px-2.5 rounded-xl bg-secondary/15 border border-secondary/40 text-secondary text-[11px] font-mono inline-flex items-center"
+                  className="h-10 px-3 rounded-xl bg-secondary/15 border border-secondary/40 text-secondary text-[12px] font-mono inline-flex items-center"
                 >
                   + Create Split
                 </Link>
@@ -382,12 +451,12 @@ export function HomeView() {
           )}
         </section>
 
-        {/* 2. MACRO PROGRESS BARS WIDGET */}
+        {/* 3. MACRO PROGRESS BARS WIDGET */}
         <section
           data-testid="widget-macro-progress"
-          className="rounded-2xl bg-surface border border-line p-3 space-y-2"
+          className="rounded-2xl bg-surface border border-line p-3.5 space-y-2"
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 min-w-0">
               <Flame className="w-3.5 h-3.5 text-danger shrink-0" />
               <span className="text-[10px] font-mono uppercase tracking-wider text-muted">
@@ -395,7 +464,7 @@ export function HomeView() {
               </span>
               {resolvedTargets.profileName && (
                 <span
-                  className="px-1.5 py-0.5 rounded text-[9px] font-mono uppercase truncate border border-line-strong"
+                  className="px-2 py-0.5 rounded text-[9px] font-mono uppercase border border-line-strong"
                   style={{ color: accentColorVar(resolvedTargets.profileColor) }}
                 >
                   {resolvedTargets.profileName}
@@ -454,11 +523,11 @@ export function HomeView() {
           </div>
         </section>
 
-        {/* 3. NEXT MEAL WIDGET (Hidden automatically in Overall Macros Only mode) */}
+        {/* 4. NEXT MEAL WIDGET (Hidden automatically in Overall Macros Only mode) */}
         {preferences.nutrition_mode === 'meal_plan' && (
           <section
             data-testid="widget-next-meal"
-            className="relative overflow-hidden rounded-2xl bg-surface border border-line p-3 space-y-2"
+            className="relative overflow-hidden rounded-2xl bg-surface border border-line p-3.5 space-y-2"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
@@ -511,14 +580,14 @@ export function HomeView() {
                   type="button"
                   onClick={() => handleCompleteNextMeal(nextMeal)}
                   aria-label={`Log ${nextMeal.meal.name}`}
-                  className="h-8 px-3 rounded-lg bg-positive text-on-positive text-[12px] font-semibold inline-flex items-center gap-1 shrink-0"
+                  className="h-9 px-3.5 rounded-lg bg-positive text-on-positive text-[12px] font-semibold inline-flex items-center gap-1 shrink-0"
                 >
                   <Check className="w-3.5 h-3.5" />
                   <span>Log</span>
                 </button>
               </motion.div>
             ) : (
-              <div className="rounded-xl bg-canvas border border-line px-3 py-2 flex items-center justify-between">
+              <div className="rounded-xl bg-canvas border border-line px-3 py-2.5 flex items-center justify-between">
                 <span className="text-[12px] text-muted">
                   {scheduledMealsToday.length > 0
                     ? 'All meals logged for today.'
@@ -526,7 +595,7 @@ export function HomeView() {
                 </span>
                 <Link
                   href="/nutrition"
-                  className="text-[11px] font-mono text-positive hover:underline"
+                  className="text-[12px] font-mono text-positive hover:underline"
                 >
                   Manage
                 </Link>
@@ -560,33 +629,12 @@ export function HomeView() {
             </AnimatePresence>
           </section>
         )}
-
-        {/* 4. DAILY PRIORITY GOAL WIDGET */}
-        <section
-          data-testid="widget-priority-goal"
-          className="rounded-2xl bg-surface border border-line p-3 space-y-1"
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-accent" />
-              <span className="text-[10px] font-mono uppercase tracking-wider text-accent">
-                Daily Priority Goal
-              </span>
-            </div>
-            <Link href="/workout" className="text-[10px] font-mono text-muted hover:text-accent">
-              Workout →
-            </Link>
-          </div>
-          <p className="text-[13px] font-medium text-ink leading-snug">
-            {dailyGoal.headline}
-          </p>
-        </section>
       </div>
 
       {/* REMAINING MACROS BREAKDOWN */}
       <section
         data-testid="widget-remaining-macros"
-        className="mt-2.5 rounded-2xl bg-surface border border-line p-4 space-y-3"
+        className="mt-3 rounded-2xl bg-surface border border-line p-4 space-y-3"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-[12px] font-mono uppercase tracking-wider text-muted">

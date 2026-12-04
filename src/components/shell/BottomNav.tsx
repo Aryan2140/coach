@@ -139,7 +139,7 @@ export function BottomNav() {
 
           <nav
             aria-label="Primary Navigation"
-            className="pointer-events-auto relative grid grid-cols-5 items-center h-[60px] landscape:h-[50px] rounded-2xl bg-[var(--bg-nav)] backdrop-blur-xl border border-line-strong [box-shadow:var(--shadow-nav)] px-1.5"
+            className="pointer-events-auto relative grid grid-cols-5 items-center h-[64px] rounded-2xl bg-surface/95 backdrop-blur-lg border border-line-strong [box-shadow:var(--shadow-nav)] px-1.5"
           >
             {LEFT_TABS.map((tab) => {
               const active = isActive(tab.href);
@@ -150,12 +150,12 @@ export function BottomNav() {
                   href={tab.href}
                   prefetch={true}
                   onClick={() => setMenuOpen(false)}
-                  className={`flex flex-col items-center justify-center gap-0.5 h-11 landscape:h-9 rounded-xl transition-colors ${
+                  className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] rounded-xl transition-colors ${
                     active ? 'text-accent' : 'text-muted hover:text-ink'
                   }`}
                 >
-                  <Icon className="w-5 h-5 landscape:w-4 landscape:h-4" strokeWidth={active ? 2.25 : 1.75} />
-                  <span className="text-[10px] landscape:text-[9px] font-medium tracking-wide">
+                  <Icon className="w-5 h-5" strokeWidth={active ? 2.25 : 1.75} />
+                  <span className="text-[10px] font-medium tracking-wide">
                     {tab.label}
                   </span>
                 </Link>
@@ -168,8 +168,8 @@ export function BottomNav() {
                 aria-label={menuOpen ? 'Close quick actions' : 'Open quick actions'}
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((prev) => !prev)}
-                whileTap={{ scale: 0.92 }}
-                className={`relative -mt-5 w-14 h-14 landscape:-mt-3.5 landscape:w-11 landscape:h-11 rounded-full border flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.28)] focus:outline-none transition-colors duration-200 ${
+                whileTap={{ scale: 0.94 }}
+                className={`relative -mt-2 w-12 h-12 rounded-full border flex items-center justify-center shadow-[0_8px_20px_rgba(0,0,0,0.26)] focus:outline-none transition-colors duration-200 ${
                   menuOpen
                     ? 'bg-elevated border-accent/60'
                     : 'bg-accent border-accent'
@@ -184,7 +184,7 @@ export function BottomNav() {
                   transition={{ type: 'spring', stiffness: 420, damping: 24 }}
                   className="absolute flex items-center justify-center text-on-accent"
                 >
-                  <Plus className="w-6 h-6 landscape:w-5 landscape:h-5" strokeWidth={2.5} />
+                  <Plus className="w-5 h-5" strokeWidth={2.5} />
                 </motion.span>
                 <motion.span
                   animate={{
@@ -195,7 +195,7 @@ export function BottomNav() {
                   transition={{ type: 'spring', stiffness: 420, damping: 24 }}
                   className="absolute flex items-center justify-center text-accent"
                 >
-                  <ArrowUp className="w-6 h-6 landscape:w-5 landscape:h-5" strokeWidth={2.5} />
+                  <ArrowUp className="w-5 h-5" strokeWidth={2.5} />
                 </motion.span>
               </motion.button>
             </div>
@@ -209,12 +209,12 @@ export function BottomNav() {
                   href={tab.href}
                   prefetch={true}
                   onClick={() => setMenuOpen(false)}
-                  className={`flex flex-col items-center justify-center gap-0.5 h-11 landscape:h-9 rounded-xl transition-colors ${
+                  className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] rounded-xl transition-colors ${
                     active ? 'text-accent' : 'text-muted hover:text-ink'
                   }`}
                 >
-                  <Icon className="w-5 h-5 landscape:w-4 landscape:h-4" strokeWidth={active ? 2.25 : 1.75} />
-                  <span className="text-[10px] landscape:text-[9px] font-medium tracking-wide">
+                  <Icon className="w-5 h-5" strokeWidth={active ? 2.25 : 1.75} />
+                  <span className="text-[10px] font-medium tracking-wide">
                     {tab.label}
                   </span>
                 </Link>

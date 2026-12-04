@@ -251,6 +251,69 @@ export const POSTURE_FRAMES_BY_PATTERN: Record<string, PostureFrames> = {
       },
     },
   },
+  hack_squat: {
+    floor: [[14, 106, 106, 106]],
+    rack: [
+      [26, 20, 70, 96],
+      [26, 20, 26, 106],
+      [68, 106, 98, 86],
+    ],
+    start: {
+      sled: [34, 24, 52, 56],
+      joints: {
+        head: [40, 22],
+        shoulder: [46, 34],
+        hip: [58, 56],
+        knee: [72, 74],
+        ankle: [82, 96],
+        elbow: [40, 40],
+        wrist: [46, 30],
+      },
+    },
+    end: {
+      sled: [48, 50, 66, 82],
+      joints: {
+        head: [52, 48],
+        shoulder: [58, 60],
+        hip: [68, 80],
+        knee: [90, 74],
+        ankle: [82, 96],
+        elbow: [52, 66],
+        wrist: [58, 56],
+      },
+    },
+  },
+  hip_adduction: {
+    bench: [
+      [34, 76, 72, 76],
+      [34, 46, 34, 76],
+      [52, 76, 52, 104],
+    ],
+    start: {
+      bar: [76, 66, 86, 66],
+      joints: {
+        head: [40, 36],
+        shoulder: [42, 50],
+        hip: [54, 74],
+        knee: [80, 72],
+        ankle: [82, 98],
+        elbow: [46, 66],
+        wrist: [54, 72],
+      },
+    },
+    end: {
+      bar: [62, 68, 72, 68],
+      joints: {
+        head: [40, 36],
+        shoulder: [42, 50],
+        hip: [54, 74],
+        knee: [66, 74],
+        ankle: [68, 98],
+        elbow: [46, 66],
+        wrist: [54, 72],
+      },
+    },
+  },
   hip_hinge: {
     floor: [[16, 104, 104, 104]],
     start: {
@@ -586,6 +649,60 @@ export const POSTURE_FRAMES_BY_PATTERN: Record<string, PostureFrames> = {
       },
     },
   },
+  push_up: {
+    floor: [[16, 104, 104, 104]],
+    start: {
+      joints: {
+        head: [26, 60],
+        shoulder: [38, 66],
+        hip: [66, 78],
+        knee: [84, 88],
+        ankle: [98, 98],
+        elbow: [38, 84],
+        wrist: [38, 102],
+      },
+    },
+    end: {
+      joints: {
+        head: [26, 84],
+        shoulder: [38, 88],
+        hip: [68, 92],
+        knee: [84, 96],
+        ankle: [98, 100],
+        elbow: [48, 82],
+        wrist: [38, 102],
+      },
+    },
+  },
+  rear_delt_fly: {
+    bench: [
+      [44, 76, 78, 76],
+      [70, 46, 70, 76],
+      [60, 76, 60, 102],
+    ],
+    start: {
+      joints: {
+        head: [62, 34],
+        shoulder: [60, 46],
+        hip: [56, 74],
+        knee: [72, 78],
+        ankle: [70, 102],
+        elbow: [74, 48],
+        wrist: [90, 48],
+      },
+    },
+    end: {
+      joints: {
+        head: [62, 34],
+        shoulder: [60, 46],
+        hip: [56, 74],
+        knee: [72, 78],
+        ankle: [70, 102],
+        elbow: [44, 48],
+        wrist: [28, 48],
+      },
+    },
+  },
   seated_row: {
     bench: [
       [26, 84, 94, 84],
@@ -613,6 +730,33 @@ export const POSTURE_FRAMES_BY_PATTERN: Record<string, PostureFrames> = {
         elbow: [32, 64],
         wrist: [48, 64],
         shoulder: [44, 54],
+      },
+    },
+  },
+  shrug: {
+    floor: [[16, 104, 104, 104]],
+    start: {
+      bar: [42, 72, 78, 72],
+      joints: {
+        head: [60, 24],
+        shoulder: [60, 40],
+        hip: [60, 68],
+        knee: [60, 86],
+        ankle: [60, 104],
+        elbow: [58, 56],
+        wrist: [58, 72],
+      },
+    },
+    end: {
+      bar: [42, 64, 78, 64],
+      joints: {
+        head: [60, 24],
+        shoulder: [60, 32],
+        hip: [60, 68],
+        knee: [60, 86],
+        ankle: [60, 104],
+        elbow: [58, 48],
+        wrist: [58, 64],
       },
     },
   },
@@ -683,14 +827,18 @@ export function inferPosturePattern(input: {
   const pattern = (input.movement_pattern ?? '').toLowerCase();
 
   if (/(calf|calves|tibialis)/.test(name)) return 'calf_raise';
-  if (/(hack\s*squat|leg\s*press|pendulum\s*squat)/.test(name)) return 'leg_press';
+  if (/(hack\s*squat|pendulum\s*squat)/.test(name)) return 'hack_squat';
+  if (/leg\s*press/.test(name)) return 'leg_press';
   if (/(lunge|split\s*squat|step-?up)/.test(name)) return 'lunge';
   if (/squat/.test(name)) return 'squat';
   if (/(leg\s*curl|hamstring\s*curl|nordic)/.test(name)) return 'leg_curl';
-  if (/(leg\s*extension|adduction|abduction)/.test(name)) return 'leg_extension';
+  if (/(adduction|abduction)/.test(name)) return 'hip_adduction';
+  if (/leg\s*extension/.test(name)) return 'leg_extension';
+  if (/shrug/.test(name)) return 'shrug';
   if (/(hip\s*thrust|glute\s*bridge)/.test(name)) return 'hip_thrust';
+  if (/wrist\s*curl/.test(name)) return 'bicep_curl';
   if (
-    /(deadlift|rdl|sldl|good\s*morning|back\s*extension|hyperextension|pull-through|swing|shrug|rack\s*pull)/.test(
+    /(deadlift|rdl|sldl|good\s*morning|back\s*extension|hyperextension|pull-through|swing|rack\s*pull)/.test(
       name
     )
   ) {
@@ -698,7 +846,8 @@ export function inferPosturePattern(input: {
   }
   if (/(incline.*press|chest\s*press)/.test(name)) return 'incline_press';
   if (/bench\s*press/.test(name)) return 'bench_press';
-  if (/(rear\s*delt|face\s*pull|pallof|woodchopper)/.test(name)) return 'face_pull';
+  if (/(rear\s*delt|reverse\s*pec\s*deck)/.test(name)) return 'rear_delt_fly';
+  if (/(face\s*pull|pallof|woodchopper)/.test(name)) return 'face_pull';
   if (/(fly|pec\s*deck)/.test(name)) return 'chest_fly';
   if (/(pull-?up|chin-?up|dead\s*hang)/.test(name)) return 'pull_up';
   if (/(pulldown|lat\s*prayer|pullover)/.test(name)) return 'lat_pulldown';
@@ -712,7 +861,8 @@ export function inferPosturePattern(input: {
   }
   if (/(hanging.*raise|knee\s*raise|toes\s*to\s*bar)/.test(name)) return 'hanging_leg_raise';
   if (/(crunch|dead\s*bug|dragon\s*flag)/.test(name)) return 'core_crunch';
-  if (/(plank|rollout|push-?up|\bwalk\b|carry|pinch|sled)/.test(name)) return 'plank_carry';
+  if (/push-?up/.test(name)) return 'push_up';
+  if (/(plank|rollout|\bwalk\b|carry|pinch|sled)/.test(name)) return 'plank_carry';
   if (/curl/.test(name)) return 'bicep_curl';
 
   // Fallback by movement pattern
@@ -732,10 +882,10 @@ export function inferPosturePattern(input: {
   if (muscle.includes('quad')) return 'squat';
   if (muscle.includes('hamstring')) return 'hip_hinge';
   if (muscle.includes('glute')) return 'hip_thrust';
-  if (muscle.includes('adductor')) return 'leg_extension';
+  if (muscle.includes('adductor')) return 'hip_adduction';
   if (muscle.includes('chest') || muscle.includes('pec')) return 'bench_press';
   if (muscle.includes('back') || muscle.includes('lat')) return 'seated_row';
-  if (muscle.includes('trap')) return 'hip_hinge';
+  if (muscle.includes('trap')) return 'shrug';
   if (muscle.includes('shoulder') || muscle.includes('delt')) return 'overhead_press';
   if (muscle.includes('tricep')) return 'tricep_extension';
   if (muscle.includes('calv') || muscle.includes('calf')) return 'calf_raise';

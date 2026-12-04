@@ -29,6 +29,7 @@ export function groupSetLogsByExercise(
     }
 
     session.sets.push({
+      setLogId: row.id,
       setNumber: row.set_number,
       weightKg: Number(row.weight_kg),
       reps: row.reps,

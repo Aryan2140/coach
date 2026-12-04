@@ -1,6 +1,7 @@
 import { formatMassString, type UnitPreferences } from './units';
 
 export interface LoggedSetInput {
+  setLogId?: string;
   setNumber: number;
   weightKg: number;
   reps: number;
@@ -369,3 +370,102 @@ export function generateDailyPriorityGoal(
     category: 'baseline',
   };
 }
+
+export interface CoachAdvicePart {
+  text: string;
+  bold?: boolean;
+}
+
+/**
+ * Generates a concise single-sentence coaching directive rendered directly
+ * underneath the current target method, highlighting key targets in bold.
+ */
+export function buildCoachAdviceSentence(
+  target: NextSessionTarget,
+  config: Pick<ExerciseProgressionConfig, 'repMin' | 'repMax' | 'weightStepKg'>,
+  setIndex: number,
+  unitPrefs: Pick<UnitPreferences, 'show_kg' | 'show_lbs' | 'primary_mass_unit'>
+): CoachAdvicePart[] {
+  const targetReps = target.targetRepsPerSet[setIndex] ?? config.repMin;
+  const loadStr =
+    target.targetWeightKg !== null ? formatMassString(target.targetWeightKg, unitPrefs, 1) : null;
+
+  if (target.action === 'baseline' || loadStr === null) {
+    return [
+      { text: 'First logged session — aim for ' },
+      { text: `${targetReps} clean reps`, bold: true },
+      { text: ` in the ${config.repMin}–${config.repMax} range to set your starting load.` },
+    ];
+  }
+
+  if (target.action === 'increase_weight') {
+    return [
+      { text: 'All sets hit ' },
+      { text: `${config.repMax} reps`, bold: true },
+      { text: ' last session — bump load to ' },
+      { text: loadStr, bold: true },
+      { text: ' and aim for ' },
+      { text: `${targetReps} clean reps`, bold: true },
+      { text: '.' },
+    ];
+  }
+
+  if (target.action === 'confirm_estimated') {
+    return [
+      { text: 'Previous set was estimated — hold ' },
+      { text: loadStr, bold: true },
+      { text: ' and lock in ' },
+      { text: `${targetReps} clean reps`, bold: true },
+      { text: ' before progressing.' },
+    ];
+  }
+
+  if (target.isCloseToJump && target.targetWeightKg !== null) {
+    const nextLoadStr = formatMassString(
+      target.targetWeightKg + config.weightStepKg,
+      unitPrefs,
+      1
+    );
+    return [
+      { text: 'Hold ' },
+      { text: loadStr, bold: true },
+      { text: ' and aim for ' },
+      { text: `${targetReps} reps`, bold: true },
+      {
+        text: ` — only ${target.repsRemainingToJump} rep${
+          target.repsRemainingToJump === 1 ? '' : 's'
+        } left to unlock ${nextLoadStr}.`,
+      },
+    ];
+  }
+
+  if (target.isStalled) {
+    return [
+      { text: `Matched across ${target.stalledSessionsCount} sessions — stay at ` },
+      { text: loadStr, bold: true },
+      { text: ' and push for ' },
+      { text: `${targetReps} reps`, bold: true },
+      { text: ' to break the plateau.' },
+    ];
+  }
+
+  const prevRep = target.previousRepsPerSet[setIndex] ?? 0;
+  if (prevRep > 0 && prevRep < config.repMax) {
+    return [
+      { text: 'Hold ' },
+      { text: loadStr, bold: true },
+      { text: ' and push for ' },
+      { text: `${targetReps} reps`, bold: true },
+      { text: ` (+1 over last session's ${prevRep}).` },
+    ];
+  }
+
+  return [
+    { text: 'Hold ' },
+    { text: loadStr, bold: true },
+    { text: ' and hit ' },
+    { text: `${targetReps} reps`, bold: true },
+    { text: ` while lagging sets catch up to ${config.repMax}.` },
+  ];
+}
+
