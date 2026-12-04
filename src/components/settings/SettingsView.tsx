@@ -8,6 +8,7 @@ import {
   Flame,
   Layers,
   LogOut,
+  Palette,
   Plus,
   Scale,
   Share2,
@@ -16,30 +17,21 @@ import {
   User,
 } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
+import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
 import { SplitBuilderModal } from '@/components/workout/SplitBuilderModal';
 import { SplitShareModal } from '@/components/settings/SplitShareModal';
-import { NutritionSettingsPanel, accentHex } from '@/components/nutrition/NutritionSettingsPanel';
+import { NutritionSettingsPanel } from '@/components/nutrition/NutritionSettingsPanel';
+import { accentColorVar } from '@/lib/accentColors';
 import { createClient } from '@/lib/supabase/client';
 import { formatRecurrenceSummary } from '@/lib/schedule';
-import type {
-  Exercise,
-  Split,
-  SplitExercise,
-} from '@/types/database';
+import { DEFAULT_THEME, THEME_DEFINITIONS, isValidThemeId } from '@/lib/themes';
+import type { Split } from '@/types/database';
 
-type SettingsTab = 'units' | 'nutrition' | 'splits' | 'account';
+type SettingsTab = 'units' | 'themes' | 'nutrition' | 'splits' | 'account';
 
-export function SettingsView({
-  initialSplits = [],
-  initialSplitExercises = [],
-  initialExercises = [],
-}: {
-  initialSplits?: Split[];
-  initialSplitExercises?: SplitExercise[];
-  initialExercises?: Exercise[];
-}) {
+export function SettingsView() {
   const router = useRouter();
   const {
     profile,
@@ -47,16 +39,22 @@ export function SettingsView({
     isSaving,
     saveError,
     updatePreferences,
+    updateDisplayName,
     toggleMassUnit,
     toggleEnergyUnit,
   } = usePreferences();
+  const {
+    splits,
+    splitExercises,
+    exercises,
+    upsertSplit,
+    removeSplit,
+    addExercises,
+  } = useAppData();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>('units');
 
-  // Splits & Exercise library state
-  const [splits, setSplits] = useState<Split[]>(initialSplits);
-  const [splitExercises, setSplitExercises] = useState<SplitExercise[]>(initialSplitExercises);
-  const [exercises, setExercises] = useState<Exercise[]>(initialExercises);
+  // Splits modal state
   const [builderOpen, setBuilderOpen] = useState(false);
   const [editingSplit, setEditingSplit] = useState<Split | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -72,6 +70,10 @@ export function SettingsView({
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+
+  const activeTheme = isValidThemeId(preferences.theme)
+    ? preferences.theme
+    : DEFAULT_THEME;
 
   const massMode: 'kg' | 'lbs' | 'both' =
     preferences.show_kg && preferences.show_lbs
@@ -99,7 +101,11 @@ export function SettingsView({
 
   const setEnergyMode = async (mode: 'kcal' | 'kj' | 'both') => {
     if (mode === 'kcal') {
-      await updatePreferences({ show_kcal: true, show_kj: false, primary_energy_unit: 'kcal' });
+      await updatePreferences({
+        show_kcal: true,
+        show_kj: false,
+        primary_energy_unit: 'kcal',
+      });
     } else if (mode === 'kj') {
       await updatePreferences({ show_kcal: false, show_kj: true, primary_energy_unit: 'kj' });
     } else {
@@ -111,10 +117,8 @@ export function SettingsView({
     const supabase = createClient();
     const { error } = await supabase.from('splits').delete().eq('id', splitId);
     if (!error) {
-      setSplits((prev) => prev.filter((s) => s.id !== splitId));
-      setSplitExercises((prev) => prev.filter((se) => se.split_id !== splitId));
+      removeSplit(splitId);
       setConfirmDeleteId(null);
-      router.refresh();
     }
   };
 
@@ -124,14 +128,9 @@ export function SettingsView({
     setSavingProfile(true);
     setProfileSaved(false);
     try {
-      const supabase = createClient();
-      const { error } = await supabase
-        .from('profiles')
-        .update({ display_name: displayName.trim() || profile.username })
-        .eq('id', profile.id);
-      if (!error) {
+      const ok = await updateDisplayName(displayName);
+      if (ok) {
         setProfileSaved(true);
-        router.refresh();
       }
     } finally {
       setSavingProfile(false);
@@ -145,8 +144,13 @@ export function SettingsView({
     router.refresh();
   };
 
-  const tabs: Array<{ id: SettingsTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  const tabs: Array<{
+    id: SettingsTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
     { id: 'units', label: 'Units', icon: Scale },
+    { id: 'themes', label: 'Themes', icon: Palette },
     { id: 'nutrition', label: 'Nutrition', icon: Flame },
     { id: 'splits', label: 'Splits', icon: Layers },
     { id: 'account', label: 'Account', icon: User },
@@ -155,15 +159,15 @@ export function SettingsView({
   return (
     <AppShell
       title="Settings"
-      subtitle="Units · Nutrition · Splits · Account"
+      subtitle="App Preferences"
       rightSlot={
         isSaving ? (
-          <span className="text-[10px] font-mono text-[#00E5FF] uppercase tracking-wider">
+          <span className="text-[10px] font-mono text-accent uppercase tracking-wider">
             Syncing
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[#8E8E98]">
-            <Check className="w-3 h-3 text-[#B8FF3B]" />
+          <span className="inline-flex items-center gap-1 text-[10px] font-mono text-muted">
+            <Check className="w-3 h-3 text-positive" />
             Synced
           </span>
         )
@@ -171,13 +175,13 @@ export function SettingsView({
     >
       <div className="space-y-4">
         {saveError && (
-          <div className="rounded-xl bg-[#FF5A5F]/10 border border-[#FF5A5F]/30 px-4 py-2.5 text-[12px] text-[#FF5A5F]">
+          <div className="rounded-xl bg-danger/10 border border-danger/30 px-4 py-2.5 text-[12px] text-danger">
             {saveError}
           </div>
         )}
 
         {/* Categorised Settings Tabs */}
-        <div className="grid grid-cols-4 gap-1.5 p-1 rounded-2xl bg-[#141418] border border-white/[0.08]">
+        <div className="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-surface border border-line">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -186,14 +190,14 @@ export function SettingsView({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`h-10 rounded-xl text-[12px] font-medium flex items-center justify-center gap-1.5 transition-colors ${
+                className={`h-12 sm:h-10 rounded-xl text-[10px] sm:text-[12px] font-medium flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-colors px-1 ${
                   active
-                    ? 'bg-[#0A0A0C] border border-white/[0.12] text-[#00E5FF]'
-                    : 'text-[#8E8E98] hover:text-[#F5F5F7]'
+                    ? 'bg-canvas border border-line-strong text-accent font-semibold'
+                    : 'text-muted hover:text-ink'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate max-w-full">{tab.label}</span>
               </button>
             );
           })}
@@ -201,18 +205,18 @@ export function SettingsView({
 
         {/* TAB 1: UNITS & DISPLAY */}
         {activeTab === 'units' && (
-          <section className="rounded-2xl bg-[#141418] border border-white/[0.08] p-4 space-y-4">
+          <section className="rounded-2xl bg-surface border border-line p-4 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-[12px] font-mono uppercase tracking-wider text-[#8E8E98]">
-                Units & Display
+              <h2 className="text-[12px] font-mono uppercase tracking-wider text-muted">
+                Units &amp; Display
               </h2>
-              <span className="text-[11px] font-mono text-[#00E5FF]">1 kcal = 4.184 kJ</span>
+              <span className="text-[11px] font-mono text-accent">1 kcal = 4.184 kJ</span>
             </div>
 
             {/* Mass Units */}
-            <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] p-3.5 space-y-3">
+            <div className="rounded-xl bg-canvas border border-line p-3.5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[13px] font-medium text-[#F5F5F7]">Mass Units</span>
+                <span className="text-[13px] font-medium text-ink">Mass Units</span>
                 <UnitDisplay type="mass" value={100} className="text-[13px]" />
               </div>
 
@@ -230,8 +234,8 @@ export function SettingsView({
                     onClick={() => setMassMode(opt.id)}
                     className={`h-10 rounded-xl border text-[12px] font-mono font-medium transition-colors ${
                       massMode === opt.id
-                        ? 'bg-[#00E5FF]/15 border-[#00E5FF]/50 text-[#00E5FF]'
-                        : 'bg-[#141418] border-white/[0.07] text-[#8E8E98]'
+                        ? 'bg-accent/15 border-accent/50 text-accent font-semibold'
+                        : 'bg-surface border-line text-muted'
                     }`}
                   >
                     {opt.label}
@@ -245,8 +249,8 @@ export function SettingsView({
                   onClick={() => toggleMassUnit('kg')}
                   className={`h-8 px-3 rounded-lg border text-[11px] font-mono flex items-center justify-between ${
                     preferences.show_kg
-                      ? 'bg-[#141418] border-[#00E5FF]/35 text-[#F5F5F7]'
-                      : 'bg-[#141418]/50 border-white/[0.06] text-[#8E8E98]'
+                      ? 'bg-surface border-accent/35 text-ink'
+                      : 'bg-surface/50 border-line text-muted'
                   }`}
                 >
                   <span>Show kg</span>
@@ -257,8 +261,8 @@ export function SettingsView({
                   onClick={() => toggleMassUnit('lbs')}
                   className={`h-8 px-3 rounded-lg border text-[11px] font-mono flex items-center justify-between ${
                     preferences.show_lbs
-                      ? 'bg-[#141418] border-[#00E5FF]/35 text-[#F5F5F7]'
-                      : 'bg-[#141418]/50 border-white/[0.06] text-[#8E8E98]'
+                      ? 'bg-surface border-accent/35 text-ink'
+                      : 'bg-surface/50 border-line text-muted'
                   }`}
                 >
                   <span>Show lbs</span>
@@ -268,8 +272,8 @@ export function SettingsView({
 
               {preferences.show_kg && preferences.show_lbs && (
                 <div className="flex items-center justify-between pt-1">
-                  <span className="text-[11px] font-mono text-[#8E8E98]">Primary Input Unit</span>
-                  <div className="inline-flex rounded-lg bg-[#141418] border border-white/[0.08] p-0.5">
+                  <span className="text-[11px] font-mono text-muted">Primary Input Unit</span>
+                  <div className="inline-flex rounded-lg bg-surface border border-line p-0.5">
                     {(['kg', 'lbs'] as const).map((u) => (
                       <button
                         key={u}
@@ -277,8 +281,8 @@ export function SettingsView({
                         onClick={() => updatePreferences({ primary_mass_unit: u })}
                         className={`px-2.5 py-1 rounded-md text-[11px] font-mono ${
                           preferences.primary_mass_unit === u
-                            ? 'bg-[#00E5FF] text-[#0A0A0C] font-semibold'
-                            : 'text-[#8E8E98]'
+                            ? 'bg-accent text-on-accent font-semibold'
+                            : 'text-muted'
                         }`}
                       >
                         {u}
@@ -290,9 +294,9 @@ export function SettingsView({
             </div>
 
             {/* Energy Units */}
-            <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] p-3.5 space-y-3">
+            <div className="rounded-xl bg-canvas border border-line p-3.5 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[13px] font-medium text-[#F5F5F7]">Energy Units</span>
+                <span className="text-[13px] font-medium text-ink">Energy Units</span>
                 <UnitDisplay type="energy" value={2400} className="text-[13px]" />
               </div>
 
@@ -310,8 +314,8 @@ export function SettingsView({
                     onClick={() => setEnergyMode(opt.id)}
                     className={`h-10 rounded-xl border text-[12px] font-mono font-medium transition-colors ${
                       energyMode === opt.id
-                        ? 'bg-[#B8FF3B]/15 border-[#B8FF3B]/50 text-[#B8FF3B]'
-                        : 'bg-[#141418] border-white/[0.07] text-[#8E8E98]'
+                        ? 'bg-positive/15 border-positive/50 text-positive font-semibold'
+                        : 'bg-surface border-line text-muted'
                     }`}
                   >
                     {opt.label}
@@ -325,8 +329,8 @@ export function SettingsView({
                   onClick={() => toggleEnergyUnit('kcal')}
                   className={`h-8 px-3 rounded-lg border text-[11px] font-mono flex items-center justify-between ${
                     preferences.show_kcal
-                      ? 'bg-[#141418] border-[#B8FF3B]/35 text-[#F5F5F7]'
-                      : 'bg-[#141418]/50 border-white/[0.06] text-[#8E8E98]'
+                      ? 'bg-surface border-positive/35 text-ink'
+                      : 'bg-surface/50 border-line text-muted'
                   }`}
                 >
                   <span>Show kcal</span>
@@ -337,8 +341,8 @@ export function SettingsView({
                   onClick={() => toggleEnergyUnit('kj')}
                   className={`h-8 px-3 rounded-lg border text-[11px] font-mono flex items-center justify-between ${
                     preferences.show_kj
-                      ? 'bg-[#141418] border-[#B8FF3B]/35 text-[#F5F5F7]'
-                      : 'bg-[#141418]/50 border-white/[0.06] text-[#8E8E98]'
+                      ? 'bg-surface border-positive/35 text-ink'
+                      : 'bg-surface/50 border-line text-muted'
                   }`}
                 >
                   <span>Show kJ</span>
@@ -348,8 +352,8 @@ export function SettingsView({
 
               {preferences.show_kcal && preferences.show_kj && (
                 <div className="flex items-center justify-between pt-1">
-                  <span className="text-[11px] font-mono text-[#8E8E98]">Primary Input Unit</span>
-                  <div className="inline-flex rounded-lg bg-[#141418] border border-white/[0.08] p-0.5">
+                  <span className="text-[11px] font-mono text-muted">Primary Input Unit</span>
+                  <div className="inline-flex rounded-lg bg-surface border border-line p-0.5">
                     {(['kcal', 'kj'] as const).map((u) => (
                       <button
                         key={u}
@@ -357,8 +361,8 @@ export function SettingsView({
                         onClick={() => updatePreferences({ primary_energy_unit: u })}
                         className={`px-2.5 py-1 rounded-md text-[11px] font-mono ${
                           preferences.primary_energy_unit === u
-                            ? 'bg-[#B8FF3B] text-[#0A0A0C] font-semibold'
-                            : 'text-[#8E8E98]'
+                            ? 'bg-positive text-on-positive font-semibold'
+                            : 'text-muted'
                         }`}
                       >
                         {u === 'kj' ? 'kJ' : 'kcal'}
@@ -371,23 +375,177 @@ export function SettingsView({
           </section>
         )}
 
-        {/* TAB 2: NUTRITION MODE & CUSTOM TRACKERS */}
+        {/* TAB 2: THEMES (FULL SYSTEM VISUAL & TYPOGRAPHIC IDENTITIES) */}
+        {activeTab === 'themes' && (
+          <section className="rounded-2xl bg-surface border border-line p-4 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-[12px] font-mono uppercase tracking-wider text-muted">
+                  Appearance &amp; Vibe
+                </h2>
+                <p className="text-[11px] text-muted mt-0.5">
+                  Switches surface palette, light/dark mode, typefaces, and geometry.
+                </p>
+              </div>
+              <span className="px-2 py-0.5 rounded-md bg-canvas border border-line text-[10px] font-mono text-accent uppercase shrink-0">
+                {THEME_DEFINITIONS.find((t) => t.id === activeTheme)?.name}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {THEME_DEFINITIONS.map((t) => {
+                const selected = activeTheme === t.id;
+                const p = t.preview;
+                const fontFamilyStyle =
+                  p.displayStyle === 'condensed'
+                    ? 'var(--font-barlow-condensed), sans-serif'
+                    : p.displayStyle === 'mono'
+                    ? 'var(--font-plex-mono), monospace'
+                    : p.displayStyle === 'serif'
+                    ? 'var(--font-newsreader), serif'
+                    : t.id === 'chalk'
+                    ? 'var(--font-space-grotesk), sans-serif'
+                    : 'var(--font-inter), sans-serif';
+
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    data-testid={`theme-card-${t.id}`}
+                    onClick={() => void updatePreferences({ theme: t.id })}
+                    className={`text-left rounded-2xl border p-3 transition-all space-y-2.5 ${
+                      selected
+                        ? 'bg-canvas border-accent ring-1 ring-accent/40'
+                        : 'bg-canvas/70 border-line hover:border-line-strong'
+                    }`}
+                  >
+                    {/* Live Miniature Preview Card in Target Theme's Palette & Fonts */}
+                    <div
+                      style={{
+                        backgroundColor: p.canvas,
+                        borderRadius: p.radiusPx,
+                        border: `1px solid ${
+                          t.mode === 'light' ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.10)'
+                        }`,
+                      }}
+                      className="p-2.5 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          style={{
+                            color: p.ink,
+                            fontFamily: fontFamilyStyle,
+                            textTransform:
+                              p.displayStyle === 'condensed' || p.displayStyle === 'mono'
+                                ? 'uppercase'
+                                : 'none',
+                            letterSpacing: p.displayStyle === 'condensed' ? '0.03em' : '-0.01em',
+                          }}
+                          className="text-[14px] font-bold leading-none"
+                        >
+                          {t.name}
+                        </span>
+                        <span
+                          style={{
+                            backgroundColor: p.surface,
+                            color: p.muted,
+                            borderRadius: Math.max(2, Math.round(p.radiusPx * 0.5)),
+                            border: `1px solid ${
+                              t.mode === 'light'
+                                ? 'rgba(15,23,42,0.10)'
+                                : 'rgba(255,255,255,0.08)'
+                            }`,
+                          }}
+                          className="px-1.5 py-0.5 text-[9px] font-mono uppercase"
+                        >
+                          {t.mode}
+                        </span>
+                      </div>
+
+                      <div
+                        style={{
+                          backgroundColor: p.surface,
+                          borderRadius: Math.max(2, Math.round(p.radiusPx * 0.75)),
+                          border: `1px solid ${
+                            t.mode === 'light' ? 'rgba(15,23,42,0.09)' : 'rgba(255,255,255,0.07)'
+                          }`,
+                        }}
+                        className="p-2 flex items-center justify-between gap-2"
+                      >
+                        <div className="space-y-1">
+                          <div
+                            style={{ color: p.ink, fontFamily: fontFamilyStyle }}
+                            className="text-[12px] font-semibold leading-none"
+                          >
+                            100 kg × 8
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <span
+                              className="w-2.5 h-1 rounded-full"
+                              style={{ backgroundColor: p.accent }}
+                            />
+                            <span
+                              className="w-2.5 h-1 rounded-full"
+                              style={{ backgroundColor: p.positive }}
+                            />
+                            <span
+                              className="w-2.5 h-1 rounded-full"
+                              style={{ backgroundColor: p.danger }}
+                            />
+                          </div>
+                        </div>
+                        <span
+                          style={{
+                            backgroundColor: p.accent,
+                            color: t.mode === 'light' ? '#ffffff' : p.canvas,
+                            borderRadius: Math.max(2, Math.round(p.radiusPx * 0.55)),
+                          }}
+                          className="px-2 py-1 text-[9px] font-mono font-bold uppercase"
+                        >
+                          Log
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start justify-between gap-2 px-0.5">
+                      <div className="min-w-0">
+                        <div className="text-[12px] font-medium text-ink truncate">
+                          {t.tagline}
+                        </div>
+                        <div className="text-[10px] font-mono text-muted truncate mt-0.5">
+                          {t.fontSummary} · {t.shapeSummary}
+                        </div>
+                      </div>
+                      {selected && (
+                        <span className="w-5 h-5 rounded-full bg-accent text-on-accent flex items-center justify-center shrink-0">
+                          <Check className="w-3 h-3" strokeWidth={3} />
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* TAB 3: NUTRITION MODE & CUSTOM TRACKERS */}
         {activeTab === 'nutrition' && <NutritionSettingsPanel />}
 
-        {/* TAB 3: SPLIT & ROUTINE MANAGER + WORKOUT SHARING */}
+        {/* TAB 4: SPLIT & ROUTINE MANAGER + WORKOUT SHARING */}
         {activeTab === 'splits' && (
-          <section className="rounded-2xl bg-[#141418] border border-white/[0.08] p-4 space-y-3.5">
+          <section className="rounded-2xl bg-surface border border-line p-4 space-y-3.5">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[12px] font-mono uppercase tracking-wider text-[#8E8E98]">
-                Splits & Sharing ({splits.length})
+              <h2 className="text-[12px] font-mono uppercase tracking-wider text-muted">
+                Splits &amp; Sharing ({splits.length})
               </h2>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setShareState({ mode: 'import', split: null })}
-                  className="h-8 px-2.5 rounded-lg bg-[#0A0A0C] border border-white/[0.10] text-[#F5F5F7] text-[11px] font-mono inline-flex items-center gap-1.5"
+                  className="h-8 px-2.5 rounded-lg bg-canvas border border-line-strong text-ink text-[11px] font-mono inline-flex items-center gap-1.5"
                 >
-                  <Upload className="w-3.5 h-3.5 text-[#00E5FF]" />
+                  <Upload className="w-3.5 h-3.5 text-accent" />
                   <span>Import</span>
                 </button>
                 <button
@@ -396,7 +554,7 @@ export function SettingsView({
                     setEditingSplit(null);
                     setBuilderOpen(true);
                   }}
-                  className="h-8 px-2.5 rounded-lg bg-[#9D6BFF] text-[#0A0A0C] text-[11px] font-semibold inline-flex items-center gap-1"
+                  className="h-8 px-2.5 rounded-lg bg-secondary text-on-secondary text-[11px] font-semibold inline-flex items-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>New Split</span>
@@ -405,7 +563,7 @@ export function SettingsView({
             </div>
 
             {splits.length === 0 ? (
-              <div className="rounded-xl bg-[#0A0A0C] border border-dashed border-white/[0.10] p-4 text-[12px] text-[#8E8E98] flex items-center justify-between">
+              <div className="rounded-xl bg-canvas border border-dashed border-line-strong p-4 text-[12px] text-muted flex items-center justify-between">
                 <span>No splits configured yet.</span>
                 <button
                   type="button"
@@ -413,7 +571,7 @@ export function SettingsView({
                     setEditingSplit(null);
                     setBuilderOpen(true);
                   }}
-                  className="text-[#00E5FF] font-mono"
+                  className="text-accent font-mono"
                 >
                   + Create Split
                 </button>
@@ -428,27 +586,25 @@ export function SettingsView({
                   return (
                     <div
                       key={s.id}
-                      className="rounded-xl bg-[#0A0A0C] border border-white/[0.08] p-3.5 space-y-2.5"
+                      className="rounded-xl bg-canvas border border-line p-3.5 space-y-2.5"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <span
                               className="w-2 h-2 rounded-full shrink-0"
-                              style={{
-                                backgroundColor: accentHex(s.accent_color),
-                              }}
+                              style={{ backgroundColor: accentColorVar(s.accent_color) }}
                             />
-                            <span className="text-[14px] font-semibold text-[#F5F5F7] truncate">
+                            <span className="text-[14px] font-semibold text-ink truncate">
                               {s.name}
                             </span>
                             {s.short_enabled && (
-                              <span className="px-1.5 py-0.5 rounded bg-[#B8FF3B]/15 text-[#B8FF3B] text-[9px] font-mono uppercase">
+                              <span className="px-1.5 py-0.5 rounded bg-positive/15 text-positive text-[9px] font-mono uppercase">
                                 Short Ready
                               </span>
                             )}
                           </div>
-                          <div className="text-[11px] font-mono text-[#8E8E98] mt-1">
+                          <div className="text-[11px] font-mono text-muted mt-1">
                             {formatRecurrenceSummary(s)} · {activeCount} active
                             {archivedCount > 0 ? ` · ${archivedCount} archived` : ''}
                           </div>
@@ -459,7 +615,7 @@ export function SettingsView({
                             type="button"
                             onClick={() => setShareState({ mode: 'export', split: s })}
                             aria-label={`Export ${s.name}`}
-                            className="w-8 h-8 rounded-lg bg-[#141418] border border-white/[0.07] flex items-center justify-center text-[#8E8E98] hover:text-[#00E5FF]"
+                            className="w-8 h-8 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-accent"
                           >
                             <Share2 className="w-3.5 h-3.5" />
                           </button>
@@ -470,7 +626,7 @@ export function SettingsView({
                               setBuilderOpen(true);
                             }}
                             aria-label={`Edit ${s.name}`}
-                            className="w-8 h-8 rounded-lg bg-[#141418] border border-white/[0.07] flex items-center justify-center text-[#8E8E98] hover:text-[#F5F5F7]"
+                            className="w-8 h-8 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-ink"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
@@ -480,7 +636,7 @@ export function SettingsView({
                               setConfirmDeleteId((prev) => (prev === s.id ? null : s.id))
                             }
                             aria-label={`Delete ${s.name}`}
-                            className="w-8 h-8 rounded-lg bg-[#141418] border border-white/[0.07] flex items-center justify-center text-[#8E8E98] hover:text-[#FF5A5F]"
+                            className="w-8 h-8 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-danger"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -488,22 +644,22 @@ export function SettingsView({
                       </div>
 
                       {confirmDeleteId === s.id && (
-                        <div className="flex items-center justify-between gap-2 rounded-lg bg-[#FF5A5F]/10 border border-[#FF5A5F]/35 px-3 py-2">
-                          <span className="text-[11px] font-mono text-[#FF5A5F]">
+                        <div className="flex items-center justify-between gap-2 rounded-lg bg-danger/10 border border-danger/35 px-3 py-2">
+                          <span className="text-[11px] font-mono text-danger">
                             Delete split? Past workout logs stay intact.
                           </span>
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
-                              className="px-2 py-1 rounded text-[11px] font-mono text-[#8E8E98]"
+                              className="px-2 py-1 rounded text-[11px] font-mono text-muted"
                             >
                               Cancel
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteSplit(s.id)}
-                              className="px-2.5 py-1 rounded bg-[#FF5A5F] text-[#0A0A0C] text-[11px] font-semibold"
+                              className="px-2.5 py-1 rounded bg-danger text-on-danger text-[11px] font-semibold"
                             >
                               Delete
                             </button>
@@ -518,23 +674,23 @@ export function SettingsView({
           </section>
         )}
 
-        {/* TAB 4: ACCOUNT & SESSION */}
+        {/* TAB 5: ACCOUNT & SESSION */}
         {activeTab === 'account' && (
-          <section className="rounded-2xl bg-[#141418] border border-white/[0.08] p-4 space-y-4">
-            <h2 className="text-[12px] font-mono uppercase tracking-wider text-[#8E8E98]">
-              Account & Session
+          <section className="rounded-2xl bg-surface border border-line p-4 space-y-4">
+            <h2 className="text-[12px] font-mono uppercase tracking-wider text-muted">
+              Account &amp; Session
             </h2>
 
             <form onSubmit={handleSaveDisplayName} className="space-y-3">
-              <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] p-3">
-                <div className="text-[10px] font-mono uppercase text-[#8E8E98]">Handle</div>
-                <div className="text-[14px] font-mono text-[#00E5FF] mt-0.5">
+              <div className="rounded-xl bg-canvas border border-line p-3">
+                <div className="text-[10px] font-mono uppercase text-muted">Handle</div>
+                <div className="text-[14px] font-mono text-accent mt-0.5">
                   @{profile?.username ?? 'athlete'}
                 </div>
               </div>
 
-              <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] p-3">
-                <label className="block text-[10px] font-mono uppercase text-[#8E8E98] mb-1">
+              <div className="rounded-xl bg-canvas border border-line p-3">
+                <label className="block text-[10px] font-mono uppercase text-muted mb-1">
                   Display Name
                 </label>
                 <div className="flex items-center gap-2">
@@ -542,12 +698,12 @@ export function SettingsView({
                     type="text"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    className="flex-1 bg-transparent text-[14px] text-[#F5F5F7] focus:outline-none"
+                    className="flex-1 bg-transparent text-[14px] text-ink focus:outline-none"
                   />
                   <button
                     type="submit"
                     disabled={savingProfile}
-                    className="px-3 h-8 rounded-lg bg-[#141418] border border-white/[0.10] text-[12px] font-medium text-[#F5F5F7]"
+                    className="px-3 h-8 rounded-lg bg-surface border border-line-strong text-[12px] font-medium text-ink"
                   >
                     {savingProfile ? 'Saving…' : profileSaved ? 'Saved' : 'Update'}
                   </button>
@@ -559,7 +715,7 @@ export function SettingsView({
               type="button"
               onClick={handleSignOut}
               disabled={signingOut}
-              className="w-full h-11 rounded-xl bg-[#FF5A5F]/12 border border-[#FF5A5F]/35 text-[#FF5A5F] text-[13px] font-semibold inline-flex items-center justify-center gap-2 hover:bg-[#FF5A5F]/20 transition-colors disabled:opacity-50"
+              className="w-full h-11 rounded-xl bg-danger/12 border border-danger/35 text-danger text-[13px] font-semibold inline-flex items-center justify-center gap-2 hover:bg-danger/20 transition-colors disabled:opacity-50"
             >
               <LogOut className="w-4 h-4" />
               <span>{signingOut ? 'Signing out…' : 'Sign Out'}</span>
@@ -583,19 +739,11 @@ export function SettingsView({
             setBuilderOpen(false);
             setEditingSplit(null);
           }}
-          onExerciseCreated={(ex) => setExercises((prev) => [...prev, ex])}
+          onExerciseCreated={(ex) => addExercises([ex])}
           onSaved={({ split, splitExercises: savedRows }) => {
-            setSplits((prev) => {
-              const exists = prev.some((s) => s.id === split.id);
-              return exists ? prev.map((s) => (s.id === split.id ? split : s)) : [...prev, split];
-            });
-            setSplitExercises((prev) => [
-              ...prev.filter((se) => se.split_id !== split.id),
-              ...savedRows,
-            ]);
+            upsertSplit(split, savedRows);
             setBuilderOpen(false);
             setEditingSplit(null);
-            router.refresh();
           }}
         />
       )}
@@ -612,13 +760,9 @@ export function SettingsView({
         exercises={exercises}
         onClose={() => setShareState({ mode: null, split: null })}
         onImported={({ split, splitExercises: rows, createdCustomExercises }) => {
-          if (createdCustomExercises.length > 0) {
-            setExercises((prev) => [...prev, ...createdCustomExercises]);
-          }
-          setSplits((prev) => [...prev, split]);
-          setSplitExercises((prev) => [...prev, ...rows]);
+          addExercises(createdCustomExercises);
+          upsertSplit(split, rows);
           setShareState({ mode: null, split: null });
-          router.refresh();
         }}
       />
     </AppShell>

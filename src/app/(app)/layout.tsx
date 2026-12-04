@@ -1,30 +1,30 @@
 import React, { Suspense } from 'react';
+import { AppDataProvider } from '@/components/providers/AppDataProvider';
 import { PreferencesProvider } from '@/components/providers/PreferencesProvider';
 import { QuickActionProvider } from '@/components/providers/QuickActionProvider';
-import { requireAuthenticatedContext } from '@/lib/session-data';
+import { AppShellSkeleton } from '@/components/shell/AppShellSkeleton';
+import { BottomNav } from '@/components/shell/BottomNav';
+import { loadAppSession } from '@/lib/session-data';
 
-async function AuthenticatedSessionWrapper({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const { profile, preferences } = await requireAuthenticatedContext();
+async function AuthenticatedSession({ children }: { children: React.ReactNode }) {
+  const { profile, preferences, data } = await loadAppSession();
 
   return (
     <PreferencesProvider initialProfile={profile} initialPreferences={preferences}>
-      <QuickActionProvider>{children}</QuickActionProvider>
+      <AppDataProvider initialData={data}>
+        <QuickActionProvider>
+          {children}
+          <BottomNav />
+        </QuickActionProvider>
+      </AppDataProvider>
     </PreferencesProvider>
   );
 }
 
-export default function AuthenticatedAppLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function AuthenticatedAppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<div className="min-h-[100dvh] bg-[#0A0A0C]" />}>
-      <AuthenticatedSessionWrapper>{children}</AuthenticatedSessionWrapper>
+    <Suspense fallback={<AppShellSkeleton />}>
+      <AuthenticatedSession>{children}</AuthenticatedSession>
     </Suspense>
   );
 }

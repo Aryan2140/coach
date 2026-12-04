@@ -16,7 +16,7 @@ async function LoginRedirectGuard() {
 
 export default function LoginPage() {
   return (
-    <main className="min-h-[100dvh] bg-[#0A0A0C] flex items-center justify-center px-4 py-8 pt-[max(env(safe-area-inset-top),2rem)] pb-[max(env(safe-area-inset-bottom),2rem)]">
+    <main className="min-h-[100dvh] bg-canvas flex items-center justify-center px-4 py-8 pt-[max(env(safe-area-inset-top),2rem)] pb-[max(env(safe-area-inset-bottom),2rem)]">
       <Suspense fallback={<AuthForm />}>
         <LoginRedirectGuard />
       </Suspense>

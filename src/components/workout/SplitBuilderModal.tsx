@@ -13,8 +13,11 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
+import { NumericInput } from '@/components/ui/NumericInput';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
+import { ACCENT_OPTIONS } from '@/lib/accentColors';
 import { createClient } from '@/lib/supabase/client';
 import { WEEKDAY_ORDER, getTodayIsoDate } from '@/lib/schedule';
 import {
@@ -99,8 +102,8 @@ function SortableExerciseRow({
       dragControls={dragControls}
       className={`rounded-xl border p-3 space-y-2.5 transition-colors ${
         item.is_active
-          ? 'bg-[#0A0A0C] border-white/[0.08]'
-          : 'bg-[#0A0A0C]/55 border-white/[0.04] opacity-65'
+          ? 'bg-canvas border-line'
+          : 'bg-canvas/55 border-line/60 opacity-65'
       }`}
     >
       <div className="flex items-center justify-between gap-2">
@@ -109,20 +112,20 @@ function SortableExerciseRow({
             type="button"
             onPointerDown={(e) => dragControls.start(e)}
             aria-label="Drag to reorder"
-            className="touch-none p-1 text-[#8E8E98] hover:text-[#F5F5F7] cursor-grab active:cursor-grabbing shrink-0"
+            className="touch-none p-1 text-muted hover:text-ink cursor-grab active:cursor-grabbing shrink-0"
           >
             <GripVertical className="w-4 h-4" />
           </button>
           <div className="min-w-0">
-            <div className="text-[13px] font-medium text-[#F5F5F7] truncate">
+            <div className="text-[13px] font-medium text-ink truncate">
               {exercise?.name ?? 'Exercise'}
             </div>
-            <div className="text-[10px] font-mono text-[#8E8E98] flex items-center gap-1.5">
+            <div className="text-[10px] font-mono text-muted flex items-center gap-1.5">
               <span>{exercise?.primary_muscle}</span>
               <span>·</span>
               <span>{exercise?.equipment}</span>
               {!item.is_active && (
-                <span className="text-[#FF5A5F] uppercase">· Archived</span>
+                <span className="text-danger uppercase">· Archived</span>
               )}
             </div>
           </div>
@@ -134,7 +137,7 @@ function SortableExerciseRow({
             onClick={() => onMove(index, -1)}
             disabled={index === 0}
             aria-label="Move up"
-            className="w-7 h-7 rounded-lg bg-[#141418] border border-white/[0.07] flex items-center justify-center text-[#8E8E98] disabled:opacity-30"
+            className="w-7 h-7 rounded-lg bg-surface border border-line flex items-center justify-center text-muted disabled:opacity-30"
           >
             <ArrowUp className="w-3.5 h-3.5" />
           </button>
@@ -143,7 +146,7 @@ function SortableExerciseRow({
             onClick={() => onMove(index, 1)}
             disabled={index === total - 1}
             aria-label="Move down"
-            className="w-7 h-7 rounded-lg bg-[#141418] border border-white/[0.07] flex items-center justify-center text-[#8E8E98] disabled:opacity-30"
+            className="w-7 h-7 rounded-lg bg-surface border border-line flex items-center justify-center text-muted disabled:opacity-30"
           >
             <ArrowDown className="w-3.5 h-3.5" />
           </button>
@@ -154,8 +157,8 @@ function SortableExerciseRow({
             aria-label={item.is_active ? 'Archive exercise' : 'Restore exercise'}
             className={`h-7 px-2 rounded-lg border text-[10px] font-mono inline-flex items-center gap-1 ${
               item.is_active
-                ? 'bg-[#141418] border-white/[0.08] text-[#8E8E98] hover:text-[#F5F5F7]'
-                : 'bg-[#B8FF3B]/15 border-[#B8FF3B]/40 text-[#B8FF3B]'
+                ? 'bg-surface border-line text-muted hover:text-ink'
+                : 'bg-positive/15 border-positive/40 text-positive'
             }`}
           >
             <Archive className="w-3 h-3" />
@@ -165,7 +168,7 @@ function SortableExerciseRow({
             type="button"
             onClick={() => onRemove(item)}
             aria-label="Remove from split"
-            className="w-7 h-7 rounded-lg bg-[#141418] border border-white/[0.07] flex items-center justify-center text-[#8E8E98] hover:text-[#FF5A5F]"
+            className="w-7 h-7 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-danger"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -174,76 +177,81 @@ function SortableExerciseRow({
 
       {sessionMode === 'regular' ? (
         <div className="grid grid-cols-4 gap-2 pt-0.5">
-          <div className="rounded-lg bg-[#141418] border border-white/[0.06] px-2.5 py-1.5">
-            <label className="block text-[9px] font-mono uppercase text-[#8E8E98]">Sets</label>
-            <input
-              type="number"
+          <div className="rounded-lg bg-surface border border-line px-2.5 py-1.5">
+            <label className="block text-[9px] font-mono uppercase text-muted">Sets</label>
+            <NumericInput
+              integer
               min={1}
               max={20}
               value={item.target_sets}
-              onChange={(e) =>
-                onChange(item.localKey, {
-                  target_sets: Math.min(20, Math.max(1, Number(e.target.value) || 1)),
-                })
-              }
-              className="w-full bg-transparent text-[13px] font-mono font-semibold text-[#F5F5F7] focus:outline-none tabular-nums"
+              fallback={item.target_sets}
+              aria-label="Target sets"
+              onLiveChange={(val) => onChange(item.localKey, { target_sets: val })}
+              onCommit={(val) => onChange(item.localKey, { target_sets: val })}
+              className="w-full bg-transparent text-[13px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
             />
           </div>
 
-          <div className="rounded-lg bg-[#141418] border border-white/[0.06] px-2.5 py-1.5">
-            <label className="block text-[9px] font-mono uppercase text-[#8E8E98]">Rep Min</label>
-            <input
-              type="number"
+          <div className="rounded-lg bg-surface border border-line px-2.5 py-1.5">
+            <label className="block text-[9px] font-mono uppercase text-muted">Rep Min</label>
+            <NumericInput
+              integer
               min={1}
               max={50}
               value={item.rep_min}
-              onChange={(e) => {
-                const min = Math.max(1, Number(e.target.value) || 1);
+              fallback={item.rep_min}
+              aria-label="Rep min"
+              onLiveChange={(min) => onChange(item.localKey, { rep_min: min })}
+              onCommit={(min) =>
                 onChange(item.localKey, {
                   rep_min: min,
                   rep_max: Math.max(min, item.rep_max),
-                });
-              }}
-              className="w-full bg-transparent text-[13px] font-mono font-semibold text-[#F5F5F7] focus:outline-none tabular-nums"
+                })
+              }
+              className="w-full bg-transparent text-[13px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
             />
           </div>
 
-          <div className="rounded-lg bg-[#141418] border border-white/[0.06] px-2.5 py-1.5">
-            <label className="block text-[9px] font-mono uppercase text-[#8E8E98]">Rep Max</label>
-            <input
-              type="number"
+          <div className="rounded-lg bg-surface border border-line px-2.5 py-1.5">
+            <label className="block text-[9px] font-mono uppercase text-muted">Rep Max</label>
+            <NumericInput
+              integer
               min={item.rep_min}
               max={60}
               value={item.rep_max}
-              onChange={(e) =>
+              fallback={item.rep_max}
+              aria-label="Rep max"
+              onLiveChange={(maxVal) => onChange(item.localKey, { rep_max: maxVal })}
+              onCommit={(maxVal) =>
                 onChange(item.localKey, {
-                  rep_max: Math.max(item.rep_min, Number(e.target.value) || item.rep_min),
+                  rep_max: Math.max(item.rep_min, maxVal),
                 })
               }
-              className="w-full bg-transparent text-[13px] font-mono font-semibold text-[#F5F5F7] focus:outline-none tabular-nums"
+              className="w-full bg-transparent text-[13px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
             />
           </div>
 
-          <div className="rounded-lg bg-[#141418] border border-white/[0.06] px-2.5 py-1.5">
-            <label className="block text-[9px] font-mono uppercase text-[#00E5FF]">
+          <div className="rounded-lg bg-surface border border-line px-2.5 py-1.5">
+            <label className="block text-[9px] font-mono uppercase text-accent">
               Step ({primaryMassUnit})
             </label>
-            <input
-              type="number"
-              step="any"
-              min="0.01"
+            <NumericInput
+              min={0.25}
+              max={100}
+              decimals={2}
               value={displayStep}
-              onChange={(e) => {
-                const raw = Math.max(0.25, Number(e.target.value) || 0.25);
+              fallback={displayStep}
+              aria-label="Weight step"
+              onCommit={(raw) => {
                 const kg = primaryMassUnit === 'lbs' ? lbsToKg(raw) : raw;
                 onChange(item.localKey, { weight_step_kg: Number(kg.toFixed(3)) });
               }}
-              className="w-full bg-transparent text-[13px] font-mono font-semibold text-[#F5F5F7] focus:outline-none tabular-nums"
+              className="w-full bg-transparent text-[13px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
             />
           </div>
         </div>
       ) : (
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-[#141418] border border-white/[0.06] px-3 py-2">
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-surface border border-line px-3 py-2">
           <button
             type="button"
             onClick={() =>
@@ -251,8 +259,8 @@ function SortableExerciseRow({
             }
             className={`px-2.5 h-7 rounded-md text-[11px] font-mono border transition-colors ${
               item.include_in_short
-                ? 'bg-[#00E5FF]/15 border-[#00E5FF]/45 text-[#00E5FF]'
-                : 'bg-[#0A0A0C] border-white/[0.07] text-[#8E8E98]'
+                ? 'bg-accent/15 border-accent/45 text-accent'
+                : 'bg-canvas border-line text-muted'
             }`}
           >
             {item.include_in_short ? 'Included in Short' : 'Skipped in Short'}
@@ -260,20 +268,19 @@ function SortableExerciseRow({
 
           {item.include_in_short && (
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-mono text-[#8E8E98]">Short Sets</span>
-              <input
-                type="number"
+              <span className="text-[11px] font-mono text-muted">Short Sets</span>
+              <NumericInput
+                integer
                 min={1}
                 max={20}
                 value={shortSetsValue}
-                onChange={(e) =>
-                  onChange(item.localKey, {
-                    short_target_sets: Math.min(20, Math.max(1, Number(e.target.value) || 1)),
-                  })
-                }
-                className="w-14 h-7 px-2 rounded-md bg-[#0A0A0C] border border-white/[0.08] text-center text-[13px] font-mono font-semibold text-[#F5F5F7] focus:outline-none tabular-nums"
+                fallback={shortSetsValue}
+                aria-label="Short session sets"
+                onLiveChange={(val) => onChange(item.localKey, { short_target_sets: val })}
+                onCommit={(val) => onChange(item.localKey, { short_target_sets: val })}
+                className="w-14 h-7 px-2 rounded-md bg-canvas border border-line text-center text-[13px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
               />
-              <span className="text-[10px] font-mono text-[#8E8E98]">
+              <span className="text-[10px] font-mono text-muted">
                 (Reg {item.target_sets})
               </span>
             </div>
@@ -282,7 +289,7 @@ function SortableExerciseRow({
       )}
 
       {sessionMode === 'regular' && (
-        <div className="flex items-center justify-between text-[10px] font-mono text-[#8E8E98] px-0.5">
+        <div className="flex items-center justify-between text-[10px] font-mono text-muted px-0.5">
           <span>
             Double Progression: {item.target_sets}×{item.rep_min}–{item.rep_max}
           </span>
@@ -312,6 +319,7 @@ export function SplitBuilderModal({
   onSaved: (result: { split: Split; splitExercises: SplitExercise[] }) => void;
   onExerciseCreated: (exercise: Exercise) => void;
 }) {
+  const { userId } = useAppData();
   const { preferences } = usePreferences();
 
   const [name, setName] = useState(editingSplit?.name ?? '');
@@ -407,7 +415,8 @@ export function SplitBuilderModal({
         include_in_short: true,
         rep_min: 8,
         rep_max: 10,
-        weight_step_kg: preferences.primary_mass_unit === 'lbs' ? Number(lbsToKg(5).toFixed(3)) : 2.5,
+        weight_step_kg:
+          preferences.primary_mass_unit === 'lbs' ? Number(lbsToKg(5).toFixed(3)) : 2.5,
         rest_seconds: 120,
         is_active: true,
         notes: null,
@@ -450,12 +459,7 @@ export function SplitBuilderModal({
     setError(null);
     try {
       const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const created = await createCustomExercise(supabase, user.id, {
+      const created = await createCustomExercise(supabase, userId, {
         name: customName,
         primary_muscle: customMuscle,
         equipment: customEquipment,
@@ -490,17 +494,14 @@ export function SplitBuilderModal({
     setError(null);
     try {
       const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
-
       const normalizedDrafts = drafts.map((d, idx) => ({
         ...d,
+        rep_min: Math.max(1, d.rep_min),
+        rep_max: Math.max(Math.max(1, d.rep_min), d.rep_max),
         sort_order: idx,
       }));
 
-      const result = await saveSplitWithExercises(supabase, user.id, {
+      const result = await saveSplitWithExercises(supabase, userId, {
         splitId: editingSplit?.id,
         name,
         accent_color: accentColor,
@@ -528,7 +529,7 @@ export function SplitBuilderModal({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4"
+        className="fixed inset-0 z-[60] bg-[var(--bg-overlay)] backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4"
       >
         <motion.div
           initial={{ y: 36, opacity: 0 }}
@@ -536,13 +537,13 @@ export function SplitBuilderModal({
           exit={{ y: 36, opacity: 0 }}
           transition={{ type: 'spring', stiffness: 360, damping: 30 }}
           onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-xl max-h-[90dvh] rounded-2xl bg-[#141418] border border-white/[0.10] flex flex-col overflow-hidden"
+          className="w-full max-w-xl max-h-[90dvh] rounded-2xl bg-surface border border-line-strong flex flex-col overflow-hidden"
         >
           {/* Header */}
-          <div className="px-4 py-3.5 border-b border-white/[0.08] flex items-center justify-between shrink-0">
+          <div className="px-4 py-3.5 border-b border-line flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[#9D6BFF]" />
-              <h2 className="text-[15px] font-semibold text-[#F5F5F7]">
+              <Layers className="w-4 h-4 text-secondary" />
+              <h2 className="text-[15px] font-semibold text-ink">
                 {editingSplit ? 'Edit Split & Schedule' : 'Custom Split Builder'}
               </h2>
             </div>
@@ -550,7 +551,7 @@ export function SplitBuilderModal({
               type="button"
               onClick={onClose}
               aria-label="Close builder"
-              className="p-1 text-[#8E8E98] hover:text-[#F5F5F7]"
+              className="p-1 text-muted hover:text-ink"
             >
               <X className="w-4 h-4" />
             </button>
@@ -558,7 +559,7 @@ export function SplitBuilderModal({
 
           <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-4 space-y-4">
             {error && (
-              <div className="rounded-xl bg-[#FF5A5F]/10 border border-[#FF5A5F]/35 px-3.5 py-2 text-[12px] text-[#FF5A5F]">
+              <div className="rounded-xl bg-danger/10 border border-danger/35 px-3.5 py-2 text-[12px] text-danger">
                 {error}
               </div>
             )}
@@ -571,44 +572,34 @@ export function SplitBuilderModal({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Split title (e.g. Upper Hypertrophy, Pull A)…"
-                className="w-full h-11 px-3.5 rounded-xl bg-[#0A0A0C] border border-white/[0.09] text-[14px] text-[#F5F5F7] placeholder:text-[#8E8E98]/60 focus:outline-none focus:border-[#00E5FF]/60"
+                className="w-full h-11 px-3.5 rounded-xl bg-canvas border border-line-strong text-[14px] text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent/60"
               />
 
               <div className="grid grid-cols-4 gap-2">
-                {(['cyan', 'lime', 'coral', 'violet'] as AccentColor[]).map((c) => {
-                  const hex =
-                    c === 'cyan'
-                      ? '#00E5FF'
-                      : c === 'lime'
-                      ? '#B8FF3B'
-                      : c === 'coral'
-                      ? '#FF5A5F'
-                      : '#9D6BFF';
-                  return (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setAccentColor(c)}
-                      className={`h-8 rounded-lg border text-[11px] font-mono uppercase flex items-center justify-center gap-1.5 ${
-                        accentColor === c
-                          ? 'bg-[#1C1C22] border-white/40 text-[#F5F5F7]'
-                          : 'bg-[#0A0A0C] border-white/[0.07] text-[#8E8E98]'
-                      }`}
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: hex }}
-                      />
-                      <span>{c}</span>
-                    </button>
-                  );
-                })}
+                {ACCENT_OPTIONS.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setAccentColor(c.id)}
+                    className={`h-8 rounded-lg border text-[11px] font-mono uppercase flex items-center justify-center gap-1.5 ${
+                      accentColor === c.id
+                        ? 'bg-elevated border-line-strong text-ink font-semibold'
+                        : 'bg-canvas border-line text-muted'
+                    }`}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full"
+                      style={{ backgroundColor: c.cssVar }}
+                    />
+                    <span>{c.id}</span>
+                  </button>
+                ))}
               </div>
             </div>
 
             {/* Dynamic Recurrence Selector */}
-            <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] p-3.5 space-y-3">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-[#8E8E98]">
+            <div className="rounded-xl bg-canvas border border-line p-3.5 space-y-3">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-muted">
                 Schedule Recurrence
               </div>
 
@@ -632,8 +623,8 @@ export function SplitBuilderModal({
                       }}
                       className={`h-9 rounded-lg border text-[12px] font-medium transition-colors ${
                         active
-                          ? 'bg-[#9D6BFF]/15 border-[#9D6BFF]/50 text-[#F5F5F7]'
-                          : 'bg-[#141418] border-white/[0.07] text-[#8E8E98]'
+                          ? 'bg-secondary/15 border-secondary/50 text-ink'
+                          : 'bg-surface border-line text-muted'
                       }`}
                     >
                       {opt.label}
@@ -659,8 +650,8 @@ export function SplitBuilderModal({
                         }
                         className={`h-9 rounded-lg text-[11px] font-mono border ${
                           on
-                            ? 'bg-[#00E5FF]/15 border-[#00E5FF]/50 text-[#00E5FF]'
-                            : 'bg-[#141418] border-white/[0.07] text-[#8E8E98]'
+                            ? 'bg-accent/15 border-accent/50 text-accent font-semibold'
+                            : 'bg-surface border-line text-muted'
                         }`}
                       >
                         {w.label}
@@ -672,42 +663,45 @@ export function SplitBuilderModal({
 
               {scheduleCategory === 'interval' && (
                 <div className="grid grid-cols-12 gap-2">
-                  <div className="col-span-3 rounded-lg bg-[#141418] border border-white/[0.07] px-2.5 py-1.5">
-                    <label className="block text-[9px] font-mono uppercase text-[#8E8E98]">
+                  <div className="col-span-3 rounded-lg bg-surface border border-line px-2.5 py-1.5">
+                    <label className="block text-[9px] font-mono uppercase text-muted">
                       Every
                     </label>
-                    <input
-                      type="number"
+                    <NumericInput
+                      integer
                       min={1}
                       max={90}
                       value={intervalValue}
-                      onChange={(e) => setIntervalValue(Math.max(1, Number(e.target.value) || 1))}
-                      className="w-full bg-transparent text-[13px] font-mono font-semibold text-[#F5F5F7] focus:outline-none"
+                      fallback={intervalValue}
+                      aria-label="Interval count"
+                      onLiveChange={setIntervalValue}
+                      onCommit={setIntervalValue}
+                      className="w-full bg-transparent text-[13px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
                     />
                   </div>
-                  <div className="col-span-4 rounded-lg bg-[#141418] border border-white/[0.07] px-2 py-1.5">
-                    <label className="block text-[9px] font-mono uppercase text-[#8E8E98]">
+                  <div className="col-span-4 rounded-lg bg-surface border border-line px-2 py-1.5">
+                    <label className="block text-[9px] font-mono uppercase text-muted">
                       Unit
                     </label>
                     <select
                       value={recurrenceType}
                       onChange={(e) => setRecurrenceType(e.target.value as RecurrenceType)}
-                      className="w-full bg-transparent text-[13px] font-medium text-[#F5F5F7] focus:outline-none"
+                      className="w-full bg-transparent text-[13px] font-medium text-ink focus:outline-none"
                     >
                       <option value="interval_days">Days</option>
                       <option value="interval_weeks">Weeks</option>
                       <option value="fortnightly">Fortnights</option>
                     </select>
                   </div>
-                  <div className="col-span-5 rounded-lg bg-[#141418] border border-white/[0.07] px-2.5 py-1.5">
-                    <label className="block text-[9px] font-mono uppercase text-[#8E8E98]">
+                  <div className="col-span-5 rounded-lg bg-surface border border-line px-2.5 py-1.5">
+                    <label className="block text-[9px] font-mono uppercase text-muted">
                       Anchor Date
                     </label>
                     <input
                       type="date"
                       value={anchorDate}
                       onChange={(e) => setAnchorDate(e.target.value)}
-                      className="w-full bg-transparent text-[12px] font-mono text-[#F5F5F7] focus:outline-none"
+                      className="w-full bg-transparent text-[12px] font-mono text-ink focus:outline-none"
                     />
                   </div>
                 </div>
@@ -715,9 +709,9 @@ export function SplitBuilderModal({
             </div>
 
             {/* Regular vs Short Session Config Switch */}
-            <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] p-3 space-y-2.5">
+            <div className="rounded-xl bg-canvas border border-line p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-medium text-[#F5F5F7]">
+                <span className="text-[12px] font-medium text-ink">
                   Short Session Variant
                 </span>
                 <button
@@ -729,8 +723,8 @@ export function SplitBuilderModal({
                   }}
                   className={`px-3 h-7 rounded-lg border text-[11px] font-mono ${
                     shortEnabled
-                      ? 'bg-[#B8FF3B]/15 border-[#B8FF3B]/45 text-[#B8FF3B]'
-                      : 'bg-[#141418] border-white/[0.07] text-[#8E8E98]'
+                      ? 'bg-positive/15 border-positive/45 text-positive'
+                      : 'bg-surface border-line text-muted'
                   }`}
                 >
                   {shortEnabled ? 'Enabled' : 'Disabled'}
@@ -746,8 +740,8 @@ export function SplitBuilderModal({
                       onClick={() => setSessionTab(tab)}
                       className={`h-8 rounded-lg border text-[12px] font-medium capitalize ${
                         sessionTab === tab
-                          ? 'bg-[#1C1C22] border-[#00E5FF]/45 text-[#00E5FF]'
-                          : 'bg-[#141418] border-white/[0.07] text-[#8E8E98]'
+                          ? 'bg-elevated border-accent/45 text-accent'
+                          : 'bg-surface border-line text-muted'
                       }`}
                     >
                       {tab === 'regular' ? 'Regular Targets' : 'Short Session Overrides'}
@@ -760,32 +754,32 @@ export function SplitBuilderModal({
             {/* Exercise Autocomplete & Custom Exercise Creator */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-[#8E8E98]">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-muted">
                   Exercises ({drafts.filter((d) => d.is_active).length} active)
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowCustomForm((prev) => !prev)}
-                  className="text-[11px] font-mono text-[#00E5FF] hover:underline"
+                  className="text-[11px] font-mono text-accent hover:underline"
                 >
                   {showCustomForm ? 'Cancel Custom' : '+ Custom Exercise'}
                 </button>
               </div>
 
               {showCustomForm && (
-                <div className="rounded-xl bg-[#0A0A0C] border border-[#00E5FF]/30 p-3 space-y-2.5">
+                <div className="rounded-xl bg-canvas border border-accent/30 p-3 space-y-2.5">
                   <input
                     type="text"
                     placeholder="Custom exercise name…"
                     value={customName}
                     onChange={(e) => setCustomName(e.target.value)}
-                    className="w-full h-9 px-3 rounded-lg bg-[#141418] border border-white/[0.08] text-[13px] text-[#F5F5F7] focus:outline-none"
+                    className="w-full h-9 px-3 rounded-lg bg-surface border border-line text-[13px] text-ink focus:outline-none"
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <select
                       value={customMuscle}
                       onChange={(e) => setCustomMuscle(e.target.value)}
-                      className="h-9 px-2.5 rounded-lg bg-[#141418] border border-white/[0.08] text-[12px] text-[#F5F5F7]"
+                      className="h-9 px-2.5 rounded-lg bg-surface border border-line text-[12px] text-ink"
                     >
                       {MUSCLES.map((m) => (
                         <option key={m} value={m}>
@@ -796,7 +790,7 @@ export function SplitBuilderModal({
                     <select
                       value={customEquipment}
                       onChange={(e) => setCustomEquipment(e.target.value)}
-                      className="h-9 px-2.5 rounded-lg bg-[#141418] border border-white/[0.08] text-[12px] text-[#F5F5F7]"
+                      className="h-9 px-2.5 rounded-lg bg-surface border border-line text-[12px] text-ink"
                     >
                       {EQUIPMENTS.map((eq) => (
                         <option key={eq} value={eq}>
@@ -810,13 +804,13 @@ export function SplitBuilderModal({
                     placeholder="Concise 1-line form cue…"
                     value={customCue}
                     onChange={(e) => setCustomCue(e.target.value)}
-                    className="w-full h-9 px-3 rounded-lg bg-[#141418] border border-white/[0.08] text-[12px] text-[#F5F5F7] focus:outline-none"
+                    className="w-full h-9 px-3 rounded-lg bg-surface border border-line text-[12px] text-ink focus:outline-none"
                   />
                   <button
                     type="button"
                     disabled={creatingCustom || !customName.trim()}
                     onClick={handleCreateCustom}
-                    className="w-full h-9 rounded-lg bg-[#00E5FF] text-[#0A0A0C] text-[12px] font-semibold disabled:opacity-50"
+                    className="w-full h-9 rounded-lg bg-accent text-on-accent text-[12px] font-semibold disabled:opacity-50"
                   >
                     {creatingCustom ? 'Creating…' : 'Save & Add to Split'}
                   </button>
@@ -824,34 +818,34 @@ export function SplitBuilderModal({
               )}
 
               <div className="relative">
-                <Search className="w-4 h-4 text-[#8E8E98] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search exercise library to add…"
-                  className="w-full h-10 pl-9 pr-3 rounded-xl bg-[#0A0A0C] border border-white/[0.08] text-[13px] text-[#F5F5F7] placeholder:text-[#8E8E98]/60 focus:outline-none focus:border-[#00E5FF]/50"
+                  className="w-full h-10 pl-9 pr-3 rounded-xl bg-canvas border border-line text-[13px] text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent/50"
                 />
               </div>
 
               {searchResults.length > 0 && (
-                <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.10] divide-y divide-white/[0.06] max-h-48 overflow-y-auto">
+                <div className="rounded-xl bg-canvas border border-line-strong divide-y divide-line max-h-48 overflow-y-auto">
                   {searchResults.map((ex) => (
                     <button
                       key={ex.id}
                       type="button"
                       onClick={() => handleAddExercise(ex)}
-                      className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-[#141418] transition-colors"
+                      className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-surface transition-colors"
                     >
                       <div className="min-w-0">
-                        <div className="text-[13px] font-medium text-[#F5F5F7] truncate">
+                        <div className="text-[13px] font-medium text-ink truncate">
                           {ex.name}
                         </div>
-                        <div className="text-[10px] font-mono text-[#8E8E98]">
+                        <div className="text-[10px] font-mono text-muted">
                           {ex.primary_muscle} · {ex.equipment}
                         </div>
                       </div>
-                      <Plus className="w-4 h-4 text-[#00E5FF] shrink-0" />
+                      <Plus className="w-4 h-4 text-accent shrink-0" />
                     </button>
                   ))}
                 </div>
@@ -860,7 +854,7 @@ export function SplitBuilderModal({
 
             {/* Ordered Split Exercises */}
             {drafts.length === 0 ? (
-              <div className="rounded-xl bg-[#0A0A0C] border border-dashed border-white/[0.10] p-4 text-center text-[12px] text-[#8E8E98]">
+              <div className="rounded-xl bg-canvas border border-dashed border-line-strong p-4 text-center text-[12px] text-muted">
                 Search above to add exercises to this split.
               </div>
             ) : (
@@ -890,11 +884,11 @@ export function SplitBuilderModal({
             )}
 
             {/* Save Button */}
-            <div className="pt-2 sticky bottom-0 bg-[#141418]">
+            <div className="pt-2 sticky bottom-0 bg-surface">
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full h-11 rounded-xl bg-[#00E5FF] text-[#0A0A0C] text-[14px] font-semibold hover:brightness-105 active:scale-[0.99] transition-all disabled:opacity-60"
+                className="w-full h-11 rounded-xl bg-accent text-on-accent text-[14px] font-semibold hover:brightness-105 active:scale-[0.99] transition-all disabled:opacity-60"
               >
                 {saving
                   ? 'Saving Split…'

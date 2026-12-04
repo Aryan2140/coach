@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PortableSplitPayload } from '@/lib/splitShare';
+import { getPostureTemplate } from '@/lib/posturePatterns';
 import type {
   AccentColor,
   Exercise,
@@ -38,32 +39,6 @@ export interface SaveSplitInput {
   removedExerciseRowIds: string[];
 }
 
-const DEFAULT_CUSTOM_FRAMES: PostureFrames = {
-  floor: [[16, 104, 104, 104]],
-  start: {
-    joints: {
-      head: [60, 24],
-      shoulder: [60, 36],
-      hip: [60, 66],
-      knee: [60, 86],
-      ankle: [60, 104],
-      elbow: [58, 54],
-      wrist: [56, 70],
-    },
-  },
-  end: {
-    joints: {
-      head: [60, 24],
-      shoulder: [60, 36],
-      hip: [60, 66],
-      knee: [60, 86],
-      ankle: [60, 104],
-      elbow: [56, 54],
-      wrist: [44, 38],
-    },
-  },
-};
-
 export async function createCustomExercise(
   supabase: SupabaseClient,
   userId: string,
@@ -83,6 +58,7 @@ export async function createCustomExercise(
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
   const slug = `custom-${baseSlug || 'exercise'}-${Date.now().toString(36)}`;
+  const inferred = getPostureTemplate(input);
 
   const { data, error } = await supabase
     .from('exercises')
@@ -93,9 +69,11 @@ export async function createCustomExercise(
       secondary_muscles: [],
       equipment: input.equipment,
       movement_pattern: input.movement_pattern,
-      form_cue: input.form_cue.trim() || 'Control the eccentric and drive cleanly through full range.',
-      posture_pattern: input.referencePattern ?? 'bicep_curl',
-      posture_frames: input.referenceFrames ?? DEFAULT_CUSTOM_FRAMES,
+      form_cue:
+        input.form_cue.trim() ||
+        'Control the eccentric and drive cleanly through full range.',
+      posture_pattern: input.referencePattern ?? inferred.posture_pattern,
+      posture_frames: input.referenceFrames ?? inferred.posture_frames,
       is_custom: true,
       user_id: userId,
     })
@@ -168,27 +146,31 @@ export async function saveSplitWithExercises(
   const existingDrafts = input.exercises.filter((ex) => Boolean(ex.id));
   const newDrafts = input.exercises.filter((ex) => !ex.id);
 
-  // Update existing rows in place so historical set_logs.split_exercise_id links stay intact
-  for (const row of existingDrafts) {
-    const { error: updErr } = await supabase
-      .from('split_exercises')
-      .update({
-        sort_order: row.sort_order,
-        target_sets: row.target_sets,
-        short_target_sets: row.short_target_sets,
-        include_in_short: row.include_in_short,
-        rep_min: row.rep_min,
-        rep_max: Math.max(row.rep_min, row.rep_max),
-        weight_step_kg: row.weight_step_kg,
-        rest_seconds: row.rest_seconds,
-        is_active: row.is_active,
-        notes: row.notes,
-      })
-      .eq('id', row.id!)
-      .eq('user_id', userId);
-
-    if (updErr) {
-      throw new Error(updErr.message);
+  // Update existing rows in parallel so historical set_logs.split_exercise_id links stay intact
+  if (existingDrafts.length > 0) {
+    const updateResults = await Promise.all(
+      existingDrafts.map((row) =>
+        supabase
+          .from('split_exercises')
+          .update({
+            sort_order: row.sort_order,
+            target_sets: row.target_sets,
+            short_target_sets: row.short_target_sets,
+            include_in_short: row.include_in_short,
+            rep_min: row.rep_min,
+            rep_max: Math.max(row.rep_min, row.rep_max),
+            weight_step_kg: row.weight_step_kg,
+            rest_seconds: row.rest_seconds,
+            is_active: row.is_active,
+            notes: row.notes,
+          })
+          .eq('id', row.id!)
+          .eq('user_id', userId)
+      )
+    );
+    const failed = updateResults.find((res) => res.error);
+    if (failed?.error) {
+      throw new Error(failed.error.message);
     }
   }
 
@@ -243,15 +225,16 @@ export async function importSplitFromPayload(
   splitExercises: SplitExercise[];
   createdCustomExercises: Exercise[];
 }> {
-  const bySlug = new Map(availableExercises.map((e) => [e.slug, e]));
-  const byName = new Map(availableExercises.map((e) => [e.name.toLowerCase(), e]));
+  const bySlug = new Map(availableExercises.map((e) => [e.slug.trim().toLowerCase(), e]));
+  const byName = new Map(availableExercises.map((e) => [e.name.trim().toLowerCase(), e]));
   const createdCustomExercises: Exercise[] = [];
 
   const drafts: SplitExerciseDraft[] = [];
   for (let i = 0; i < payload.exercises.length; i++) {
     const item = payload.exercises[i];
-    let matched =
-      bySlug.get(item.exercise_slug) ?? byName.get(item.exercise_name.toLowerCase());
+    const cleanSlug = item.exercise_slug.trim().toLowerCase();
+    const cleanName = item.exercise_name.trim().toLowerCase();
+    let matched = bySlug.get(cleanSlug) ?? byName.get(cleanName);
 
     if (!matched) {
       matched = await createCustomExercise(supabase, userId, {
@@ -262,8 +245,8 @@ export async function importSplitFromPayload(
         form_cue: item.form_cue,
       });
       createdCustomExercises.push(matched);
-      bySlug.set(matched.slug, matched);
-      byName.set(matched.name.toLowerCase(), matched);
+      bySlug.set(matched.slug.trim().toLowerCase(), matched);
+      byName.set(matched.name.trim().toLowerCase(), matched);
     }
 
     drafts.push({

@@ -70,9 +70,9 @@ export function TactileNumberPicker({
   };
 
   return (
-    <div className="rounded-2xl bg-[#141418] border border-white/[0.08] p-2.5 landscape:p-2 flex flex-col justify-between">
+    <div className="rounded-2xl bg-surface border border-line p-2.5 landscape:p-2 flex flex-col justify-between">
       <div className="flex items-center justify-between px-1 mb-1">
-        <span className="text-[10px] font-mono uppercase tracking-wider text-[#8E8E98]">
+        <span className="text-[10px] font-mono uppercase tracking-wider text-muted">
           {isWeight ? `Weight (${primaryUnit})` : 'Reps Achieved'}
         </span>
         {isWeight && preferences.show_kg && preferences.show_lbs && (
@@ -85,18 +85,18 @@ export function TactileNumberPicker({
           type="button"
           onClick={() => commitDisplayVal(currentDisplayVal - displayStep)}
           aria-label={isWeight ? 'Decrease weight' : 'Decrease reps'}
-          className="w-11 h-11 landscape:w-9 landscape:h-9 rounded-xl bg-[#0A0A0C] border border-white/[0.09] flex items-center justify-center text-[#F5F5F7] active:scale-95 transition-transform shrink-0"
+          className="w-11 h-11 landscape:w-9 landscape:h-9 rounded-xl bg-canvas border border-line-strong flex items-center justify-center text-ink active:scale-95 transition-transform shrink-0"
         >
           <Minus className="w-4 h-4" />
         </button>
 
         {/* Tactile Scroll-Wheel / Native Dropdown Trigger */}
-        <div className="relative flex-1 h-11 landscape:h-9 rounded-xl bg-[#0A0A0C] border border-white/[0.08] flex items-center justify-center overflow-hidden">
+        <div className="relative flex-1 h-11 landscape:h-9 rounded-xl bg-canvas border border-line flex items-center justify-center overflow-hidden">
           <div className="pointer-events-none flex items-baseline gap-1">
-            <span className="text-[22px] landscape:text-[18px] font-mono font-semibold text-[#F5F5F7] tabular-nums">
+            <span className="text-[22px] landscape:text-[18px] font-mono font-semibold text-ink tabular-nums">
               {currentDisplayVal}
             </span>
-            <span className="text-[11px] font-mono text-[#8E8E98]">
+            <span className="text-[11px] font-mono text-muted">
               {isWeight ? primaryUnit : 'reps'}
             </span>
           </div>
@@ -119,7 +119,7 @@ export function TactileNumberPicker({
           type="button"
           onClick={() => commitDisplayVal(currentDisplayVal + displayStep)}
           aria-label={isWeight ? 'Increase weight' : 'Increase reps'}
-          className="w-11 h-11 landscape:w-9 landscape:h-9 rounded-xl bg-[#0A0A0C] border border-white/[0.09] flex items-center justify-center text-[#F5F5F7] active:scale-95 transition-transform shrink-0"
+          className="w-11 h-11 landscape:w-9 landscape:h-9 rounded-xl bg-canvas border border-line-strong flex items-center justify-center text-ink active:scale-95 transition-transform shrink-0"
         >
           <Plus className="w-4 h-4" />
         </button>

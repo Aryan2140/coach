@@ -22,9 +22,9 @@ export function UnitDisplay({
   decimals,
   layout = 'inline',
   className = '',
-  primaryClassName = 'text-[#F5F5F7] font-mono font-semibold tabular-nums',
-  secondaryClassName = 'text-[#8E8E98] font-mono font-medium tabular-nums text-[0.82em]',
-  unitClassName = 'text-[#8E8E98] font-sans font-normal text-[0.78em] ml-0.5',
+  primaryClassName = 'text-ink font-mono font-semibold tabular-nums',
+  secondaryClassName = 'text-muted font-mono font-medium tabular-nums text-[0.82em]',
+  unitClassName = 'text-muted font-sans font-normal text-[0.78em] ml-0.5',
 }: UnitDisplayProps) {
   const { preferences } = usePreferences();
 
@@ -68,7 +68,7 @@ export function UnitDisplay({
         {primary.value}
         <span className={unitClassName}>{primary.unit}</span>
       </span>
-      <span className="text-white/20 text-[0.75em] select-none">/</span>
+      <span className="text-muted/40 text-[0.75em] select-none">/</span>
       <span className={secondaryClassName}>
         {secondary.value}
         <span className={unitClassName}>{secondary.unit}</span>

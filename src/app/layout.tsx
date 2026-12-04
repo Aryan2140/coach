@@ -1,15 +1,49 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter, JetBrains_Mono } from 'next/font/google';
+import {
+  Barlow_Condensed,
+  IBM_Plex_Mono,
+  Inter,
+  JetBrains_Mono,
+  Newsreader,
+  Space_Grotesk,
+} from 'next/font/google';
 import './globals.css';
 
 const interSans = Inter({
-  variable: '--font-sans-ui',
+  variable: '--font-inter',
   subsets: ['latin'],
   display: 'swap',
 });
 
 const jetbrainsMono = JetBrains_Mono({
-  variable: '--font-mono-ui',
+  variable: '--font-jetbrains',
+  subsets: ['latin'],
+  display: 'swap',
+});
+
+const spaceGrotesk = Space_Grotesk({
+  variable: '--font-space-grotesk',
+  subsets: ['latin'],
+  display: 'swap',
+});
+
+const barlowCondensed = Barlow_Condensed({
+  variable: '--font-barlow-condensed',
+  weight: ['600', '700'],
+  subsets: ['latin'],
+  display: 'swap',
+});
+
+const newsreaderSerif = Newsreader({
+  variable: '--font-newsreader',
+  weight: ['500', '600', '700'],
+  subsets: ['latin'],
+  display: 'swap',
+});
+
+const ibmPlexMono = IBM_Plex_Mono({
+  variable: '--font-plex-mono',
+  weight: ['400', '500', '600'],
   subsets: ['latin'],
   display: 'swap',
 });
@@ -45,13 +79,19 @@ export const viewport: Viewport = {
   themeColor: '#0A0A0C',
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('coach_theme');if(t==='carbon'||t==='iron'||t==='chalk'||t==='terminal'||t==='editorial'){document.documentElement.dataset.theme=t;}}catch(e){}})();`;
+
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html
       lang="en"
-      className={`${interSans.variable} ${jetbrainsMono.variable} dark h-full antialiased`}
+      suppressHydrationWarning
+      className={`${interSans.variable} ${jetbrainsMono.variable} ${spaceGrotesk.variable} ${barlowCondensed.variable} ${newsreaderSerif.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
-      <body className="min-h-[100dvh] bg-[#0A0A0C] text-[#F5F5F7] selection:bg-[#00E5FF]/20 selection:text-[#00E5FF]">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-[100dvh] bg-canvas text-ink selection:bg-accent/20 selection:text-accent">
         {children}
       </body>
     </html>

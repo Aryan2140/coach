@@ -1,8 +1,9 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import type { Profile, UserPreferences } from '@/types/database';
+import { DEFAULT_THEME, getThemeDefinition, isValidThemeId } from '@/lib/themes';
+import type { Profile, ThemeId, UserPreferences } from '@/types/database';
 
 interface PreferencesContextValue {
   profile: Profile | null;
@@ -16,12 +17,14 @@ interface PreferencesContextValue {
   activeWorkoutLogId: string | null;
   setActiveWorkoutLogId: (workoutLogId: string | null) => void;
   updatePreferences: (patch: Partial<UserPreferences>) => Promise<void>;
+  updateDisplayName: (nextName: string) => Promise<boolean>;
   toggleMassUnit: (unit: 'kg' | 'lbs') => Promise<void>;
   toggleEnergyUnit: (unit: 'kcal' | 'kj') => Promise<void>;
 }
 
 const FALLBACK_PREFERENCES: UserPreferences = {
   user_id: '',
+  theme: DEFAULT_THEME,
   show_kg: true,
   show_lbs: false,
   primary_mass_unit: 'kg',
@@ -54,9 +57,14 @@ export function PreferencesProvider({
   initialPreferences: UserPreferences | null;
   children: React.ReactNode;
 }) {
-  const [preferences, setPreferences] = useState<UserPreferences>(
-    initialPreferences ?? FALLBACK_PREFERENCES
-  );
+  const [profile, setProfile] = useState<Profile | null>(initialProfile);
+  const [preferences, setPreferences] = useState<UserPreferences>({
+    ...FALLBACK_PREFERENCES,
+    ...(initialPreferences ?? {}),
+    theme: isValidThemeId(initialPreferences?.theme)
+      ? initialPreferences.theme
+      : DEFAULT_THEME,
+  });
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -64,12 +72,28 @@ export function PreferencesProvider({
   const [activeSplitOverrideId, setActiveSplitOverrideId] = useState<string | null>(null);
   const [activeWorkoutLogId, setActiveWorkoutLogId] = useState<string | null>(null);
 
+  const activeTheme: ThemeId = isValidThemeId(preferences.theme)
+    ? preferences.theme
+    : DEFAULT_THEME;
+
+  useEffect(() => {
+    const def = getThemeDefinition(activeTheme);
+    document.documentElement.dataset.theme = def.id;
+    try {
+      localStorage.setItem('coach_theme', def.id);
+    } catch {
+      // Ignore storage quota errors
+    }
+    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
+    if (metaThemeColor) {
+      metaThemeColor.setAttribute('content', def.themeColor);
+    }
+  }, [activeTheme]);
+
   const updatePreferences = useCallback(
     async (patch: Partial<UserPreferences>) => {
       setSaveError(null);
       setPreferences((prev) => ({ ...prev, ...patch }));
-
-      if (!initialPreferences?.user_id && !preferences.user_id) return;
 
       const userId = patch.user_id || preferences.user_id || initialPreferences?.user_id;
       if (!userId) return;
@@ -92,6 +116,34 @@ export function PreferencesProvider({
       }
     },
     [initialPreferences?.user_id, preferences.user_id]
+  );
+
+  const updateDisplayName = useCallback(
+    async (nextName: string): Promise<boolean> => {
+      if (!profile?.id) return false;
+      const cleanName = nextName.trim() || profile.username;
+      setSaveError(null);
+      setProfile((prev) => (prev ? { ...prev, display_name: cleanName } : prev));
+      setIsSaving(true);
+      try {
+        const supabase = createClient();
+        const { error } = await supabase
+          .from('profiles')
+          .update({ display_name: cleanName })
+          .eq('id', profile.id);
+        if (error) {
+          setSaveError(error.message);
+          return false;
+        }
+        return true;
+      } catch (err) {
+        setSaveError(err instanceof Error ? err.message : 'Failed to update profile.');
+        return false;
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [profile]
   );
 
   const toggleMassUnit = useCallback(
@@ -142,7 +194,7 @@ export function PreferencesProvider({
 
   const value = useMemo(
     () => ({
-      profile: initialProfile,
+      profile,
       preferences,
       isSaving,
       saveError,
@@ -153,11 +205,12 @@ export function PreferencesProvider({
       activeWorkoutLogId,
       setActiveWorkoutLogId,
       updatePreferences,
+      updateDisplayName,
       toggleMassUnit,
       toggleEnergyUnit,
     }),
     [
-      initialProfile,
+      profile,
       preferences,
       isSaving,
       saveError,
@@ -165,6 +218,7 @@ export function PreferencesProvider({
       activeSplitOverrideId,
       activeWorkoutLogId,
       updatePreferences,
+      updateDisplayName,
       toggleMassUnit,
       toggleEnergyUnit,
     ]

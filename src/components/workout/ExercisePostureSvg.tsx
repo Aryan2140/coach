@@ -48,7 +48,7 @@ export function ExercisePostureSvg({
         }
       }}
       aria-label={`Posture frame: ${phase}. ${interactive ? 'Tap to toggle start and end position.' : ''}`}
-      className={`relative shrink-0 rounded-xl bg-[#0A0A0C] border border-white/[0.08] overflow-hidden select-none ${
+      className={`relative shrink-0 rounded-xl bg-canvas border border-line overflow-hidden select-none ${
         interactive ? 'cursor-pointer active:scale-[0.97] transition-transform' : ''
       } ${className}`}
       style={{ width: size, height: size }}
@@ -62,7 +62,7 @@ export function ExercisePostureSvg({
             y1={y1}
             x2={x2}
             y2={y2}
-            stroke="rgba(255,255,255,0.22)"
+            stroke="var(--border-strong)"
             strokeWidth="2.5"
             strokeLinecap="round"
           />
@@ -75,8 +75,8 @@ export function ExercisePostureSvg({
             y1={active.cable[1]}
             x2={active.cable[2]}
             y2={active.cable[3]}
-            stroke="#00E5FF"
-            strokeOpacity="0.55"
+            stroke="var(--accent-cyan)"
+            strokeOpacity="0.65"
             strokeWidth="1.75"
             strokeDasharray="3 3"
           />
@@ -87,7 +87,7 @@ export function ExercisePostureSvg({
             y1={active.sled[1]}
             x2={active.sled[2]}
             y2={active.sled[3]}
-            stroke="#00E5FF"
+            stroke="var(--accent-cyan)"
             strokeWidth="3.5"
             strokeLinecap="round"
           />
@@ -98,7 +98,7 @@ export function ExercisePostureSvg({
             y1={active.bar[1]}
             x2={active.bar[2]}
             y2={active.bar[3]}
-            stroke="#00E5FF"
+            stroke="var(--accent-cyan)"
             strokeWidth="3.5"
             strokeLinecap="round"
           />
@@ -110,7 +110,7 @@ export function ExercisePostureSvg({
           y1={j.hip[1]}
           x2={j.knee[0]}
           y2={j.knee[1]}
-          stroke="#A1A1AA"
+          stroke="var(--text-muted)"
           strokeWidth="3.2"
           strokeLinecap="round"
           className="transition-all duration-200"
@@ -120,7 +120,7 @@ export function ExercisePostureSvg({
           y1={j.knee[1]}
           x2={j.ankle[0]}
           y2={j.ankle[1]}
-          stroke="#A1A1AA"
+          stroke="var(--text-muted)"
           strokeWidth="3.2"
           strokeLinecap="round"
           className="transition-all duration-200"
@@ -132,7 +132,7 @@ export function ExercisePostureSvg({
           y1={j.shoulder[1]}
           x2={j.hip[0]}
           y2={j.hip[1]}
-          stroke="#F5F5F7"
+          stroke="var(--text-primary)"
           strokeWidth="3.6"
           strokeLinecap="round"
           className="transition-all duration-200"
@@ -144,7 +144,7 @@ export function ExercisePostureSvg({
           y1={j.shoulder[1]}
           x2={j.elbow[0]}
           y2={j.elbow[1]}
-          stroke="#00E5FF"
+          stroke="var(--accent-cyan)"
           strokeWidth="3.2"
           strokeLinecap="round"
           className="transition-all duration-200"
@@ -154,7 +154,7 @@ export function ExercisePostureSvg({
           y1={j.elbow[1]}
           x2={j.wrist[0]}
           y2={j.wrist[1]}
-          stroke="#00E5FF"
+          stroke="var(--accent-cyan)"
           strokeWidth="3.2"
           strokeLinecap="round"
           className="transition-all duration-200"
@@ -165,21 +165,21 @@ export function ExercisePostureSvg({
           cx={j.head[0]}
           cy={j.head[1]}
           r="5.5"
-          fill="#0A0A0C"
-          stroke="#F5F5F7"
+          fill="var(--bg-canvas)"
+          stroke="var(--text-primary)"
           strokeWidth="2.5"
           className="transition-all duration-200"
         />
-        <circle cx={j.shoulder[0]} cy={j.shoulder[1]} r="2.4" fill="#00E5FF" />
-        <circle cx={j.hip[0]} cy={j.hip[1]} r="2.4" fill="#F5F5F7" />
-        <circle cx={j.wrist[0]} cy={j.wrist[1]} r="2.4" fill="#00E5FF" />
+        <circle cx={j.shoulder[0]} cy={j.shoulder[1]} r="2.4" fill="var(--accent-cyan)" />
+        <circle cx={j.hip[0]} cy={j.hip[1]} r="2.4" fill="var(--text-primary)" />
+        <circle cx={j.wrist[0]} cy={j.wrist[1]} r="2.4" fill="var(--accent-cyan)" />
       </svg>
 
       <span
         className={`absolute bottom-1 right-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold tracking-wider uppercase border ${
           phase === 'start'
-            ? 'bg-[#141418]/90 text-[#8E8E98] border-white/10'
-            : 'bg-[#00E5FF]/15 text-[#00E5FF] border-[#00E5FF]/40'
+            ? 'bg-surface/90 text-muted border-line-strong'
+            : 'bg-accent/15 text-accent border-accent/40'
         }`}
       >
         {phase}

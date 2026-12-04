@@ -1,5 +1,7 @@
 export type AccentColor = 'cyan' | 'lime' | 'coral' | 'violet';
 
+export type ThemeId = 'carbon' | 'iron' | 'chalk' | 'terminal' | 'editorial';
+
 export type NutritionMode = 'overall_macros' | 'meal_plan';
 
 export type RecurrenceType =
@@ -46,6 +48,7 @@ export interface Profile {
 
 export interface UserPreferences {
   user_id: string;
+  theme?: ThemeId;
   show_kg: boolean;
   show_lbs: boolean;
   primary_mass_unit: 'kg' | 'lbs';

@@ -28,7 +28,8 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
     [days, logs, preferences, todayStr]
   );
 
-  const activeIdx = selectedIndex !== null && series[selectedIndex] ? selectedIndex : series.length - 1;
+  const activeIdx =
+    selectedIndex !== null && series[selectedIndex] ? selectedIndex : series.length - 1;
   const activePoint = series[activeIdx];
   const activeDayTargets = getResolvedMacroTargets(
     preferences,
@@ -62,11 +63,7 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
       ? activeDayTargets.carbs_g || 250
       : activeDayTargets.fat_g || 70;
 
-  const maxY = Math.max(
-    targetVal * 1.2,
-    ...series.map((p) => getMetricVal(p)),
-    1
-  );
+  const maxY = Math.max(targetVal * 1.2, ...series.map((p) => getMetricVal(p)), 1);
 
   const activeDaysWithLogs = series.filter((p) => getMetricVal(p) > 0);
   const avgPct =
@@ -88,20 +85,20 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
   const barW = Math.max(4, Math.min(22, slotW * 0.62));
 
   return (
-    <section className="rounded-2xl bg-[#141418] border border-white/[0.08] p-4 space-y-3">
+    <section className="rounded-2xl bg-surface border border-line p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-[12px] font-mono uppercase tracking-wider text-[#8E8E98]">
+          <h2 className="text-[12px] font-mono uppercase tracking-wider text-muted">
             Adherence Analytics
           </h2>
-          <div className="text-[11px] font-mono text-[#F5F5F7] mt-0.5">
+          <div className="text-[11px] font-mono text-ink mt-0.5">
             {activeDaysWithLogs.length > 0
               ? `Avg ${avgPct}% on logged days`
               : 'No logged entries in range'}
           </div>
         </div>
 
-        <div className="inline-flex rounded-lg bg-[#0A0A0C] border border-white/[0.08] p-0.5">
+        <div className="inline-flex rounded-lg bg-canvas border border-line p-0.5">
           {([7, 14, 30] as const).map((d) => (
             <button
               key={d}
@@ -111,7 +108,7 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
                 setSelectedIndex(null);
               }}
               className={`px-2 py-1 rounded-md text-[10px] font-mono ${
-                days === d ? 'bg-[#00E5FF] text-[#0A0A0C] font-semibold' : 'text-[#8E8E98]'
+                days === d ? 'bg-accent text-on-accent font-semibold' : 'text-muted'
               }`}
             >
               {d}D
@@ -124,10 +121,10 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
       <div className="grid grid-cols-4 gap-1.5">
         {(
           [
-            { id: 'energy', label: 'Energy', accent: '#B8FF3B' },
-            { id: 'protein', label: 'Protein', accent: '#00E5FF' },
-            { id: 'carbs', label: 'Carbs', accent: '#B8FF3B' },
-            { id: 'fat', label: 'Fat', accent: '#FF5A5F' },
+            { id: 'energy', label: 'Energy' },
+            { id: 'protein', label: 'Protein' },
+            { id: 'carbs', label: 'Carbs' },
+            { id: 'fat', label: 'Fat' },
           ] as const
         ).map((m) => (
           <button
@@ -136,8 +133,8 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
             onClick={() => setMetric(m.id)}
             className={`h-7 rounded-lg border text-[11px] font-mono transition-colors ${
               metric === m.id
-                ? 'bg-[#0A0A0C] border-white/30 text-[#F5F5F7]'
-                : 'bg-[#0A0A0C]/50 border-white/[0.06] text-[#8E8E98]'
+                ? 'bg-canvas border-line-strong text-ink font-semibold'
+                : 'bg-canvas/50 border-line text-muted'
             }`}
           >
             {m.label}
@@ -147,23 +144,23 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
 
       {/* Selected Day Readout */}
       {activePoint && (
-        <div className="flex items-center justify-between rounded-xl bg-[#0A0A0C] border border-white/[0.07] px-3 py-2 text-[12px] font-mono">
-          <span className="text-[#8E8E98]">{activePoint.date}</span>
+        <div className="flex items-center justify-between rounded-xl bg-canvas border border-line px-3 py-2 text-[12px] font-mono">
+          <span className="text-muted">{activePoint.date}</span>
           <div className="flex items-center gap-2">
             {metric === 'energy' ? (
               <UnitDisplay type="energy" value={activePoint.energy_kcal} className="text-[12px]" />
             ) : (
-              <span className="text-[#F5F5F7] font-semibold tabular-nums">
+              <span className="text-ink font-semibold tabular-nums">
                 {Math.round(getMetricVal(activePoint))}g
               </span>
             )}
             <span
               className={`text-[10px] px-1.5 py-0.5 rounded ${
                 getMetricPct(activePoint) >= 90 && getMetricPct(activePoint) <= 110
-                  ? 'bg-[#B8FF3B]/15 text-[#B8FF3B]'
+                  ? 'bg-positive/15 text-positive'
                   : getMetricPct(activePoint) > 110
-                  ? 'bg-[#FF5A5F]/15 text-[#FF5A5F]'
-                  : 'bg-[#00E5FF]/15 text-[#00E5FF]'
+                  ? 'bg-danger/15 text-danger'
+                  : 'bg-accent/15 text-accent'
               }`}
             >
               {getMetricPct(activePoint)}%
@@ -181,7 +178,7 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
             y1={chartBottom}
             x2={svgW}
             y2={chartBottom}
-            stroke="rgba(255,255,255,0.10)"
+            stroke="var(--border-subtle)"
             strokeWidth="1"
           />
 
@@ -191,7 +188,7 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
             y1={targetY}
             x2={svgW}
             y2={targetY}
-            stroke="rgba(255,255,255,0.32)"
+            stroke="var(--border-strong)"
             strokeWidth="1"
             strokeDasharray="4 4"
           />
@@ -205,14 +202,15 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
 
             const fill =
               val === 0
-                ? 'rgba(255,255,255,0.08)'
+                ? 'var(--border-subtle)'
                 : pct >= 90 && pct <= 110
-                ? '#B8FF3B'
+                ? 'var(--accent-lime)'
                 : pct > 110
-                ? '#FF5A5F'
-                : '#00E5FF';
+                ? 'var(--accent-coral)'
+                : 'var(--accent-cyan)';
 
-            const showLabel = days === 7 || idx % (days === 14 ? 2 : 5) === 0 || idx === series.length - 1;
+            const showLabel =
+              days === 7 || idx % (days === 14 ? 2 : 5) === 0 || idx === series.length - 1;
             const isSelected = idx === activeIdx;
 
             return (
@@ -235,9 +233,9 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
                     x={idx * slotW + slotW / 2}
                     y={120}
                     textAnchor="middle"
-                    fill={isSelected ? '#F5F5F7' : '#8E8E98'}
+                    fill={isSelected ? 'var(--text-primary)' : 'var(--text-muted)'}
                     fontSize="8.5"
-                    fontFamily="monospace"
+                    fontFamily="var(--font-mono-theme), monospace"
                   >
                     {pt.shortLabel}
                   </text>

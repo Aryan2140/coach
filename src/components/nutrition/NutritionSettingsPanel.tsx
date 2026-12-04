@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { Calendar, Edit3, Plus, Trash2, X } from 'lucide-react';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
+import { NumericInput } from '@/components/ui/NumericInput';
+import { ACCENT_OPTIONS, accentColorVar, nextAccentColor } from '@/lib/accentColors';
 import {
   generateMacroProfileId,
   getResolvedMacroTargets,
@@ -17,13 +19,6 @@ import type {
   NutritionMode,
 } from '@/types/database';
 
-const COLOR_OPTIONS: { id: AccentColor; label: string; hex: string }[] = [
-  { id: 'cyan', label: 'Cyan', hex: '#00E5FF' },
-  { id: 'lime', label: 'Lime', hex: '#B8FF3B' },
-  { id: 'coral', label: 'Coral', hex: '#FF5A5F' },
-  { id: 'violet', label: 'Violet', hex: '#9D6BFF' },
-];
-
 const WEEKDAYS: { key: string; short: string }[] = [
   { key: '1', short: 'Mon' },
   { key: '2', short: 'Tue' },
@@ -34,9 +29,7 @@ const WEEKDAYS: { key: string; short: string }[] = [
   { key: '0', short: 'Sun' },
 ];
 
-export function accentHex(color: AccentColor | null | undefined): string {
-  return COLOR_OPTIONS.find((c) => c.id === color)?.hex ?? '#00E5FF';
-}
+export { accentColorVar as accentHex };
 
 export function NutritionSettingsPanel() {
   const { preferences, updatePreferences } = usePreferences();
@@ -55,19 +48,20 @@ export function NutritionSettingsPanel() {
   const [profileFormOpen, setProfileFormOpen] = useState(false);
   const [pName, setPName] = useState('');
   const [pColor, setPColor] = useState<AccentColor>('lime');
-  const [pEnergy, setPEnergy] = useState('');
-  const [pProtein, setPProtein] = useState('');
-  const [pCarbs, setPCarbs] = useState('');
-  const [pFat, setPFat] = useState('');
-  const [pCustomTargets, setPCustomTargets] = useState<Record<string, string>>({});
+  const [pEnergy, setPEnergy] = useState(2400);
+  const [pProtein, setPProtein] = useState(180);
+  const [pCarbs, setPCarbs] = useState(250);
+  const [pFat, setPFat] = useState(70);
+  const [pCustomTargets, setPCustomTargets] = useState<Record<string, number>>({});
 
   // Custom tracked nutrient form state
   const [newLabel, setNewLabel] = useState('');
   const [newUnit, setNewUnit] = useState('g');
-  const [newTarget, setNewTarget] = useState('35');
+  const [newTarget, setNewTarget] = useState(35);
   const [newColor, setNewColor] = useState<AccentColor>('cyan');
 
-  const fiberTracked = (preferences.custom_nutrients ?? []).some((n) => n.key === 'fiber');
+  const fiberItem = (preferences.custom_nutrients ?? []).find((n) => n.key === 'fiber');
+  const fiberTracked = Boolean(fiberItem);
 
   const openNewProfile = (preset?: {
     name: string;
@@ -88,14 +82,12 @@ export function NutritionSettingsPanel() {
     setEditingProfileId(null);
     setPName(preset?.name ?? '');
     setPColor(preset?.color ?? 'lime');
-    setPEnergy(String(displayE));
-    setPProtein(String(Math.round(baseP * (preset?.proteinMult ?? 1))));
-    setPCarbs(String(Math.round(baseC * (preset?.carbsMult ?? 1.4))));
-    setPFat(String(Math.round(baseF * (preset?.fatMult ?? 0.85))));
+    setPEnergy(displayE);
+    setPProtein(Math.round(baseP * (preset?.proteinMult ?? 1)));
+    setPCarbs(Math.round(baseC * (preset?.carbsMult ?? 1.4)));
+    setPFat(Math.round(baseF * (preset?.fatMult ?? 0.85)));
     setPCustomTargets(
-      Object.fromEntries(
-        (preferences.custom_nutrients ?? []).map((n) => [n.key, String(n.target)])
-      )
+      Object.fromEntries((preferences.custom_nutrients ?? []).map((n) => [n.key, n.target]))
     );
     setProfileFormOpen(true);
   };
@@ -104,15 +96,15 @@ export function NutritionSettingsPanel() {
     setEditingProfileId(prof.id);
     setPName(prof.name);
     setPColor(prof.color);
-    setPEnergy(String(isKj ? Math.round(kcalToKj(prof.energy_kcal)) : Math.round(prof.energy_kcal)));
-    setPProtein(String(prof.protein_g));
-    setPCarbs(String(prof.carbs_g));
-    setPFat(String(prof.fat_g));
+    setPEnergy(isKj ? Math.round(kcalToKj(prof.energy_kcal)) : Math.round(prof.energy_kcal));
+    setPProtein(Number(prof.protein_g) || 0);
+    setPCarbs(Number(prof.carbs_g) || 0);
+    setPFat(Number(prof.fat_g) || 0);
     setPCustomTargets(
       Object.fromEntries(
         (preferences.custom_nutrients ?? []).map((n) => [
           n.key,
-          String(prof.custom_targets?.[n.key] ?? n.target),
+          Number(prof.custom_targets?.[n.key] ?? n.target),
         ])
       )
     );
@@ -124,13 +116,13 @@ export function NutritionSettingsPanel() {
     const cleanName = pName.trim();
     if (!cleanName) return;
 
-    const rawEnergy = Math.max(0, Number(pEnergy) || 0);
+    const rawEnergy = Math.max(0, pEnergy || 0);
     const baseKcal = isKj ? kjToKcal(rawEnergy) : rawEnergy;
 
     const customTargets: Record<string, number> = {};
     for (const def of preferences.custom_nutrients ?? []) {
-      const val = Number(pCustomTargets[def.key]);
-      if (Number.isFinite(val) && val >= 0 && (pCustomTargets[def.key] ?? '').trim() !== '') {
+      const val = pCustomTargets[def.key];
+      if (Number.isFinite(val) && val >= 0) {
         customTargets[def.key] = val;
       }
     }
@@ -140,9 +132,9 @@ export function NutritionSettingsPanel() {
       name: cleanName,
       color: pColor,
       energy_kcal: Number(baseKcal.toFixed(2)),
-      protein_g: Math.max(0, Number(pProtein) || 0),
-      carbs_g: Math.max(0, Number(pCarbs) || 0),
-      fat_g: Math.max(0, Number(pFat) || 0),
+      protein_g: Math.max(0, pProtein || 0),
+      carbs_g: Math.max(0, pCarbs || 0),
+      fat_g: Math.max(0, pFat || 0),
       custom_targets: customTargets,
     };
 
@@ -226,6 +218,16 @@ export function NutritionSettingsPanel() {
     }
   };
 
+  const handleUpdateNutrient = async (
+    key: string,
+    patch: Partial<Pick<CustomNutrientDefinition, 'target' | 'color'>>
+  ) => {
+    const updated = (preferences.custom_nutrients ?? []).map((item) =>
+      item.key === key ? { ...item, ...patch } : item
+    );
+    await updatePreferences({ custom_nutrients: updated });
+  };
+
   const handleAddCustomNutrient = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanLabel = newLabel.trim();
@@ -243,7 +245,7 @@ export function NutritionSettingsPanel() {
       key,
       label: cleanLabel,
       unit: newUnit.trim() || 'g',
-      target: Math.max(0, Number(newTarget) || 0),
+      target: Math.max(0, newTarget || 0),
       color: newColor,
     };
 
@@ -260,8 +262,8 @@ export function NutritionSettingsPanel() {
   return (
     <div className="space-y-4">
       {/* 1. Nutrition Mode & Default Daily Targets */}
-      <section className="rounded-2xl bg-[#141418] border border-white/[0.08] p-4 space-y-4">
-        <h2 className="text-[12px] font-mono uppercase tracking-wider text-[#8E8E98]">
+      <section className="rounded-2xl bg-surface border border-line p-4 space-y-4">
+        <h2 className="text-[12px] font-mono uppercase tracking-wider text-muted">
           Nutrition Mode
         </h2>
 
@@ -280,8 +282,8 @@ export function NutritionSettingsPanel() {
                 onClick={() => updatePreferences({ nutrition_mode: opt.id })}
                 className={`h-11 px-3 rounded-xl border text-[13px] font-medium transition-colors ${
                   active
-                    ? 'bg-[#9D6BFF]/15 border-[#9D6BFF]/50 text-[#F5F5F7]'
-                    : 'bg-[#0A0A0C] border-white/[0.07] text-[#8E8E98]'
+                    ? 'bg-secondary/15 border-secondary/50 text-ink'
+                    : 'bg-canvas border-line text-muted'
                 }`}
               >
                 {opt.label}
@@ -292,88 +294,93 @@ export function NutritionSettingsPanel() {
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-[#8E8E98]">
+            <span className="text-[11px] font-mono uppercase tracking-wider text-muted">
               Default Daily Targets
             </span>
-            <span className="text-[10px] font-mono text-[#8E8E98]">
+            <span className="text-[10px] font-mono text-muted">
               Used on unscheduled days
             </span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] p-3">
-              <label className="block text-[10px] font-mono uppercase text-[#8E8E98] mb-1">
+            <div className="rounded-xl bg-canvas border border-line p-3">
+              <label
+                htmlFor="default-energy-target"
+                className="block text-[10px] font-mono uppercase text-muted mb-1"
+              >
                 Energy ({isKj ? 'kJ' : 'kcal'})
               </label>
-              <input
-                type="number"
-                step="any"
-                min="0"
-                inputMode="numeric"
+              <NumericInput
+                id="default-energy-target"
+                integer
+                min={0}
+                max={200000}
                 value={displayEnergyTarget}
-                onChange={(e) => {
-                  const val = Math.max(0, Number(e.target.value) || 0);
+                fallback={displayEnergyTarget}
+                onCommit={(val) => {
                   const baseKcal = isKj ? kjToKcal(val) : val;
-                  updatePreferences({ daily_energy_target_kcal: Number(baseKcal.toFixed(2)) });
+                  void updatePreferences({
+                    daily_energy_target_kcal: Number(baseKcal.toFixed(2)),
+                  });
                 }}
-                className="w-full bg-transparent text-[15px] font-mono font-semibold text-[#F5F5F7] focus:outline-none tabular-nums"
+                className="w-full bg-transparent text-[15px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
               />
             </div>
 
-            <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] p-3">
-              <label className="block text-[10px] font-mono uppercase text-[#00E5FF] mb-1">
+            <div className="rounded-xl bg-canvas border border-line p-3">
+              <label
+                htmlFor="default-protein-target"
+                className="block text-[10px] font-mono uppercase text-accent mb-1"
+              >
                 Protein (g)
               </label>
-              <input
-                type="number"
-                step="any"
-                min="0"
-                inputMode="decimal"
-                value={preferences.daily_protein_target_g}
-                onChange={(e) =>
-                  updatePreferences({
-                    daily_protein_target_g: Math.max(0, Number(e.target.value) || 0),
-                  })
-                }
-                className="w-full bg-transparent text-[15px] font-mono font-semibold text-[#F5F5F7] focus:outline-none tabular-nums"
+              <NumericInput
+                id="default-protein-target"
+                min={0}
+                max={2000}
+                decimals={1}
+                value={Number(preferences.daily_protein_target_g)}
+                fallback={Number(preferences.daily_protein_target_g)}
+                onCommit={(val) => void updatePreferences({ daily_protein_target_g: val })}
+                className="w-full bg-transparent text-[15px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
               />
             </div>
 
-            <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] p-3">
-              <label className="block text-[10px] font-mono uppercase text-[#B8FF3B] mb-1">
+            <div className="rounded-xl bg-canvas border border-line p-3">
+              <label
+                htmlFor="default-carbs-target"
+                className="block text-[10px] font-mono uppercase text-positive mb-1"
+              >
                 Carbs (g)
               </label>
-              <input
-                type="number"
-                step="any"
-                min="0"
-                inputMode="decimal"
-                value={preferences.daily_carbs_target_g}
-                onChange={(e) =>
-                  updatePreferences({
-                    daily_carbs_target_g: Math.max(0, Number(e.target.value) || 0),
-                  })
-                }
-                className="w-full bg-transparent text-[15px] font-mono font-semibold text-[#F5F5F7] focus:outline-none tabular-nums"
+              <NumericInput
+                id="default-carbs-target"
+                min={0}
+                max={3000}
+                decimals={1}
+                value={Number(preferences.daily_carbs_target_g)}
+                fallback={Number(preferences.daily_carbs_target_g)}
+                onCommit={(val) => void updatePreferences({ daily_carbs_target_g: val })}
+                className="w-full bg-transparent text-[15px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
               />
             </div>
 
-            <div className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] p-3">
-              <label className="block text-[10px] font-mono uppercase text-[#FF5A5F] mb-1">
+            <div className="rounded-xl bg-canvas border border-line p-3">
+              <label
+                htmlFor="default-fat-target"
+                className="block text-[10px] font-mono uppercase text-danger mb-1"
+              >
                 Fat (g)
               </label>
-              <input
-                type="number"
-                step="any"
-                min="0"
-                inputMode="decimal"
-                value={preferences.daily_fat_target_g}
-                onChange={(e) =>
-                  updatePreferences({
-                    daily_fat_target_g: Math.max(0, Number(e.target.value) || 0),
-                  })
-                }
-                className="w-full bg-transparent text-[15px] font-mono font-semibold text-[#F5F5F7] focus:outline-none tabular-nums"
+              <NumericInput
+                id="default-fat-target"
+                min={0}
+                max={1000}
+                decimals={1}
+                value={Number(preferences.daily_fat_target_g)}
+                fallback={Number(preferences.daily_fat_target_g)}
+                onCommit={(val) => void updatePreferences({ daily_fat_target_g: val })}
+                className="w-full bg-transparent text-[15px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
               />
             </div>
           </div>
@@ -381,18 +388,18 @@ export function NutritionSettingsPanel() {
       </section>
 
       {/* 2. Day-Specific Macro Profiles & Weekly Schedule */}
-      <section className="rounded-2xl bg-[#141418] border border-white/[0.08] p-4 space-y-4">
+      <section className="rounded-2xl bg-surface border border-line p-4 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#B8FF3B]" />
-            <h2 className="text-[12px] font-mono uppercase tracking-wider text-[#8E8E98]">
+            <Calendar className="w-4 h-4 text-positive" />
+            <h2 className="text-[12px] font-mono uppercase tracking-wider text-muted">
               Day-Specific Macro Profiles
             </h2>
           </div>
           <button
             type="button"
             onClick={() => openNewProfile()}
-            className="h-8 px-3 rounded-lg bg-[#B8FF3B] text-[#0A0A0C] text-[12px] font-semibold inline-flex items-center gap-1"
+            className="h-8 px-3 rounded-lg bg-positive text-on-positive text-[12px] font-semibold inline-flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>New Day</span>
@@ -401,8 +408,8 @@ export function NutritionSettingsPanel() {
 
         {/* Quick starter presets if none exist yet */}
         {schedule.profiles.length === 0 && !profileFormOpen && (
-          <div className="rounded-xl bg-[#0A0A0C] border border-dashed border-white/[0.12] p-3 space-y-2.5">
-            <p className="text-[12px] text-[#8E8E98]">
+          <div className="rounded-xl bg-canvas border border-dashed border-line-strong p-3 space-y-2.5">
+            <p className="text-[12px] text-muted">
               Create custom macro targets for specific days (e.g. Carb Load, Rest Day, Refeed) and assign them to days of the week or today.
             </p>
             <div className="flex flex-wrap gap-2">
@@ -418,7 +425,7 @@ export function NutritionSettingsPanel() {
                     fatMult: 0.75,
                   })
                 }
-                className="h-8 px-3 rounded-lg bg-[#141418] border border-[#B8FF3B]/35 text-[11px] font-mono text-[#B8FF3B]"
+                className="h-8 px-3 rounded-lg bg-surface border border-positive/35 text-[11px] font-mono text-positive"
               >
                 + Carb Load Preset
               </button>
@@ -434,7 +441,7 @@ export function NutritionSettingsPanel() {
                     fatMult: 1.15,
                   })
                 }
-                className="h-8 px-3 rounded-lg bg-[#141418] border border-[#9D6BFF]/35 text-[11px] font-mono text-[#9D6BFF]"
+                className="h-8 px-3 rounded-lg bg-surface border border-secondary/35 text-[11px] font-mono text-secondary"
               >
                 + Rest Day Preset
               </button>
@@ -446,16 +453,16 @@ export function NutritionSettingsPanel() {
         {profileFormOpen && (
           <form
             onSubmit={handleSaveProfile}
-            className="rounded-xl bg-[#0A0A0C] border border-[#00E5FF]/35 p-3.5 space-y-3"
+            className="rounded-xl bg-canvas border border-accent/35 p-3.5 space-y-3"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[12px] font-mono uppercase text-[#00E5FF]">
+              <span className="text-[12px] font-mono uppercase text-accent">
                 {editingProfileId ? 'Edit Day Profile' : 'New Day Profile'}
               </span>
               <button
                 type="button"
                 onClick={() => setProfileFormOpen(false)}
-                className="text-[#8E8E98]"
+                className="text-muted hover:text-ink"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -468,10 +475,10 @@ export function NutritionSettingsPanel() {
                 value={pName}
                 onChange={(e) => setPName(e.target.value)}
                 placeholder="Name (e.g. Carb Load, Rest Day)"
-                className="flex-1 h-10 px-3 rounded-xl bg-[#141418] border border-white/[0.08] text-[13px] text-[#F5F5F7] focus:outline-none focus:border-[#00E5FF]"
+                className="flex-1 h-10 px-3 rounded-xl bg-surface border border-line text-[13px] text-ink focus:outline-none focus:border-accent"
               />
               <div className="flex items-center gap-1">
-                {COLOR_OPTIONS.map((c) => (
+                {ACCENT_OPTIONS.map((c) => (
                   <button
                     key={c.id}
                     type="button"
@@ -479,102 +486,114 @@ export function NutritionSettingsPanel() {
                     aria-label={`Profile accent ${c.id}`}
                     className={`w-8 h-10 rounded-lg border flex items-center justify-center ${
                       pColor === c.id
-                        ? 'border-white/60 bg-[#141418]'
-                        : 'border-white/[0.06] bg-[#141418]/40'
+                        ? 'border-line-strong bg-surface ring-1 ring-ink/30'
+                        : 'border-line bg-surface/50'
                     }`}
                   >
-                    <span className="w-3 h-3 rounded-full" style={{ backgroundColor: c.hex }} />
+                    <span className="w-3 h-3 rounded-full" style={{ backgroundColor: c.cssVar }} />
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div className="rounded-xl bg-[#141418] border border-white/[0.07] p-2.5">
-                <label className="block text-[10px] font-mono uppercase text-[#8E8E98]">
+              <div className="rounded-xl bg-surface border border-line p-2.5">
+                <label className="block text-[10px] font-mono uppercase text-muted">
                   Energy ({isKj ? 'kJ' : 'kcal'})
                 </label>
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
+                <NumericInput
+                  integer
+                  min={0}
+                  max={200000}
                   value={pEnergy}
-                  onChange={(e) => setPEnergy(e.target.value)}
-                  className="w-full bg-transparent text-[14px] font-mono font-semibold text-[#F5F5F7] focus:outline-none"
+                  fallback={pEnergy}
+                  onLiveChange={setPEnergy}
+                  onCommit={setPEnergy}
+                  className="w-full bg-transparent text-[14px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
                 />
               </div>
-              <div className="rounded-xl bg-[#141418] border border-white/[0.07] p-2.5">
-                <label className="block text-[10px] font-mono uppercase text-[#00E5FF]">
+              <div className="rounded-xl bg-surface border border-line p-2.5">
+                <label className="block text-[10px] font-mono uppercase text-accent">
                   Protein (g)
                 </label>
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
+                <NumericInput
+                  min={0}
+                  max={2000}
+                  decimals={1}
                   value={pProtein}
-                  onChange={(e) => setPProtein(e.target.value)}
-                  className="w-full bg-transparent text-[14px] font-mono font-semibold text-[#F5F5F7] focus:outline-none"
+                  fallback={pProtein}
+                  onLiveChange={setPProtein}
+                  onCommit={setPProtein}
+                  className="w-full bg-transparent text-[14px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
                 />
               </div>
-              <div className="rounded-xl bg-[#141418] border border-white/[0.07] p-2.5">
-                <label className="block text-[10px] font-mono uppercase text-[#B8FF3B]">
+              <div className="rounded-xl bg-surface border border-line p-2.5">
+                <label className="block text-[10px] font-mono uppercase text-positive">
                   Carbs (g)
                 </label>
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
+                <NumericInput
+                  min={0}
+                  max={3000}
+                  decimals={1}
                   value={pCarbs}
-                  onChange={(e) => setPCarbs(e.target.value)}
-                  className="w-full bg-transparent text-[14px] font-mono font-semibold text-[#F5F5F7] focus:outline-none"
+                  fallback={pCarbs}
+                  onLiveChange={setPCarbs}
+                  onCommit={setPCarbs}
+                  className="w-full bg-transparent text-[14px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
                 />
               </div>
-              <div className="rounded-xl bg-[#141418] border border-white/[0.07] p-2.5">
-                <label className="block text-[10px] font-mono uppercase text-[#FF5A5F]">
+              <div className="rounded-xl bg-surface border border-line p-2.5">
+                <label className="block text-[10px] font-mono uppercase text-danger">
                   Fat (g)
                 </label>
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
+                <NumericInput
+                  min={0}
+                  max={1000}
+                  decimals={1}
                   value={pFat}
-                  onChange={(e) => setPFat(e.target.value)}
-                  className="w-full bg-transparent text-[14px] font-mono font-semibold text-[#F5F5F7] focus:outline-none"
+                  fallback={pFat}
+                  onLiveChange={setPFat}
+                  onCommit={setPFat}
+                  className="w-full bg-transparent text-[14px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
                 />
               </div>
             </div>
 
             {(preferences.custom_nutrients ?? []).length > 0 && (
               <div className="grid grid-cols-2 gap-2">
-                {preferences.custom_nutrients.map((def) => (
-                  <div
-                    key={def.key}
-                    className="rounded-xl bg-[#141418] border border-white/[0.07] p-2.5"
-                  >
-                    <label className="block text-[10px] font-mono uppercase text-[#8E8E98]">
-                      {def.label} ({def.unit})
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      min="0"
-                      value={pCustomTargets[def.key] ?? ''}
-                      onChange={(e) =>
-                        setPCustomTargets((prev) => ({
-                          ...prev,
-                          [def.key]: e.target.value,
-                        }))
-                      }
-                      className="w-full bg-transparent text-[13px] font-mono font-semibold text-[#F5F5F7] focus:outline-none"
-                    />
-                  </div>
-                ))}
+                {preferences.custom_nutrients.map((def) => {
+                  const val = pCustomTargets[def.key] ?? def.target;
+                  return (
+                    <div
+                      key={def.key}
+                      className="rounded-xl bg-surface border border-line p-2.5"
+                    >
+                      <label className="block text-[10px] font-mono uppercase text-muted">
+                        {def.label} ({def.unit})
+                      </label>
+                      <NumericInput
+                        min={0}
+                        max={10000}
+                        decimals={1}
+                        value={val}
+                        fallback={val}
+                        onLiveChange={(v) =>
+                          setPCustomTargets((prev) => ({ ...prev, [def.key]: v }))
+                        }
+                        onCommit={(v) =>
+                          setPCustomTargets((prev) => ({ ...prev, [def.key]: v }))
+                        }
+                        className="w-full bg-transparent text-[13px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
+                      />
+                    </div>
+                  );
+                })}
               </div>
             )}
 
             <button
               type="submit"
-              className="w-full h-10 rounded-xl bg-[#B8FF3B] text-[#0A0A0C] text-[13px] font-semibold"
+              className="w-full h-10 rounded-xl bg-positive text-on-positive text-[13px] font-semibold"
             >
               {editingProfileId ? 'Save Day Profile' : 'Create Day Profile'}
             </button>
@@ -591,18 +610,18 @@ export function NutritionSettingsPanel() {
               return (
                 <div
                   key={prof.id}
-                  className="rounded-xl bg-[#0A0A0C] border border-white/[0.07] px-3 py-2.5 flex items-center justify-between gap-2"
+                  className="rounded-xl bg-canvas border border-line px-3 py-2.5 flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0 flex items-center gap-2.5">
                     <span
                       className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: accentHex(prof.color) }}
+                      style={{ backgroundColor: accentColorVar(prof.color) }}
                     />
                     <div className="min-w-0">
-                      <div className="text-[13px] font-semibold text-[#F5F5F7] truncate">
+                      <div className="text-[13px] font-semibold text-ink truncate">
                         {prof.name}
                       </div>
-                      <div className="text-[11px] font-mono text-[#8E8E98] truncate tabular-nums">
+                      <div className="text-[11px] font-mono text-muted truncate tabular-nums">
                         {displayE} · P {prof.protein_g}g · C {prof.carbs_g}g · F {prof.fat_g}g
                       </div>
                     </div>
@@ -612,7 +631,7 @@ export function NutritionSettingsPanel() {
                       type="button"
                       onClick={() => openEditProfile(prof)}
                       aria-label={`Edit ${prof.name}`}
-                      className="p-1.5 text-[#8E8E98] hover:text-[#F5F5F7]"
+                      className="p-1.5 text-muted hover:text-ink"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                     </button>
@@ -620,7 +639,7 @@ export function NutritionSettingsPanel() {
                       type="button"
                       onClick={() => handleDeleteProfile(prof.id)}
                       aria-label={`Delete ${prof.name}`}
-                      className="p-1.5 text-[#8E8E98] hover:text-[#FF5A5F]"
+                      className="p-1.5 text-muted hover:text-danger"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -632,14 +651,14 @@ export function NutritionSettingsPanel() {
             {/* Today Quick Override */}
             <div className="pt-1 space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-[#8E8E98]">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-muted">
                   Active Today ({todayIso})
                 </span>
                 {resolvedToday.isDateOverride && (
                   <button
                     type="button"
                     onClick={() => handleSetTodayOverride(null)}
-                    className="text-[10px] font-mono text-[#00E5FF]"
+                    className="text-[10px] font-mono text-accent"
                   >
                     Clear Override
                   </button>
@@ -651,8 +670,8 @@ export function NutritionSettingsPanel() {
                   onClick={() => handleSetTodayOverride(null)}
                   className={`h-8 px-3 rounded-lg border text-[11px] font-mono ${
                     !resolvedToday.profileId
-                      ? 'bg-[#00E5FF]/15 border-[#00E5FF]/50 text-[#00E5FF]'
-                      : 'bg-[#0A0A0C] border-white/[0.07] text-[#8E8E98]'
+                      ? 'bg-accent/15 border-accent/50 text-accent'
+                      : 'bg-canvas border-line text-muted'
                   }`}
                 >
                   Default
@@ -666,13 +685,13 @@ export function NutritionSettingsPanel() {
                       onClick={() => handleSetTodayOverride(prof.id)}
                       className={`h-8 px-3 rounded-lg border text-[11px] font-mono inline-flex items-center gap-1.5 ${
                         active
-                          ? 'bg-[#141418] border-white/40 text-[#F5F5F7]'
-                          : 'bg-[#0A0A0C] border-white/[0.07] text-[#8E8E98]'
+                          ? 'bg-surface border-line-strong text-ink font-semibold'
+                          : 'bg-canvas border-line text-muted'
                       }`}
                     >
                       <span
                         className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: accentHex(prof.color) }}
+                        style={{ backgroundColor: accentColorVar(prof.color) }}
                       />
                       <span>{prof.name}</span>
                     </button>
@@ -683,21 +702,21 @@ export function NutritionSettingsPanel() {
 
             {/* Weekly Day-of-Week Schedule */}
             <div className="pt-1 space-y-1.5">
-              <span className="block text-[11px] font-mono uppercase tracking-wider text-[#8E8E98]">
+              <span className="block text-[11px] font-mono uppercase tracking-wider text-muted">
                 Weekly Day Schedule
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {WEEKDAYS.map((wd) => (
                   <div
                     key={wd.key}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-[#0A0A0C] border border-white/[0.07] px-3 py-1.5"
+                    className="flex items-center justify-between gap-2 rounded-xl bg-canvas border border-line px-3 py-1.5"
                   >
-                    <span className="text-[12px] font-mono text-[#F5F5F7]">{wd.short}</span>
+                    <span className="text-[12px] font-mono text-ink">{wd.short}</span>
                     <select
                       aria-label={`${wd.short} macro profile`}
                       value={schedule.weekday_profile_ids[wd.key] ?? ''}
                       onChange={(e) => handleSetWeekdayProfile(wd.key, e.target.value)}
-                      className="h-7 px-2 rounded-lg bg-[#141418] border border-white/[0.08] text-[11px] font-mono text-[#F5F5F7] focus:outline-none"
+                      className="h-7 px-2 rounded-lg bg-surface border border-line text-[11px] font-mono text-ink focus:outline-none"
                     >
                       <option value="">Default</option>
                       {schedule.profiles.map((p) => (
@@ -715,9 +734,9 @@ export function NutritionSettingsPanel() {
       </section>
 
       {/* 3. Fibre Quick Toggle + Custom Tracked Nutrients */}
-      <section className="rounded-2xl bg-[#141418] border border-white/[0.08] p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-[12px] font-mono uppercase tracking-wider text-[#8E8E98]">
+      <section className="rounded-2xl bg-surface border border-line p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[12px] font-mono uppercase tracking-wider text-muted">
             Tracked Nutrients
           </h2>
           <button
@@ -725,11 +744,13 @@ export function NutritionSettingsPanel() {
             onClick={handleToggleFiber}
             className={`px-3 h-7 rounded-lg border text-[11px] font-mono transition-colors ${
               fiberTracked
-                ? 'bg-[#B8FF3B]/15 border-[#B8FF3B]/45 text-[#B8FF3B]'
-                : 'bg-[#0A0A0C] border-white/[0.07] text-[#8E8E98]'
+                ? 'bg-positive/15 border-positive/45 text-positive'
+                : 'bg-canvas border-line text-muted'
             }`}
           >
-            {fiberTracked ? 'Fibre: ON (35g)' : '+ Enable Fibre'}
+            {fiberItem
+              ? `Fibre: ON (${formatNumber(fiberItem.target, 0)}${fiberItem.unit})`
+              : '+ Enable Fibre'}
           </button>
         </div>
 
@@ -738,24 +759,47 @@ export function NutritionSettingsPanel() {
             {preferences.custom_nutrients.map((item) => (
               <div
                 key={item.key}
-                className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0A0A0C] border border-white/[0.07]"
+                className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-canvas border border-line"
               >
-                <div className="flex items-center gap-2.5">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full"
-                    style={{ backgroundColor: accentHex(item.color) }}
-                  />
-                  <span className="text-[13px] font-medium text-[#F5F5F7]">{item.label}</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-[12px] font-mono text-[#8E8E98] tabular-nums">
-                    {formatNumber(item.target, 0)} {item.unit}
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleUpdateNutrient(item.key, {
+                        color: nextAccentColor(item.color),
+                      })
+                    }
+                    aria-label={`Change ${item.label} accent color`}
+                    className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 hover:scale-110 transition-transform"
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full"
+                      style={{ backgroundColor: accentColorVar(item.color) }}
+                    />
+                  </button>
+                  <span className="text-[13px] font-medium text-ink truncate">
+                    {item.label}
                   </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="inline-flex items-center gap-1 rounded-lg bg-surface border border-line px-2 h-8">
+                    <NumericInput
+                      min={0}
+                      max={10000}
+                      decimals={1}
+                      value={Number(item.target)}
+                      fallback={Number(item.target)}
+                      aria-label={`${item.label} target`}
+                      onCommit={(val) => void handleUpdateNutrient(item.key, { target: val })}
+                      className="w-12 bg-transparent text-right text-[12px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
+                    />
+                    <span className="text-[11px] font-mono text-muted">{item.unit}</span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => handleRemoveCustomNutrient(item.key)}
                     aria-label={`Remove ${item.label}`}
-                    className="text-[#8E8E98] hover:text-[#FF5A5F] p-1"
+                    className="text-muted hover:text-danger p-1"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -772,46 +816,50 @@ export function NutritionSettingsPanel() {
               placeholder="Nutrient (Sodium, Creatine…)"
               value={newLabel}
               onChange={(e) => setNewLabel(e.target.value)}
-              className="col-span-6 h-10 px-3 rounded-xl bg-[#0A0A0C] border border-white/[0.08] text-[13px] text-[#F5F5F7] placeholder:text-[#8E8E98]/50 focus:outline-none focus:border-[#00E5FF]/50"
+              className="col-span-6 h-10 px-3 rounded-xl bg-canvas border border-line text-[13px] text-ink placeholder:text-muted/50 focus:outline-none focus:border-accent/50"
             />
-            <input
-              type="number"
-              step="any"
-              min="0"
-              inputMode="decimal"
-              placeholder="Target"
+            <NumericInput
+              min={0}
+              max={10000}
+              decimals={1}
               value={newTarget}
-              onChange={(e) => setNewTarget(e.target.value)}
-              className="col-span-3 h-10 px-2.5 rounded-xl bg-[#0A0A0C] border border-white/[0.08] text-[13px] font-mono text-[#F5F5F7] focus:outline-none"
+              fallback={newTarget}
+              placeholder="Target"
+              aria-label="New nutrient target"
+              onLiveChange={setNewTarget}
+              onCommit={setNewTarget}
+              className="col-span-3 h-10 px-2.5 rounded-xl bg-canvas border border-line text-[13px] font-mono text-ink focus:outline-none tabular-nums"
             />
             <input
               type="text"
               placeholder="g/mg"
               value={newUnit}
               onChange={(e) => setNewUnit(e.target.value)}
-              className="col-span-3 h-10 px-2.5 rounded-xl bg-[#0A0A0C] border border-white/[0.08] text-[13px] font-mono text-[#F5F5F7] focus:outline-none"
+              className="col-span-3 h-10 px-2.5 rounded-xl bg-canvas border border-line text-[13px] font-mono text-ink focus:outline-none"
             />
           </div>
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              {COLOR_OPTIONS.map((c) => (
+              {ACCENT_OPTIONS.map((c) => (
                 <button
                   key={c.id}
                   type="button"
                   onClick={() => setNewColor(c.id)}
                   aria-label={`Accent ${c.id}`}
                   className={`w-7 h-7 rounded-lg border flex items-center justify-center ${
-                    newColor === c.id ? 'border-white/60 bg-[#0A0A0C]' : 'border-white/[0.07]'
+                    newColor === c.id
+                      ? 'border-line-strong bg-canvas ring-1 ring-ink/30'
+                      : 'border-line'
                   }`}
                 >
-                  <span className="w-3 h-3 rounded-full" style={{ backgroundColor: c.hex }} />
+                  <span className="w-3 h-3 rounded-full" style={{ backgroundColor: c.cssVar }} />
                 </button>
               ))}
             </div>
             <button
               type="submit"
-              className="h-9 px-4 rounded-xl bg-[#00E5FF] text-[#0A0A0C] text-[12px] font-semibold inline-flex items-center gap-1.5"
+              className="h-9 px-4 rounded-xl bg-accent text-on-accent text-[12px] font-semibold inline-flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Tracker</span>
