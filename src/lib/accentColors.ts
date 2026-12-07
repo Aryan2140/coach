@@ -2,9 +2,17 @@ import type { AccentColor } from '../types/database';
 
 export const ACCENT_OPTIONS: Array<{ id: AccentColor; label: string; cssVar: string }> = [
   { id: 'cyan', label: 'Primary', cssVar: 'var(--accent-cyan)' },
-  { id: 'lime', label: 'Positive', cssVar: 'var(--accent-lime)' },
+  { id: 'lime', label: 'Sage', cssVar: 'var(--accent-lime)' },
   { id: 'coral', label: 'Coral', cssVar: 'var(--accent-coral)' },
   { id: 'violet', label: 'Violet', cssVar: 'var(--accent-violet)' },
+  { id: 'amber', label: 'Amber', cssVar: '#d97706' },
+  { id: 'rose', label: 'Rose', cssVar: '#e11d48' },
+  { id: 'emerald', label: 'Emerald', cssVar: '#059669' },
+  { id: 'sky', label: 'Sky', cssVar: '#0284c7' },
+  { id: 'indigo', label: 'Indigo', cssVar: '#4f46e5' },
+  { id: 'orange', label: 'Orange', cssVar: '#ea580c' },
+  { id: 'teal', label: 'Teal', cssVar: '#0d9488' },
+  { id: 'slate', label: 'Slate', cssVar: '#64748b' },
 ];
 
 export function accentColorVar(color: AccentColor | null | undefined): string {

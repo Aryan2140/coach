@@ -42,11 +42,13 @@ export function SplitScheduleEditor({
   sessionTab: 'regular' | 'short';
   onSessionTabChange: (tab: 'regular' | 'short') => void;
 }) {
-  const scheduleCategory: 'daily' | 'weekdays' | 'interval' =
+  const scheduleCategory: 'daily' | 'weekdays' | 'interval' | 'unscheduled' =
     recurrenceType === 'daily'
       ? 'daily'
       : recurrenceType === 'weekdays'
       ? 'weekdays'
+      : recurrenceType === 'unscheduled'
+      ? 'unscheduled'
       : 'interval';
 
   return (
@@ -63,21 +65,21 @@ export function SplitScheduleEditor({
           className="w-full h-12 px-3.5 rounded-xl bg-elevated border border-line-strong text-[14px] text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent"
         />
 
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
           {ACCENT_OPTIONS.map((c) => (
             <button
               key={c.id}
               type="button"
               aria-pressed={accentColor === c.id}
               onClick={() => onAccentColorChange(c.id)}
-              className={`h-12 rounded-xl border text-[12px] font-medium flex items-center justify-center gap-1.5 ${
+              className={`h-12 px-2 rounded-xl border text-[12px] font-medium flex items-center justify-center gap-1.5 ${
                 accentColor === c.id
                   ? 'bg-surface border-accent text-ink font-semibold'
                   : 'bg-elevated border-line text-muted'
               }`}
             >
-              <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: c.cssVar }} />
-              <span>{c.label}</span>
+              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: c.cssVar }} />
+              <span className="truncate">{c.label}</span>
             </button>
           ))}
         </div>
@@ -89,12 +91,13 @@ export function SplitScheduleEditor({
           Schedule
         </div>
 
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
           {(
             [
               { id: 'daily', label: 'Daily' },
               { id: 'weekdays', label: 'Weekly' },
               { id: 'interval', label: 'Interval' },
+              { id: 'unscheduled', label: 'Anytime' },
             ] as const
           ).map((opt) => {
             const active = scheduleCategory === opt.id;
@@ -106,7 +109,12 @@ export function SplitScheduleEditor({
                 onClick={() => {
                   if (opt.id === 'daily') onRecurrenceTypeChange('daily');
                   else if (opt.id === 'weekdays') onRecurrenceTypeChange('weekdays');
-                  else if (recurrenceType === 'daily' || recurrenceType === 'weekdays') {
+                  else if (opt.id === 'unscheduled') onRecurrenceTypeChange('unscheduled');
+                  else if (
+                    recurrenceType === 'daily' ||
+                    recurrenceType === 'weekdays' ||
+                    recurrenceType === 'unscheduled'
+                  ) {
                     onRecurrenceTypeChange('interval_days');
                   }
                 }}
@@ -121,6 +129,12 @@ export function SplitScheduleEditor({
             );
           })}
         </div>
+
+        {scheduleCategory === 'unscheduled' && (
+          <p className="text-[12px] text-muted">
+            Not tied to a specific day. Swap to this split anytime from Today or Workout.
+          </p>
+        )}
 
         {scheduleCategory === 'weekdays' && (
           <div className="grid grid-cols-7 gap-1">

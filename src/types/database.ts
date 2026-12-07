@@ -1,4 +1,16 @@
-export type AccentColor = 'cyan' | 'lime' | 'coral' | 'violet';
+export type AccentColor =
+  | 'cyan'
+  | 'lime'
+  | 'coral'
+  | 'violet'
+  | 'amber'
+  | 'rose'
+  | 'emerald'
+  | 'sky'
+  | 'indigo'
+  | 'orange'
+  | 'teal'
+  | 'slate';
 
 export type ThemeId = 'stone' | 'carbon' | 'iron' | 'chalk' | 'terminal' | 'editorial';
 
@@ -11,7 +23,8 @@ export type RecurrenceType =
   | 'weekdays'
   | 'interval_days'
   | 'interval_weeks'
-  | 'fortnightly';
+  | 'fortnightly'
+  | 'unscheduled';
 
 export type SessionType = 'regular' | 'short' | 'unscheduled';
 
@@ -110,6 +123,14 @@ export interface Exercise {
   created_at: string;
 }
 
+export type CardioModality =
+  | 'treadmill'
+  | 'stairmaster'
+  | 'bike'
+  | 'rower'
+  | 'elliptical'
+  | 'outdoor';
+
 export interface Split {
   id: string;
   user_id: string;
@@ -122,8 +143,31 @@ export interface Split {
   short_enabled: boolean;
   is_active: boolean;
   sort_order: number;
+  cardio_enabled?: boolean;
+  cardio_modality?: CardioModality;
+  cardio_duration_minutes?: number;
+  cardio_incline?: number | null;
+  cardio_speed?: number | null;
+  cardio_resistance?: number | null;
+  cardio_include_in_short?: boolean;
+  cardio_notes?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface CardioLog {
+  id: string;
+  user_id: string;
+  split_id: string | null;
+  modality: CardioModality;
+  duration_seconds: number;
+  incline_percent: number | null;
+  speed_kmh: number | null;
+  distance_km: number | null;
+  resistance_level: number | null;
+  estimated_kcal: number;
+  notes: string | null;
+  logged_at: string;
 }
 
 export interface SplitExercise {

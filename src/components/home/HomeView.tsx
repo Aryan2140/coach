@@ -1,9 +1,17 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { SlidersHorizontal } from 'lucide-react';
+import { Activity, SlidersHorizontal } from 'lucide-react';
+import {
+  computeElapsedMs,
+  computeRemainingMs,
+  formatDurationClock,
+  getModalityMeta,
+  readCardioTimerState,
+  type CardioTimerState,
+} from '@/lib/cardio';
 import { CoachPriorityWidget } from '@/components/home/CoachPriorityWidget';
 import { MacroProgressWidget } from '@/components/home/MacroProgressWidget';
 import { NextMealWidget } from '@/components/home/NextMealWidget';
@@ -246,6 +254,21 @@ export function HomeView() {
     }
   };
 
+  const [cardioTimer, setCardioTimer] = useState<CardioTimerState | null>(null);
+  const [cardioNowMs, setCardioNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!userId) return;
+    const sync = () => {
+      const s = readCardioTimerState(userId);
+      setCardioTimer(s?.running ? s : null);
+      setCardioNowMs(Date.now());
+    };
+    sync();
+    const id = window.setInterval(sync, 1000);
+    return () => window.clearInterval(id);
+  }, [userId]);
+
   const dateLabel = new Date().toLocaleDateString('en-US', {
     weekday: 'short',
     month: 'short',
@@ -271,6 +294,27 @@ export function HomeView() {
         </Link>
       }
     >
+      {cardioTimer && (
+        <Link
+          href="/cardio"
+          className="mb-2.5 flex items-center justify-between rounded-xl border border-accent/35 bg-accent-soft px-3.5 py-2 text-[12px] font-medium text-ink hover:border-accent transition-colors"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Activity className="w-4 h-4 text-accent" />
+            <span>
+              {getModalityMeta(cardioTimer.modality).shortLabel} running
+            </span>
+          </span>
+          <span className="font-semibold text-accent tabular-nums">
+            {formatDurationClock(
+              cardioTimer.mode === 'countdown'
+                ? Math.ceil(computeRemainingMs(cardioTimer, cardioNowMs) / 1000)
+                : Math.floor(computeElapsedMs(cardioTimer, cardioNowMs) / 1000)
+            )}
+          </span>
+        </Link>
+      )}
+
       {actionError && (
         <div className="mb-2.5 rounded-xl bg-danger/10 border border-danger/35 px-3 py-2 text-[12px] text-danger">
           {actionError}
@@ -285,7 +329,6 @@ export function HomeView() {
           sessionMode={sessionMode}
           onSelectSplitAndOpen={(splitId) => {
             setActiveSplitOverrideId(splitId);
-            router.push('/workout');
           }}
           onSetSessionMode={setSessionMode}
           onOpenWorkout={() => handleOpenCoachWorkout(null)}

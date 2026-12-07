@@ -77,8 +77,27 @@ export function TodaySplitWidget({
         />
       ) : selectedSplit ? (
         <>
-          <div className="text-[15px] font-semibold text-ink truncate">
-            {selectedSplit.name}
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[15px] font-semibold text-ink truncate">
+              {selectedSplit.name}
+            </div>
+            {splits.length > 1 && (
+              <select
+                aria-label="Swap today's split"
+                value={selectedSplit.id}
+                onChange={(e) => {
+                  if (!e.target.value) return;
+                  onSelectSplitAndOpen(e.target.value);
+                }}
+                className="h-8 max-w-[130px] px-2 rounded-lg bg-elevated border border-line text-[11px] font-medium text-muted hover:text-ink focus:outline-none focus:border-accent shrink-0"
+              >
+                {splits.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.id === selectedSplit.id ? `Swap: ${s.name}` : s.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div className="flex items-center gap-2">

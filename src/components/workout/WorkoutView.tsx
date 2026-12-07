@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Dumbbell, Plus, Share2 } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
 import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
 import { useAppData, useWorkoutSession } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { useQuickActions } from '@/components/providers/QuickActionProvider';
+import { isCardioFinisherActive } from '@/lib/cardio';
 import { ActiveSetCard } from '@/components/workout/ActiveSetCard';
 import { ExerciseInfoModal } from '@/components/workout/ExerciseInfoModal';
 import { ExerciseLibraryModal } from '@/components/workout/ExerciseLibraryModal';
@@ -68,6 +70,7 @@ export function WorkoutView() {
     resetCursor,
   } = useWorkoutSession();
   const { openLogUnscheduled } = useQuickActions();
+  const router = useRouter();
 
   const [direction, setDirection] = useState(1);
   const [deleteToast, setDeleteToast] = useState<string | null>(null);
@@ -332,7 +335,11 @@ export function WorkoutView() {
           completed_at: nowIso,
         },
       });
-      setSessionCompleted(true);
+      if (activeSplit && isCardioFinisherActive(activeSplit, sessionMode)) {
+        router.push(`/cardio?split=${encodeURIComponent(activeSplit.id)}&mode=${sessionMode}`);
+      } else {
+        setSessionCompleted(true);
+      }
     }
   };
 
@@ -556,6 +563,7 @@ export function WorkoutView() {
             onOpenSwitch={() => setSwitchSheetOpen(true)}
             onOpenLogged={() => setLoggedSheetOpen(true)}
             onOpenLibrary={() => setLibraryOpen(true)}
+            onOpenUnscheduled={openLogUnscheduled}
           />
         </div>
       )}

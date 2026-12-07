@@ -6,8 +6,10 @@ import {
   sanitizeWeekdays,
   stripJsonCodeFences,
 } from './importValidation';
+import { VALID_CARDIO_MODALITIES } from './cardio';
 import type {
   AccentColor,
+  CardioModality,
   Exercise,
   RecurrenceType,
   Split,
@@ -33,6 +35,17 @@ export interface PortableSplitExercise {
   notes: string | null;
 }
 
+export interface PortableSplitCardio {
+  enabled: boolean;
+  modality: CardioModality;
+  duration_minutes: number;
+  incline: number | null;
+  speed: number | null;
+  resistance: number | null;
+  include_in_short: boolean;
+  notes: string | null;
+}
+
 export interface PortableSplitPayload {
   schema: 'kinetic.split.v2';
   name: string;
@@ -42,6 +55,7 @@ export interface PortableSplitPayload {
   interval_value: number;
   anchor_date: string;
   short_enabled: boolean;
+  cardio?: PortableSplitCardio;
   exercises: PortableSplitExercise[];
 }
 
@@ -49,13 +63,27 @@ export const MAX_SPLIT_IMPORT_BYTES = 250_000;
 export const MAX_SPLITS_PER_IMPORT = 14;
 export const MAX_EXERCISES_PER_SPLIT = 40;
 
-const VALID_COLORS: AccentColor[] = ['cyan', 'lime', 'coral', 'violet'];
+const VALID_COLORS: AccentColor[] = [
+  'cyan',
+  'lime',
+  'coral',
+  'violet',
+  'amber',
+  'rose',
+  'emerald',
+  'sky',
+  'indigo',
+  'orange',
+  'teal',
+  'slate',
+];
 const VALID_RECURRENCE: RecurrenceType[] = [
   'daily',
   'weekdays',
   'interval_days',
   'interval_weeks',
   'fortnightly',
+  'unscheduled',
 ];
 
 export function serializeSplitForExport(
@@ -74,6 +102,20 @@ export function serializeSplitForExport(
     interval_value: split.interval_value ?? 1,
     anchor_date: split.anchor_date,
     short_enabled: Boolean(split.short_enabled),
+    ...(split.cardio_enabled
+      ? {
+          cardio: {
+            enabled: true,
+            modality: split.cardio_modality ?? 'treadmill',
+            duration_minutes: split.cardio_duration_minutes ?? 15,
+            incline: split.cardio_incline ?? 10.0,
+            speed: split.cardio_speed ?? 5.0,
+            resistance: split.cardio_resistance ?? 5,
+            include_in_short: Boolean(split.cardio_include_in_short),
+            notes: split.cardio_notes ?? null,
+          },
+        }
+      : {}),
     exercises: ordered.map((se, idx) => {
       const ex = exercisesById.get(se.exercise_id);
       return {
@@ -204,6 +246,30 @@ function validateSplitObject(
     return { ok: false, error: `No valid exercises found in "${name}".` };
   }
 
+  let cardio: PortableSplitCardio | undefined;
+  if (obj.cardio && typeof obj.cardio === 'object' && !Array.isArray(obj.cardio)) {
+    const c = obj.cardio as Record<string, unknown>;
+    const rawMod = typeof c.modality === 'string' ? c.modality : 'treadmill';
+    const modality = VALID_CARDIO_MODALITIES.includes(rawMod as CardioModality)
+      ? (rawMod as CardioModality)
+      : 'treadmill';
+    cardio = {
+      enabled: Boolean(c.enabled),
+      modality,
+      duration_minutes: clampFiniteNumber(c.duration_minutes, 1, 240, 15, 0),
+      incline:
+        c.incline == null ? null : clampFiniteNumber(c.incline, 0, 25, 10, 1),
+      speed:
+        c.speed == null ? null : clampFiniteNumber(c.speed, 0.5, 40, 5, 1),
+      resistance:
+        c.resistance == null
+          ? null
+          : clampFiniteNumber(c.resistance, 1, 20, 5, 0),
+      include_in_short: Boolean(c.include_in_short),
+      notes: sanitizeText(c.notes, 200) || null,
+    };
+  }
+
   return {
     ok: true,
     payload: {
@@ -215,6 +281,7 @@ function validateSplitObject(
       interval_value,
       anchor_date,
       short_enabled: Boolean(obj.short_enabled),
+      ...(cardio ? { cardio } : {}),
       exercises,
     },
   };

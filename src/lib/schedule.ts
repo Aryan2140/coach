@@ -92,6 +92,8 @@ export function isRecurrenceScheduledOnDate(
       const diffDays = Math.round((targetMs - anchorMs) / 86_400_000);
       return diffDays >= 0 && diffDays % (interval * 14) === 0;
     }
+    case 'unscheduled':
+      return false;
     default:
       return false;
   }
@@ -130,5 +132,7 @@ export function formatRecurrenceSummary(
       return n === 1 ? 'Weekly' : `Every ${n} weeks`;
     case 'fortnightly':
       return n === 1 ? 'Fortnightly' : `Every ${n} fortnights`;
+    case 'unscheduled':
+      return 'Anytime';
   }
 }

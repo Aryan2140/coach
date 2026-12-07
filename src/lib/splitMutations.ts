@@ -3,6 +3,7 @@ import type { PortableSplitPayload } from '@/lib/splitShare';
 import { getPostureTemplate } from '@/lib/posturePatterns';
 import type {
   AccentColor,
+  CardioModality,
   Exercise,
   PostureFrames,
   RecurrenceType,
@@ -35,6 +36,14 @@ export interface SaveSplitInput {
   interval_value: number;
   anchor_date: string;
   short_enabled: boolean;
+  cardio_enabled?: boolean;
+  cardio_modality?: CardioModality;
+  cardio_duration_minutes?: number;
+  cardio_incline?: number | null;
+  cardio_speed?: number | null;
+  cardio_resistance?: number | null;
+  cardio_include_in_short?: boolean;
+  cardio_notes?: string | null;
   exercises: SplitExerciseDraft[];
   removedExerciseRowIds: string[];
 }
@@ -101,6 +110,17 @@ export async function saveSplitWithExercises(
     interval_value: Math.max(1, Math.round(input.interval_value || 1)),
     anchor_date: input.anchor_date,
     short_enabled: input.short_enabled,
+    cardio_enabled: Boolean(input.cardio_enabled),
+    cardio_modality: input.cardio_modality ?? 'treadmill',
+    cardio_duration_minutes: Math.max(
+      1,
+      Math.min(240, Math.round(input.cardio_duration_minutes ?? 15))
+    ),
+    cardio_incline: input.cardio_incline ?? 10.0,
+    cardio_speed: input.cardio_speed ?? 5.0,
+    cardio_resistance: input.cardio_resistance ?? 5,
+    cardio_include_in_short: Boolean(input.cardio_include_in_short),
+    cardio_notes: input.cardio_notes?.trim() || null,
     is_active: true,
   };
 
@@ -272,6 +292,14 @@ export async function importSplitFromPayload(
     interval_value: payload.interval_value,
     anchor_date: payload.anchor_date,
     short_enabled: payload.short_enabled,
+    cardio_enabled: payload.cardio?.enabled ?? false,
+    cardio_modality: payload.cardio?.modality ?? 'treadmill',
+    cardio_duration_minutes: payload.cardio?.duration_minutes ?? 15,
+    cardio_incline: payload.cardio?.incline ?? 10.0,
+    cardio_speed: payload.cardio?.speed ?? 5.0,
+    cardio_resistance: payload.cardio?.resistance ?? 5,
+    cardio_include_in_short: payload.cardio?.include_in_short ?? false,
+    cardio_notes: payload.cardio?.notes ?? null,
     exercises: drafts,
     removedExerciseRowIds: [],
   });

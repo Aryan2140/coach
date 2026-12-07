@@ -20,6 +20,7 @@ export function WorkoutSlideControls({
   onOpenSwitch,
   onOpenLogged,
   onOpenLibrary,
+  onOpenUnscheduled,
 }: {
   canGoBack: boolean;
   safeExerciseIdx: number;
@@ -30,6 +31,7 @@ export function WorkoutSlideControls({
   onOpenSwitch: () => void;
   onOpenLogged: () => void;
   onOpenLibrary: () => void;
+  onOpenUnscheduled?: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -122,6 +124,23 @@ export function WorkoutSlideControls({
                 {safeExerciseIdx + 1}/{queueLength}
               </span>
             </button>
+
+            {onOpenUnscheduled && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenUnscheduled();
+                }}
+                className="w-full min-h-12 px-3 rounded-xl text-left text-[13px] font-medium text-ink flex items-center justify-between hover:bg-elevated transition-colors"
+              >
+                <span className="flex items-center gap-2.5">
+                  <span className="w-4 h-4 text-accent font-bold flex items-center justify-center">+</span>
+                  <span>Add Exercise</span>
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
