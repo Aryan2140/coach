@@ -1,9 +1,8 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
-import { UnitDisplay } from '@/components/ui/UnitDisplay';
 import { kgToLbs, lbsToKg } from '@/lib/units';
 
 interface TactileNumberPickerProps {
@@ -12,6 +11,7 @@ interface TactileNumberPickerProps {
   value: number;
   /** Step in base kg when mode === 'weight' */
   stepKg?: number;
+  headerRight?: React.ReactNode;
   onChange: (nextBaseValue: number) => void;
 }
 
@@ -19,6 +19,7 @@ export function TactileNumberPicker({
   mode,
   value,
   stepKg = 2.5,
+  headerRight,
   onChange,
 }: TactileNumberPickerProps) {
   const { preferences } = usePreferences();
@@ -59,44 +60,104 @@ export function TactileNumberPicker({
     return list;
   }, [currentDisplayVal, isWeight, primaryUnit]);
 
-  const commitDisplayVal = (nextDisplay: number) => {
-    const clamped = Math.max(0, nextDisplay);
-    if (!isWeight) {
-      onChange(Math.round(clamped));
+  const commitDisplayVal = useCallback(
+    (nextDisplay: number): number => {
+      const clamped = Math.max(0, nextDisplay);
+      if (!isWeight) {
+        const rounded = Math.round(clamped);
+        onChange(rounded);
+        return rounded;
+      }
+      const roundedDisplay = Math.round(clamped * 100) / 100;
+      const baseKg = primaryUnit === 'lbs' ? lbsToKg(roundedDisplay) : roundedDisplay;
+      onChange(Number(baseKg.toFixed(3)));
+      return roundedDisplay;
+    },
+    [isWeight, onChange, primaryUnit]
+  );
+
+  const displayValRef = useRef(currentDisplayVal);
+  useEffect(() => {
+    displayValRef.current = currentDisplayVal;
+  }, [currentDisplayVal]);
+
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pointerActiveRef = useRef(false);
+
+  const stopHold = useCallback(() => {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => stopHold, [stopHold]);
+
+  const startHold = (direction: -1 | 1, e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    stopHold();
+    pointerActiveRef.current = true;
+
+    const first = commitDisplayVal(displayValRef.current + direction * displayStep);
+    displayValRef.current = first;
+
+    let ticks = 0;
+    const scheduleNext = () => {
+      const delay = ticks < 4 ? 150 : ticks < 10 ? 90 : 55;
+      holdTimerRef.current = setTimeout(() => {
+        ticks += 1;
+        const stepMultiplier = isWeight && ticks >= 10 ? 2 : 1;
+        const nextVal = commitDisplayVal(
+          displayValRef.current + direction * displayStep * stepMultiplier
+        );
+        displayValRef.current = nextVal;
+        scheduleNext();
+      }, delay);
+    };
+
+    holdTimerRef.current = setTimeout(scheduleNext, 360);
+  };
+
+  const handleStepClick = (direction: -1 | 1) => {
+    if (pointerActiveRef.current) {
+      pointerActiveRef.current = false;
       return;
     }
-    const baseKg = primaryUnit === 'lbs' ? lbsToKg(clamped) : clamped;
-    onChange(Number(baseKg.toFixed(3)));
+    const nextVal = commitDisplayVal(displayValRef.current + direction * displayStep);
+    displayValRef.current = nextVal;
   };
 
   return (
-    <div className="rounded-2xl bg-surface border border-line p-2.5 landscape:p-2 flex flex-col justify-between">
-      <div className="flex items-center justify-between px-1 mb-1">
-        <span className="text-[10px] font-mono uppercase tracking-wider text-muted">
-          {isWeight ? `Weight (${primaryUnit})` : 'Reps Achieved'}
+    <div className="rounded-2xl bg-surface border border-line p-3 landscape:p-2 flex flex-col justify-between">
+      <div className="flex items-center justify-between px-0.5 mb-2 min-h-[24px]">
+        <span className="text-[12px] font-medium text-muted">
+          {isWeight ? `Weight (${primaryUnit})` : 'Reps'}
         </span>
-        {isWeight && preferences.show_kg && preferences.show_lbs && (
-          <UnitDisplay type="mass" value={value} className="text-[10px]" />
-        )}
+        {headerRight}
       </div>
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2.5">
         <button
           type="button"
-          onClick={() => commitDisplayVal(currentDisplayVal - displayStep)}
+          onPointerDown={(e) => startHold(-1, e)}
+          onPointerUp={stopHold}
+          onPointerCancel={stopHold}
+          onPointerLeave={stopHold}
+          onBlur={stopHold}
+          onClick={() => handleStepClick(-1)}
           aria-label={isWeight ? 'Decrease weight' : 'Decrease reps'}
-          className="w-11 h-11 landscape:w-9 landscape:h-9 rounded-xl bg-canvas border border-line-strong flex items-center justify-center text-ink active:scale-95 transition-transform shrink-0"
+          className="w-12 h-12 min-w-12 min-h-12 landscape:h-11 rounded-xl bg-elevated border border-line-strong flex items-center justify-center text-ink active:scale-95 transition-transform shrink-0 select-none touch-manipulation"
         >
-          <Minus className="w-4 h-4" />
+          <Minus className="w-5 h-5" />
         </button>
 
-        {/* Tactile Scroll-Wheel / Native Dropdown Trigger */}
-        <div className="relative flex-1 h-11 landscape:h-9 rounded-xl bg-canvas border border-line flex items-center justify-center overflow-hidden">
-          <div className="pointer-events-none flex items-baseline gap-1">
-            <span className="text-[22px] landscape:text-[18px] font-mono font-semibold text-ink tabular-nums">
+        {/* Scroll-Wheel / Dropdown Value Trigger */}
+        <div className="relative flex-1 h-12 landscape:h-11 rounded-xl bg-elevated border border-line flex items-center justify-center overflow-hidden">
+          <div className="pointer-events-none flex items-baseline gap-1.5">
+            <span className="text-[24px] landscape:text-[20px] font-semibold text-ink tabular-nums">
               {currentDisplayVal}
             </span>
-            <span className="text-[11px] font-mono text-muted">
+            <span className="text-[12px] font-medium text-muted">
               {isWeight ? primaryUnit : 'reps'}
             </span>
           </div>
@@ -104,7 +165,10 @@ export function TactileNumberPicker({
           <select
             aria-label={isWeight ? 'Select weight' : 'Select reps'}
             value={currentDisplayVal}
-            onChange={(e) => commitDisplayVal(Number(e.target.value))}
+            onChange={(e) => {
+              const nextVal = commitDisplayVal(Number(e.target.value));
+              displayValRef.current = nextVal;
+            }}
             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
           >
             {options.map((opt) => (
@@ -117,11 +181,16 @@ export function TactileNumberPicker({
 
         <button
           type="button"
-          onClick={() => commitDisplayVal(currentDisplayVal + displayStep)}
+          onPointerDown={(e) => startHold(1, e)}
+          onPointerUp={stopHold}
+          onPointerCancel={stopHold}
+          onPointerLeave={stopHold}
+          onBlur={stopHold}
+          onClick={() => handleStepClick(1)}
           aria-label={isWeight ? 'Increase weight' : 'Increase reps'}
-          className="w-11 h-11 landscape:w-9 landscape:h-9 rounded-xl bg-canvas border border-line-strong flex items-center justify-center text-ink active:scale-95 transition-transform shrink-0"
+          className="w-12 h-12 min-w-12 min-h-12 landscape:h-11 rounded-xl bg-elevated border border-line-strong flex items-center justify-center text-ink active:scale-95 transition-transform shrink-0 select-none touch-manipulation"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-5 h-5" />
         </button>
       </div>
     </div>

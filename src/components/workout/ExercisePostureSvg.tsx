@@ -176,10 +176,10 @@ export function ExercisePostureSvg({
       </svg>
 
       <span
-        className={`absolute bottom-1 right-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold tracking-wider uppercase border ${
+        className={`absolute bottom-1 right-1 px-1.5 py-0.5 rounded text-[10px] font-semibold capitalize border ${
           phase === 'start'
             ? 'bg-surface/90 text-muted border-line-strong'
-            : 'bg-accent/15 text-accent border-accent/40'
+            : 'bg-accent-tint text-accent border-accent/40'
         }`}
       >
         {phase}

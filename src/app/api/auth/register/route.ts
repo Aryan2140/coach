@@ -1,22 +1,59 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { usernameToInternalEmail, validateUsername } from '@/lib/auth-helpers';
+import {
+  usernameToInternalEmail,
+  validatePassword,
+  validateUsername,
+} from '@/lib/auth-helpers';
+import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
+
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const usernameCheck = validateUsername(String(body?.username ?? ''));
-    const password = String(body?.password ?? '');
-
-    if (!usernameCheck.valid) {
-      return NextResponse.json({ error: usernameCheck.error }, { status: 400 });
+    const ip = getClientIp(request);
+    const ipLimit = checkRateLimit(`register:ip:${ip}`, 5, 600_000);
+    if (!ipLimit.allowed) {
+      return NextResponse.json(
+        { error: 'Too many registration attempts. Please try again later.' },
+        {
+          status: 429,
+          headers: {
+            ...NO_STORE_HEADERS,
+            'Retry-After': String(ipLimit.retryAfterSeconds),
+          },
+        }
+      );
     }
-    if (password.length < 6) {
-      return NextResponse.json({ error: 'Password must be at least 6 characters.' }, { status: 400 });
+
+    const body: unknown = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json(
+        { error: 'Invalid registration payload.' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const record = body as Record<string, unknown>;
+    const usernameCheck = validateUsername(record.username);
+    if (!usernameCheck.valid) {
+      return NextResponse.json(
+        { error: usernameCheck.error },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    const passwordCheck = validatePassword(record.password, { requireStrength: true });
+    if (!passwordCheck.valid) {
+      return NextResponse.json(
+        { error: passwordCheck.error },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
     }
 
     const username = usernameCheck.normalized;
+    const password = record.password as string;
     const email = usernameToInternalEmail(username);
     const supabase = await createClient();
     const admin = createAdminClient();
@@ -32,9 +69,15 @@ export async function POST(request: Request) {
       if (createErr) {
         const msg = createErr.message.toLowerCase();
         if (msg.includes('already') || msg.includes('registered') || msg.includes('exists')) {
-          return NextResponse.json({ error: 'Username is already taken.' }, { status: 409 });
+          return NextResponse.json(
+            { error: 'Unable to create account with that username.' },
+            { status: 409, headers: NO_STORE_HEADERS }
+          );
         }
-        return NextResponse.json({ error: createErr.message }, { status: 400 });
+        return NextResponse.json(
+          { error: 'Registration failed. Check your credentials and try again.' },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
       }
 
       const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
@@ -44,15 +87,18 @@ export async function POST(request: Request) {
 
       if (signInErr || !signInData.user) {
         return NextResponse.json(
-          { error: signInErr?.message || 'Account created, failed to establish session.' },
-          { status: 500 }
+          { error: 'Account created, failed to establish session.' },
+          { status: 500, headers: NO_STORE_HEADERS }
         );
       }
 
-      return NextResponse.json({
-        ok: true,
-        user: { id: signInData.user.id, username },
-      });
+      return NextResponse.json(
+        {
+          ok: true,
+          user: { id: signInData.user.id, username },
+        },
+        { headers: NO_STORE_HEADERS }
+      );
     }
 
     const { data, error } = await supabase.auth.signUp({
@@ -68,32 +114,46 @@ export async function POST(request: Request) {
 
     if (error) {
       const msg = error.message.toLowerCase();
-      if (msg.includes('already') || msg.includes('registered')) {
-        return NextResponse.json({ error: 'Username is already taken.' }, { status: 409 });
+      if (msg.includes('already') || msg.includes('registered') || msg.includes('exists')) {
+        return NextResponse.json(
+          { error: 'Unable to create account with that username.' },
+          { status: 409, headers: NO_STORE_HEADERS }
+        );
       }
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Registration failed. Check your credentials and try again.' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
     }
 
     if (data.user && !data.session) {
       return NextResponse.json(
         {
-          error:
-            'Supabase Email Confirmation is enabled. Disable "Confirm email" in Supabase Auth → Providers → Email, or add SUPABASE_SECRET_KEY to env.',
+          error: 'Registration requires email confirmation to be disabled on this project.',
           code: 'EMAIL_CONFIRM_REQUIRED',
         },
-        { status: 409 }
+        { status: 409, headers: NO_STORE_HEADERS }
       );
     }
 
     if (!data.user) {
-      return NextResponse.json({ error: 'Registration failed.' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Registration failed.' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      );
     }
 
-    return NextResponse.json({
-      ok: true,
-      user: { id: data.user.id, username },
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        user: { id: data.user.id, username },
+      },
+      { headers: NO_STORE_HEADERS }
+    );
   } catch {
-    return NextResponse.json({ error: 'Invalid registration payload.' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Invalid registration payload.' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
   }
 }

@@ -114,6 +114,8 @@ interface AppDataContextValue extends AppDataSnapshot {
   upsertSplit: (split: Split, splitExercises?: SplitExercise[]) => void;
   removeSplit: (splitId: string) => void;
   addExercises: (exercises: Exercise[]) => void;
+  exercisesLoaded: boolean;
+  ensureExercisesLoaded: () => Promise<void>;
   recordSetLog: (setLog: SetLog) => void;
   removeSetLogs: (setLogIds: string[]) => void;
   queueWorkoutSyncOp: (op: WorkoutSyncOp) => void;
@@ -167,9 +169,11 @@ const WorkoutSessionContext = createContext<WorkoutSessionContextValue | null>(n
 
 export function AppDataProvider({
   initialData,
+  freshData = null,
   children,
 }: {
   initialData: AppDataSnapshot;
+  freshData?: AppDataSnapshot | null;
   children: React.ReactNode;
 }) {
   const { userId } = initialData;
@@ -182,6 +186,70 @@ export function AppDataProvider({
   const [mealIngredients, setMealIngredients] = useState(initialData.mealIngredients);
   const [mealSchedules, setMealSchedules] = useState(initialData.mealSchedules);
   const [nutritionLogs, setNutritionLogs] = useState(initialData.nutritionLogs);
+
+  const [exercisesLoaded, setExercisesLoaded] = useState(false);
+  const exercisesPromiseRef = useRef<Promise<void> | null>(null);
+  const [appliedFresh, setAppliedFresh] = useState<AppDataSnapshot | null>(null);
+
+  if (freshData && appliedFresh !== freshData) {
+    setAppliedFresh(freshData);
+    setSplits(freshData.splits);
+    setSplitExercises(freshData.splitExercises);
+    setExercises((prev) => {
+      if (prev.length === 0) return freshData.exercises;
+      const byId = new Map(prev.map((e) => [e.id, e]));
+      for (const ex of freshData.exercises) {
+        byId.set(ex.id, ex);
+      }
+      return Array.from(byId.values()).sort(
+        (a, b) =>
+          a.primary_muscle.localeCompare(b.primary_muscle) || a.name.localeCompare(b.name)
+      );
+    });
+    setHistoryByExercise(freshData.historyByExercise);
+    setFoodItems(freshData.foodItems);
+    setMeals(freshData.meals);
+    setMealIngredients(freshData.mealIngredients);
+    setMealSchedules(freshData.mealSchedules);
+    setNutritionLogs(freshData.nutritionLogs);
+  }
+
+  const ensureExercisesLoaded = useCallback(async () => {
+    if (exercisesLoaded) return;
+    if (exercisesPromiseRef.current) {
+      await exercisesPromiseRef.current;
+      return;
+    }
+    const promise = (async () => {
+      const supabase = createClient();
+      const { data } = await supabase
+        .from('exercises')
+        .select('*')
+        .order('primary_muscle', { ascending: true })
+        .order('name', { ascending: true });
+      if (data && data.length > 0) {
+        const fetched = data as Exercise[];
+        setExercises((prev) => {
+          const byId = new Map(prev.map((e) => [e.id, e]));
+          for (const ex of fetched) {
+            byId.set(ex.id, ex);
+          }
+          return Array.from(byId.values()).sort(
+            (a, b) =>
+              a.primary_muscle.localeCompare(b.primary_muscle) ||
+              a.name.localeCompare(b.name)
+          );
+        });
+        setExercisesLoaded(true);
+      }
+    })();
+    exercisesPromiseRef.current = promise;
+    try {
+      await promise;
+    } finally {
+      exercisesPromiseRef.current = null;
+    }
+  }, [exercisesLoaded]);
 
   const [pendingWorkoutSyncCount, setPendingWorkoutSyncCount] = useState(0);
   const [isSyncingWorkouts, setIsSyncingWorkouts] = useState(false);
@@ -223,7 +291,7 @@ export function AppDataProvider({
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setIsOffline(true);
-      setWorkoutSyncNote('Offline — saved on device');
+      setWorkoutSyncNote('Offline. Saved on device.');
       return;
     }
 
@@ -435,6 +503,8 @@ export function AppDataProvider({
       upsertSplit,
       removeSplit,
       addExercises,
+      exercisesLoaded,
+      ensureExercisesLoaded,
       recordSetLog,
       removeSetLogs,
       queueWorkoutSyncOp,
@@ -465,6 +535,8 @@ export function AppDataProvider({
       upsertSplit,
       removeSplit,
       addExercises,
+      exercisesLoaded,
+      ensureExercisesLoaded,
       recordSetLog,
       removeSetLogs,
       queueWorkoutSyncOp,

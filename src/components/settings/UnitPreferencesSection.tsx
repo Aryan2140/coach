@@ -1,0 +1,234 @@
+'use client';
+
+import React from 'react';
+import { usePreferences } from '@/components/providers/PreferencesProvider';
+import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
+import { UnitDisplay } from '@/components/ui/UnitDisplay';
+
+export function UnitPreferencesSection() {
+  const { preferences, updatePreferences, toggleMassUnit, toggleEnergyUnit } =
+    usePreferences();
+
+  const massMode: 'kg' | 'lbs' | 'both' =
+    preferences.show_kg && preferences.show_lbs
+      ? 'both'
+      : preferences.show_lbs
+      ? 'lbs'
+      : 'kg';
+
+  const energyMode: 'kcal' | 'kj' | 'both' =
+    preferences.show_kcal && preferences.show_kj
+      ? 'both'
+      : preferences.show_kj
+      ? 'kj'
+      : 'kcal';
+
+  const setMassMode = async (mode: 'kg' | 'lbs' | 'both') => {
+    if (mode === 'kg') {
+      await updatePreferences({ show_kg: true, show_lbs: false, primary_mass_unit: 'kg' });
+    } else if (mode === 'lbs') {
+      await updatePreferences({ show_kg: false, show_lbs: true, primary_mass_unit: 'lbs' });
+    } else {
+      await updatePreferences({ show_kg: true, show_lbs: true });
+    }
+  };
+
+  const setEnergyMode = async (mode: 'kcal' | 'kj' | 'both') => {
+    if (mode === 'kcal') {
+      await updatePreferences({
+        show_kcal: true,
+        show_kj: false,
+        primary_energy_unit: 'kcal',
+      });
+    } else if (mode === 'kj') {
+      await updatePreferences({ show_kcal: false, show_kj: true, primary_energy_unit: 'kj' });
+    } else {
+      await updatePreferences({ show_kcal: true, show_kj: true });
+    }
+  };
+
+  return (
+    <div className="space-y-3.5">
+      <section className="rounded-2xl bg-surface border border-line p-4 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[13px] font-semibold text-ink">
+            Units &amp; Display
+          </h2>
+          <span className="text-[12px] font-medium text-accent tabular-nums">
+            1 kcal = 4.184 kJ
+          </span>
+        </div>
+
+        {/* Mass Units */}
+        <div className="rounded-xl bg-elevated border border-line p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium text-ink">Mass</span>
+            <UnitDisplay type="mass" value={100} className="text-[13px]" />
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                { id: 'kg', label: 'kg Only' },
+                { id: 'lbs', label: 'lbs Only' },
+                { id: 'both', label: 'Both' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={massMode === opt.id}
+                onClick={() => void setMassMode(opt.id)}
+                className={`h-12 rounded-xl border text-[13px] font-medium transition-colors ${
+                  massMode === opt.id
+                    ? 'bg-accent-tint border-accent/50 text-accent font-semibold'
+                    : 'bg-surface border-line text-muted hover:text-ink'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {preferences.show_kg && preferences.show_lbs && (
+            <div className="flex items-center justify-between pt-0.5">
+              <span className="text-[12px] text-muted">Primary Input</span>
+              <div className="inline-flex rounded-xl bg-surface border border-line p-0.5">
+                {(['kg', 'lbs'] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    aria-pressed={preferences.primary_mass_unit === u}
+                    onClick={() => void updatePreferences({ primary_mass_unit: u })}
+                    className={`min-h-12 min-w-12 px-3 rounded-lg text-[12px] font-medium ${
+                      preferences.primary_mass_unit === u
+                        ? 'bg-accent text-on-accent font-semibold'
+                        : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {u}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Energy Units */}
+        <div className="rounded-xl bg-elevated border border-line p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium text-ink">Energy</span>
+            <UnitDisplay type="energy" value={2400} className="text-[13px]" />
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                { id: 'kcal', label: 'kcal Only' },
+                { id: 'kj', label: 'kJ Only' },
+                { id: 'both', label: 'Both' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={energyMode === opt.id}
+                onClick={() => void setEnergyMode(opt.id)}
+                className={`h-12 rounded-xl border text-[13px] font-medium transition-colors ${
+                  energyMode === opt.id
+                    ? 'bg-accent-tint border-accent/50 text-accent font-semibold'
+                    : 'bg-surface border-line text-muted hover:text-ink'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {preferences.show_kcal && preferences.show_kj && (
+            <div className="flex items-center justify-between pt-0.5">
+              <span className="text-[12px] text-muted">Primary Input</span>
+              <div className="inline-flex rounded-xl bg-surface border border-line p-0.5">
+                {(['kcal', 'kj'] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    aria-pressed={preferences.primary_energy_unit === u}
+                    onClick={() => void updatePreferences({ primary_energy_unit: u })}
+                    className={`min-h-12 min-w-12 px-3 rounded-lg text-[12px] font-medium ${
+                      preferences.primary_energy_unit === u
+                        ? 'bg-positive text-on-positive font-semibold'
+                        : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    {u === 'kj' ? 'kJ' : 'kcal'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <CollapsibleSection
+        title="Advanced Toggles"
+        summary={`${massMode} / ${energyMode}`}
+      >
+        <div className="grid grid-cols-2 gap-2 pt-2">
+          <button
+            type="button"
+            aria-pressed={preferences.show_kg}
+            onClick={() => void toggleMassUnit('kg')}
+            className={`min-h-12 px-3.5 rounded-xl border text-[12px] font-medium flex items-center justify-between ${
+              preferences.show_kg
+                ? 'bg-elevated border-accent/40 text-ink'
+                : 'bg-elevated/50 border-line text-muted'
+            }`}
+          >
+            <span>Show kg</span>
+            <span>{preferences.show_kg ? 'On' : 'Off'}</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={preferences.show_lbs}
+            onClick={() => void toggleMassUnit('lbs')}
+            className={`min-h-12 px-3.5 rounded-xl border text-[12px] font-medium flex items-center justify-between ${
+              preferences.show_lbs
+                ? 'bg-elevated border-accent/40 text-ink'
+                : 'bg-elevated/50 border-line text-muted'
+            }`}
+          >
+            <span>Show lbs</span>
+            <span>{preferences.show_lbs ? 'On' : 'Off'}</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={preferences.show_kcal}
+            onClick={() => void toggleEnergyUnit('kcal')}
+            className={`min-h-12 px-3.5 rounded-xl border text-[12px] font-medium flex items-center justify-between ${
+              preferences.show_kcal
+                ? 'bg-elevated border-positive/40 text-ink'
+                : 'bg-elevated/50 border-line text-muted'
+            }`}
+          >
+            <span>Show kcal</span>
+            <span>{preferences.show_kcal ? 'On' : 'Off'}</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={preferences.show_kj}
+            onClick={() => void toggleEnergyUnit('kj')}
+            className={`min-h-12 px-3.5 rounded-xl border text-[12px] font-medium flex items-center justify-between ${
+              preferences.show_kj
+                ? 'bg-elevated border-positive/40 text-ink'
+                : 'bg-elevated/50 border-line text-muted'
+            }`}
+          >
+            <span>Show kJ</span>
+            <span>{preferences.show_kj ? 'On' : 'Off'}</span>
+          </button>
+        </div>
+      </CollapsibleSection>
+    </div>
+  );
+}

@@ -5,7 +5,15 @@ import {
   getPostureTemplate,
   inferPosturePattern,
 } from '../src/lib/posturePatterns.ts';
-import { DEFAULT_THEME, THEME_DEFINITIONS, isValidThemeId } from '../src/lib/themes.ts';
+import {
+  DEFAULT_COLOR_MODE,
+  DEFAULT_THEME,
+  THEME_DEFINITIONS,
+  getThemeMetaColor,
+  isValidColorMode,
+  isValidThemeId,
+  resolveColorMode,
+} from '../src/lib/themes.ts';
 import {
   buildCoachAdviceSentence,
   calculateNextSessionTarget,
@@ -72,17 +80,34 @@ test('posturePatterns: custom and core exercises infer accurate biomechanical pa
   assert.equal(Object.keys(POSTURE_FRAMES_BY_PATTERN).length, 29);
 });
 
-test('themes: validates all 5 theme definitions cleanly', () => {
-  assert.equal(DEFAULT_THEME, 'carbon');
-  assert.equal(THEME_DEFINITIONS.length, 5);
+test('themes: validates Stone & Slate default, 6 themes, and color mode helpers', () => {
+  assert.equal(DEFAULT_THEME, 'stone');
+  assert.equal(DEFAULT_COLOR_MODE, 'system');
+  assert.equal(THEME_DEFINITIONS.length, 6);
   for (const def of THEME_DEFINITIONS) {
     assert.equal(isValidThemeId(def.id), true);
     assert.ok(def.preview.canvas.startsWith('#'));
     assert.ok(def.preview.surface.startsWith('#'));
     assert.ok(def.preview.accent.startsWith('#'));
   }
+  const stone = THEME_DEFINITIONS.find((t) => t.id === 'stone');
+  assert.ok(stone?.darkPreview);
+  assert.equal(getThemeMetaColor(stone, 'light'), '#F6F5F2');
+  assert.equal(getThemeMetaColor(stone, 'dark'), '#111214');
+
   assert.equal(isValidThemeId('unknown'), false);
   assert.equal(isValidThemeId(null), false);
+
+  assert.equal(isValidColorMode('system'), true);
+  assert.equal(isValidColorMode('light'), true);
+  assert.equal(isValidColorMode('dark'), true);
+  assert.equal(isValidColorMode('auto'), false);
+  assert.equal(isValidColorMode(null), false);
+
+  assert.equal(resolveColorMode('system', true), 'dark');
+  assert.equal(resolveColorMode('system', false), 'light');
+  assert.equal(resolveColorMode('light', true), 'light');
+  assert.equal(resolveColorMode('dark', false), 'dark');
 });
 
 test('progressionEngine: buildCoachAdviceSentence renders clear bolded aim sentences', () => {

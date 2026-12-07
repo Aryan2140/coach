@@ -63,6 +63,15 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
       ? activeDayTargets.carbs_g || 250
       : activeDayTargets.fat_g || 70;
 
+  const metricTone =
+    metric === 'energy'
+      ? 'var(--tone-sage)'
+      : metric === 'protein'
+      ? 'var(--tone-slate)'
+      : metric === 'carbs'
+      ? 'var(--tone-ochre)'
+      : 'var(--tone-terracotta)';
+
   const maxY = Math.max(targetVal * 1.2, ...series.map((p) => getMetricVal(p)), 1);
 
   const activeDaysWithLogs = series.filter((p) => getMetricVal(p) > 0);
@@ -88,30 +97,35 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
     <section className="rounded-2xl bg-surface border border-line p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-[12px] font-mono uppercase tracking-wider text-muted">
-            Adherence Analytics
+          <h2 className="text-[13px] font-semibold text-ink">
+            Adherence
           </h2>
-          <div className="text-[11px] font-mono text-ink mt-0.5">
+          <div className="text-[12px] text-muted mt-0.5 tabular-nums">
             {activeDaysWithLogs.length > 0
               ? `Avg ${avgPct}% on logged days`
               : 'No logged entries in range'}
           </div>
         </div>
 
-        <div className="inline-flex rounded-lg bg-canvas border border-line p-0.5">
+        <div
+          role="group"
+          aria-label="Date range"
+          className="inline-flex rounded-xl bg-elevated border border-line p-0.5"
+        >
           {([7, 14, 30] as const).map((d) => (
             <button
               key={d}
               type="button"
+              aria-pressed={days === d}
               onClick={() => {
                 setDays(d);
                 setSelectedIndex(null);
               }}
-              className={`px-2 py-1 rounded-md text-[10px] font-mono ${
-                days === d ? 'bg-accent text-on-accent font-semibold' : 'text-muted'
+              className={`min-h-12 min-w-12 px-2.5 rounded-lg text-[12px] font-medium tabular-nums ${
+                days === d ? 'bg-surface text-accent font-semibold border border-line-strong' : 'text-muted'
               }`}
             >
-              {d}D
+              {d}d
             </button>
           ))}
         </div>
@@ -130,11 +144,12 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
           <button
             key={m.id}
             type="button"
+            aria-pressed={metric === m.id}
             onClick={() => setMetric(m.id)}
-            className={`h-7 rounded-lg border text-[11px] font-mono transition-colors ${
+            className={`min-h-12 rounded-xl border text-[12px] font-medium transition-colors ${
               metric === m.id
-                ? 'bg-canvas border-line-strong text-ink font-semibold'
-                : 'bg-canvas/50 border-line text-muted'
+                ? 'bg-surface border-line-strong text-ink font-semibold'
+                : 'bg-elevated/60 border-line text-muted'
             }`}
           >
             {m.label}
@@ -144,7 +159,7 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
 
       {/* Selected Day Readout */}
       {activePoint && (
-        <div className="flex items-center justify-between rounded-xl bg-canvas border border-line px-3 py-2 text-[12px] font-mono">
+        <div className="flex items-center justify-between rounded-xl bg-elevated border border-line px-3 py-2.5 text-[12px] tabular-nums">
           <span className="text-muted">{activePoint.date}</span>
           <div className="flex items-center gap-2">
             {metric === 'energy' ? (
@@ -155,12 +170,12 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
               </span>
             )}
             <span
-              className={`text-[10px] px-1.5 py-0.5 rounded ${
+              className={`text-[11px] font-medium px-2 py-0.5 rounded-md ${
                 getMetricPct(activePoint) >= 90 && getMetricPct(activePoint) <= 110
-                  ? 'bg-positive/15 text-positive'
+                  ? 'bg-accent-tint text-positive'
                   : getMetricPct(activePoint) > 110
                   ? 'bg-danger/15 text-danger'
-                  : 'bg-accent/15 text-accent'
+                  : 'bg-elevated text-accent border border-line'
               }`}
             >
               {getMetricPct(activePoint)}%
@@ -172,7 +187,6 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
       {/* Responsive SVG Bar Chart */}
       <div className="w-full">
         <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full h-32 overflow-visible">
-          {/* Baseline */}
           <line
             x1={0}
             y1={chartBottom}
@@ -182,7 +196,6 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
             strokeWidth="1"
           />
 
-          {/* Target Reference Line */}
           <line
             x1={0}
             y1={targetY}
@@ -203,11 +216,9 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
             const fill =
               val === 0
                 ? 'var(--border-subtle)'
-                : pct >= 90 && pct <= 110
-                ? 'var(--accent-lime)'
                 : pct > 110
-                ? 'var(--accent-coral)'
-                : 'var(--accent-cyan)';
+                ? 'var(--tone-terracotta)'
+                : metricTone;
 
             const showLabel =
               days === 7 || idx % (days === 14 ? 2 : 5) === 0 || idx === series.length - 1;
@@ -234,8 +245,8 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
                     y={120}
                     textAnchor="middle"
                     fill={isSelected ? 'var(--text-primary)' : 'var(--text-muted)'}
-                    fontSize="8.5"
-                    fontFamily="var(--font-mono-theme), monospace"
+                    fontSize="9"
+                    fontFamily="var(--font-body-theme), sans-serif"
                   >
                     {pt.shortLabel}
                   </text>

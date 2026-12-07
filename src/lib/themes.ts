@@ -1,29 +1,66 @@
-import type { ThemeId } from '../types/database';
+import type { ColorMode, ThemeId } from '../types/database';
+
+export interface ThemePreviewPalette {
+  canvas: string;
+  surface: string;
+  ink: string;
+  muted: string;
+  accent: string;
+  positive: string;
+  danger: string;
+  radiusPx: number;
+  displayStyle: 'sans' | 'condensed' | 'mono' | 'serif';
+}
 
 export interface ThemeDefinition {
   id: ThemeId;
   name: string;
   tagline: string;
-  mode: 'dark' | 'light';
+  mode: 'adaptive' | 'dark' | 'light';
   fontSummary: string;
   shapeSummary: string;
   themeColor: string;
-  preview: {
-    canvas: string;
-    surface: string;
-    ink: string;
-    muted: string;
-    accent: string;
-    positive: string;
-    danger: string;
-    radiusPx: number;
-    displayStyle: 'sans' | 'condensed' | 'mono' | 'serif';
-  };
+  darkThemeColor?: string;
+  preview: ThemePreviewPalette;
+  darkPreview?: ThemePreviewPalette;
 }
 
-export const DEFAULT_THEME: ThemeId = 'carbon';
+export const DEFAULT_THEME: ThemeId = 'stone';
+export const DEFAULT_COLOR_MODE: ColorMode = 'system';
 
 export const THEME_DEFINITIONS: ThemeDefinition[] = [
+  {
+    id: 'stone',
+    name: 'Stone & Slate',
+    tagline: 'Calm warm paper and soft charcoal',
+    mode: 'adaptive',
+    fontSummary: 'Inter',
+    shapeSummary: '14px soft',
+    themeColor: '#F6F5F2',
+    darkThemeColor: '#111214',
+    preview: {
+      canvas: '#F6F5F2',
+      surface: '#FFFFFF',
+      ink: '#18181B',
+      muted: '#57534E',
+      accent: '#1F6F5B',
+      positive: '#34A88B',
+      danger: '#C85A48',
+      radiusPx: 14,
+      displayStyle: 'sans',
+    },
+    darkPreview: {
+      canvas: '#111214',
+      surface: '#191B1E',
+      ink: '#F2F2F0',
+      muted: '#9CA3AF',
+      accent: '#34A88B',
+      positive: '#34A88B',
+      danger: '#C85A48',
+      radiusPx: 14,
+      displayStyle: 'sans',
+    },
+  },
   {
     id: 'carbon',
     name: 'Carbon',
@@ -87,7 +124,7 @@ export const THEME_DEFINITIONS: ThemeDefinition[] = [
   {
     id: 'terminal',
     name: 'Field Ops',
-    tagline: 'Brutalist monospace HUD',
+    tagline: 'Monospace tactical terminal',
     mode: 'dark',
     fontSummary: 'IBM Plex Mono',
     shapeSummary: '3px razor edge',
@@ -127,12 +164,36 @@ export const THEME_DEFINITIONS: ThemeDefinition[] = [
 ];
 
 const VALID_THEME_SET = new Set<ThemeId>(THEME_DEFINITIONS.map((t) => t.id));
+const VALID_COLOR_MODES = new Set<ColorMode>(['system', 'light', 'dark']);
 
 export function isValidThemeId(val: unknown): val is ThemeId {
   return typeof val === 'string' && VALID_THEME_SET.has(val as ThemeId);
 }
 
+export function isValidColorMode(val: unknown): val is ColorMode {
+  return typeof val === 'string' && VALID_COLOR_MODES.has(val as ColorMode);
+}
+
+export function resolveColorMode(
+  mode: ColorMode | undefined | null,
+  prefersDark: boolean
+): 'light' | 'dark' {
+  if (mode === 'light') return 'light';
+  if (mode === 'dark') return 'dark';
+  return prefersDark ? 'dark' : 'light';
+}
+
 export function getThemeDefinition(themeId: ThemeId | undefined | null): ThemeDefinition {
   const match = themeId ? THEME_DEFINITIONS.find((t) => t.id === themeId) : undefined;
   return match ?? THEME_DEFINITIONS[0];
+}
+
+export function getThemeMetaColor(
+  def: ThemeDefinition,
+  resolvedMode: 'light' | 'dark'
+): string {
+  if (def.mode === 'adaptive' && resolvedMode === 'dark' && def.darkThemeColor) {
+    return def.darkThemeColor;
+  }
+  return def.themeColor;
 }

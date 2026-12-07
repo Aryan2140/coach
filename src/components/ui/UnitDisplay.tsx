@@ -22,9 +22,9 @@ export function UnitDisplay({
   decimals,
   layout = 'inline',
   className = '',
-  primaryClassName = 'text-ink font-mono font-semibold tabular-nums',
-  secondaryClassName = 'text-muted font-mono font-medium tabular-nums text-[0.82em]',
-  unitClassName = 'text-muted font-sans font-normal text-[0.78em] ml-0.5',
+  primaryClassName = 'text-ink font-semibold tabular-nums',
+  secondaryClassName = 'text-muted font-medium tabular-nums text-[0.84em]',
+  unitClassName = 'text-muted font-normal text-[0.82em] ml-0.5',
 }: UnitDisplayProps) {
   const { preferences } = usePreferences();
 

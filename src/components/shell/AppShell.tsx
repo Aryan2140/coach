@@ -22,17 +22,17 @@ export function AppShell({
 
   const massBadge =
     preferences.show_kg && preferences.show_lbs
-      ? 'KG · LBS'
+      ? 'kg / lbs'
       : preferences.show_lbs
-      ? 'LBS'
-      : 'KG';
+      ? 'lbs'
+      : 'kg';
 
   const energyBadge =
     preferences.show_kcal && preferences.show_kj
-      ? 'KCAL · KJ'
+      ? 'kcal / kJ'
       : preferences.show_kj
-      ? 'KJ'
-      : 'KCAL';
+      ? 'kJ'
+      : 'kcal';
 
   return (
     <div
@@ -51,24 +51,24 @@ export function AppShell({
         <div className="mx-auto max-w-5xl px-4 min-h-[54px] py-1.5 flex items-center justify-between gap-3">
           <div className="flex flex-col min-w-0 justify-center">
             <div className="flex items-center gap-2 min-w-0">
-              <h1 className="text-[18px] font-bold leading-tight tracking-tight text-ink truncate">
+              <h1 className="text-[19px] font-bold leading-tight tracking-tight text-ink truncate">
                 {title}
               </h1>
               {profile?.username && !compactHeader && !lockViewport && (
-                <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-surface border border-line text-[10px] font-mono text-muted shrink-0">
+                <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-surface border border-line text-[11px] font-medium text-muted shrink-0">
                   @{profile.username}
                 </span>
               )}
             </div>
             {subtitle && (
-              <p className="text-[11px] font-mono text-muted leading-tight truncate mt-0.5">
+              <p className="text-[12px] text-muted leading-tight truncate mt-0.5 tabular-nums">
                 {subtitle}
               </p>
             )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-surface border border-line text-[10px] font-mono tracking-wider text-muted">
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface border border-line text-[11px] font-medium text-muted tabular-nums">
               <span className="text-accent">{massBadge}</span>
               <span className="text-line-strong">|</span>
               <span className="text-positive">{energyBadge}</span>
@@ -82,10 +82,10 @@ export function AppShell({
       <main
         className={
           lockViewport
-            ? 'flex-1 min-h-0 overflow-hidden mx-auto w-full max-w-5xl px-3.5 pt-2 pb-[calc(92px+env(safe-area-inset-bottom))]'
+            ? 'flex-1 min-h-0 overflow-hidden mx-auto w-full max-w-5xl px-3.5 pt-2 pb-[calc(66px+env(safe-area-inset-bottom))]'
             : `flex-1 mx-auto w-full max-w-5xl px-3.5 ${
                 compactHeader ? 'pt-2.5' : 'pt-3'
-              } pb-[calc(112px+env(safe-area-inset-bottom))]`
+              } pb-[calc(82px+env(safe-area-inset-bottom))]`
         }
       >
         {children}

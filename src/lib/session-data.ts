@@ -29,11 +29,11 @@ export interface AppSession {
 }
 
 /**
- * Loads the authenticated user's entire working dataset in ONE parallel batch.
- * Called once by the (app) layout; every tab then reads from the client-side
- * AppDataProvider, so switching tabs never waits on the network.
+ * Fast server-side auth check (JWT claims only, zero DB round-trips) so the
+ * (app) layout streams immediately and hydrates from localStorage + background
+ * Supabase refresh.
  */
-export const loadAppSession = cache(async (): Promise<AppSession> => {
+export const getAuthenticatedUserId = cache(async (): Promise<string> => {
   const supabase = await createClient();
   const { data: claimsData, error: claimsErr } = await supabase.auth.getClaims();
 
@@ -41,7 +41,15 @@ export const loadAppSession = cache(async (): Promise<AppSession> => {
     redirect('/login');
   }
 
-  const userId = claimsData.claims.sub;
+  return claimsData.claims.sub;
+});
+
+/**
+ * Loads the authenticated user's entire working dataset in ONE parallel batch.
+ */
+export const loadAppSession = cache(async (): Promise<AppSession> => {
+  const userId = await getAuthenticatedUserId();
+  const supabase = await createClient();
   const lookbackDate = getLookbackIsoDate(NUTRITION_LOOKBACK_DAYS);
 
   const [

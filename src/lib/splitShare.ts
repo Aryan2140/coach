@@ -1,3 +1,11 @@
+import {
+  clampFiniteNumber,
+  isValidIsoDate,
+  sanitizeSlug,
+  sanitizeText,
+  sanitizeWeekdays,
+  stripJsonCodeFences,
+} from './importValidation';
 import type {
   AccentColor,
   Exercise,
@@ -37,6 +45,10 @@ export interface PortableSplitPayload {
   exercises: PortableSplitExercise[];
 }
 
+export const MAX_SPLIT_IMPORT_BYTES = 250_000;
+export const MAX_SPLITS_PER_IMPORT = 14;
+export const MAX_EXERCISES_PER_SPLIT = 40;
+
 const VALID_COLORS: AccentColor[] = ['cyan', 'lime', 'coral', 'violet'];
 const VALID_RECURRENCE: RecurrenceType[] = [
   'daily',
@@ -45,13 +57,6 @@ const VALID_RECURRENCE: RecurrenceType[] = [
   'interval_weeks',
   'fortnightly',
 ];
-
-function stripJsonCodeFences(raw: string): string {
-  const trimmed = raw.trim();
-  const fenced = trimmed.match(/^```(?:json|JSON)?\s*\n?([\s\S]*?)\n?```$/);
-  if (fenced) return fenced[1].trim();
-  return trimmed;
-}
 
 export function serializeSplitForExport(
   split: Split,
@@ -92,11 +97,7 @@ export function serializeSplitForExport(
     }),
   };
 
-  const slug =
-    split.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'split';
+  const slug = sanitizeSlug(split.name, 60) || 'split';
 
   return {
     payload,
@@ -108,8 +109,15 @@ export function serializeSplitForExport(
 function validateSplitObject(
   obj: Record<string, unknown>
 ): { ok: true; payload: PortableSplitPayload } | { ok: false; error: string } {
-  const name = typeof obj.name === 'string' ? obj.name.trim() : '';
-  if (!name || name.length > 80) {
+  if (obj.schema !== undefined && obj.schema !== 'kinetic.split.v2') {
+    return {
+      ok: false,
+      error: `Unsupported split schema "${String(obj.schema)}". Expected "kinetic.split.v2".`,
+    };
+  }
+
+  const name = sanitizeText(obj.name, 80);
+  if (!name) {
     return { ok: false, error: 'Split name is required (1–80 characters).' };
   }
 
@@ -123,69 +131,72 @@ function validateSplitObject(
     ? (obj.recurrence_type as RecurrenceType)
     : 'weekdays';
 
-  const weekdays = Array.isArray(obj.weekdays)
-    ? obj.weekdays
-        .map(Number)
-        .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
-    : [];
+  const weekdays = sanitizeWeekdays(obj.weekdays);
+  const interval_value = Math.round(clampFiniteNumber(obj.interval_value, 1, 90, 1, 0));
 
-  const interval_value = Math.max(1, Math.round(Number(obj.interval_value) || 1));
-  const anchor_date =
-    typeof obj.anchor_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(obj.anchor_date)
-      ? obj.anchor_date
-      : new Date().toISOString().slice(0, 10);
+  if (obj.anchor_date !== undefined && !isValidIsoDate(obj.anchor_date)) {
+    return {
+      ok: false,
+      error: `Split "${name}" has an invalid anchor_date (expected YYYY-MM-DD).`,
+    };
+  }
+  const anchor_date = isValidIsoDate(obj.anchor_date)
+    ? obj.anchor_date
+    : new Date().toISOString().slice(0, 10);
 
-  const rawExercises = Array.isArray(obj.exercises) ? obj.exercises : [];
-  if (rawExercises.length === 0) {
+  if (!Array.isArray(obj.exercises) || obj.exercises.length === 0) {
     return { ok: false, error: `Split "${name}" must contain at least one exercise.` };
+  }
+  if (obj.exercises.length > MAX_EXERCISES_PER_SPLIT) {
+    return {
+      ok: false,
+      error: `Split "${name}" exceeds the ${MAX_EXERCISES_PER_SPLIT}-exercise limit.`,
+    };
   }
 
   const exercises: PortableSplitExercise[] = [];
-  for (let i = 0; i < rawExercises.length; i++) {
-    const item = rawExercises[i] as Record<string, unknown>;
-    if (!item || typeof item !== 'object') continue;
-    const slug = typeof item.exercise_slug === 'string' ? item.exercise_slug.trim() : '';
-    const exName = typeof item.exercise_name === 'string' ? item.exercise_name.trim() : '';
-    if (!slug && !exName) continue;
+  for (let i = 0; i < obj.exercises.length; i++) {
+    const rawItem = obj.exercises[i];
+    if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) continue;
+    const item = rawItem as Record<string, unknown>;
 
-    const rep_min = Math.max(1, Math.round(Number(item.rep_min) || 8));
-    const rep_max = Math.max(rep_min, Math.round(Number(item.rep_max) || 12));
-    const target_sets = Math.min(20, Math.max(1, Math.round(Number(item.target_sets) || 3)));
+    const cleanSlug = sanitizeSlug(item.exercise_slug, 100);
+    const exName = sanitizeText(item.exercise_name, 100);
+    if (!cleanSlug && !exName) continue;
+
+    const rep_min = Math.round(clampFiniteNumber(item.rep_min, 1, 100, 8, 0));
+    const rep_max = Math.max(rep_min, Math.round(clampFiniteNumber(item.rep_max, 1, 100, 12, 0)));
+    const target_sets = Math.round(clampFiniteNumber(item.target_sets, 1, 20, 3, 0));
+
     const shortRaw = item.short_target_sets;
     const short_target_sets =
       shortRaw === null || shortRaw === undefined
         ? null
-        : Math.min(20, Math.max(0, Math.round(Number(shortRaw))));
+        : Math.round(clampFiniteNumber(shortRaw, 0, 20, 0, 0));
+
+    const notesRaw = sanitizeText(item.notes, 500);
 
     exercises.push({
-      exercise_slug: slug || exName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-      exercise_name: exName || slug,
-      primary_muscle:
-        typeof item.primary_muscle === 'string' && item.primary_muscle.trim()
-          ? item.primary_muscle.trim()
-          : 'Full Body',
-      equipment:
-        typeof item.equipment === 'string' && item.equipment.trim()
-          ? item.equipment.trim()
-          : 'Barbell',
-      movement_pattern:
-        typeof item.movement_pattern === 'string' && item.movement_pattern.trim()
-          ? item.movement_pattern.trim()
-          : 'Horizontal Push',
-      form_cue:
-        typeof item.form_cue === 'string' && item.form_cue.trim()
-          ? item.form_cue.trim()
-          : 'Control eccentric and drive cleanly through full range.',
-      sort_order: i,
+      exercise_slug: cleanSlug || sanitizeSlug(exName, 100) || 'custom-exercise',
+      exercise_name: exName || cleanSlug,
+      primary_muscle: sanitizeText(item.primary_muscle, 40, 'Full Body'),
+      equipment: sanitizeText(item.equipment, 40, 'Barbell'),
+      movement_pattern: sanitizeText(item.movement_pattern, 50, 'Horizontal Push'),
+      form_cue: sanitizeText(
+        item.form_cue,
+        300,
+        'Control eccentric and drive cleanly through full range.'
+      ),
+      sort_order: exercises.length,
       target_sets,
       short_target_sets,
       include_in_short: item.include_in_short !== false,
       rep_min,
       rep_max,
-      weight_step_kg: Math.max(0.25, Number(item.weight_step_kg) || 2.5),
-      rest_seconds: Math.max(0, Math.round(Number(item.rest_seconds) || 120)),
+      weight_step_kg: clampFiniteNumber(item.weight_step_kg, 0.25, 100, 2.5, 3),
+      rest_seconds: Math.round(clampFiniteNumber(item.rest_seconds, 0, 3600, 120, 0)),
       is_active: item.is_active !== false,
-      notes: typeof item.notes === 'string' ? item.notes : null,
+      notes: notesRaw || null,
     });
   }
 
@@ -220,6 +231,16 @@ export function parseAndValidateSplitImport(
 export function parseAndValidateSplitImportMany(
   rawJson: string
 ): { ok: true; payloads: PortableSplitPayload[] } | { ok: false; error: string } {
+  if (typeof rawJson !== 'string') {
+    return { ok: false, error: 'Paste JSON or upload a .json file first.' };
+  }
+  if (rawJson.length > MAX_SPLIT_IMPORT_BYTES) {
+    return {
+      ok: false,
+      error: `Import payload is too large (max ${Math.round(MAX_SPLIT_IMPORT_BYTES / 1000)} KB).`,
+    };
+  }
+
   const cleaned = stripJsonCodeFences(rawJson);
   if (!cleaned) {
     return { ok: false, error: 'Paste JSON or upload a .json file first.' };
@@ -235,15 +256,21 @@ export function parseAndValidateSplitImportMany(
   const rawSplits: Record<string, unknown>[] = [];
   if (Array.isArray(parsed)) {
     for (const item of parsed) {
-      if (item && typeof item === 'object') {
+      if (item && typeof item === 'object' && !Array.isArray(item)) {
         rawSplits.push(item as Record<string, unknown>);
       }
     }
   } else if (parsed && typeof parsed === 'object') {
     const obj = parsed as Record<string, unknown>;
     if (Array.isArray(obj.splits)) {
+      if (obj.schema !== undefined && obj.schema !== 'kinetic.split.v2') {
+        return {
+          ok: false,
+          error: `Unsupported split schema "${String(obj.schema)}". Expected "kinetic.split.v2".`,
+        };
+      }
       for (const item of obj.splits) {
-        if (item && typeof item === 'object') {
+        if (item && typeof item === 'object' && !Array.isArray(item)) {
           rawSplits.push(item as Record<string, unknown>);
         }
       }
@@ -256,6 +283,12 @@ export function parseAndValidateSplitImportMany(
 
   if (rawSplits.length === 0) {
     return { ok: false, error: 'No valid splits found in import payload.' };
+  }
+  if (rawSplits.length > MAX_SPLITS_PER_IMPORT) {
+    return {
+      ok: false,
+      error: `Too many splits in one import (max ${MAX_SPLITS_PER_IMPORT}).`,
+    };
   }
 
   const payloads: PortableSplitPayload[] = [];

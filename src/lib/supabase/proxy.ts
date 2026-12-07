@@ -7,6 +7,12 @@ function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
+function copyResponseCookies(source: NextResponse, target: NextResponse): void {
+  source.cookies.getAll().forEach((cookie) => {
+    target.cookies.set(cookie);
+  });
+}
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -39,21 +45,30 @@ export async function updateSession(request: NextRequest) {
   );
 
   // Validates JWT signature against project's published JWKS on every request
-  const { data } = await supabase.auth.getClaims();
-  const user = data?.claims;
+  const { data, error } = await supabase.auth.getClaims();
+  const isAuthenticated = !error && Boolean(data?.claims?.sub);
 
   const { pathname } = request.nextUrl;
 
-  if (!user && !isPublicPath(pathname)) {
+  if (!isAuthenticated && !isPublicPath(pathname)) {
+    if (pathname.startsWith('/api/')) {
+      const res = NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      copyResponseCookies(supabaseResponse, res);
+      return res;
+    }
     const url = request.nextUrl.clone();
     url.pathname = '/login';
-    return NextResponse.redirect(url);
+    const res = NextResponse.redirect(url);
+    copyResponseCookies(supabaseResponse, res);
+    return res;
   }
 
-  if (user && pathname === '/login') {
+  if (isAuthenticated && pathname === '/login') {
     const url = request.nextUrl.clone();
     url.pathname = '/';
-    return NextResponse.redirect(url);
+    const res = NextResponse.redirect(url);
+    copyResponseCookies(supabaseResponse, res);
+    return res;
   }
 
   return supabaseResponse;

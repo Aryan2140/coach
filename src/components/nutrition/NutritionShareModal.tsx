@@ -7,8 +7,8 @@ import {
   Copy,
   Download,
   FileJson,
+  FileText,
   Share2,
-  Sparkles,
   Upload,
   X,
 } from 'lucide-react';
@@ -20,18 +20,10 @@ import {
   parseAndValidateNutritionImport,
   serializeNutritionForExport,
 } from '@/lib/nutritionShare';
+import { copyTextSafe, downloadJsonFile } from '@/lib/clipboard';
 import { createClient } from '@/lib/supabase/client';
 
 type ShareTab = 'import' | 'export' | 'ai';
-
-async function copyTextSafe(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export function NutritionShareModal({
   isOpen,
@@ -101,13 +93,7 @@ export function NutritionShareModal({
   };
 
   const handleDownload = () => {
-    const blob = new Blob([exported.json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = exported.filename;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadJsonFile(exported.json, exported.filename);
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -174,10 +160,10 @@ export function NutritionShareModal({
           onClick={(e) => e.stopPropagation()}
           className="w-full max-w-lg max-h-[88dvh] rounded-2xl bg-surface border border-line-strong flex flex-col overflow-hidden"
         >
-          <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2 shrink-0">
+          <div className="px-4 py-2.5 border-b border-line flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <Share2 className="w-4 h-4 text-positive shrink-0" />
-              <h2 className="text-[15px] font-semibold text-ink truncate">
+              <h2 className="text-[16px] font-semibold text-ink truncate">
                 Meals &amp; Ingredients JSON
               </h2>
             </div>
@@ -185,14 +171,14 @@ export function NutritionShareModal({
               type="button"
               onClick={handleClose}
               aria-label="Close nutrition import/export"
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-muted hover:text-ink"
+              className="w-12 h-12 -mr-2 rounded-xl flex items-center justify-center text-muted hover:text-ink"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </button>
           </div>
 
           <div className="px-4 pt-3 shrink-0">
-            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-canvas border border-line">
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-elevated border border-line">
               {(
                 [
                   { id: 'import', label: 'Import' },
@@ -203,8 +189,9 @@ export function NutritionShareModal({
                 <button
                   key={t.id}
                   type="button"
+                  aria-pressed={activeTab === t.id}
                   onClick={() => setTabOverride(t.id)}
-                  className={`h-9 rounded-lg text-[12px] font-medium transition-colors ${
+                  className={`min-h-12 rounded-lg text-[13px] font-medium transition-colors ${
                     activeTab === t.id
                       ? 'bg-surface border border-line-strong text-positive font-semibold'
                       : 'text-muted hover:text-ink'
@@ -220,11 +207,12 @@ export function NutritionShareModal({
             {activeTab === 'export' && (
               <div className="space-y-3">
                 {singleMealId && (
-                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-canvas border border-line">
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-elevated border border-line">
                     <button
                       type="button"
+                      aria-pressed={exportScope === 'single'}
                       onClick={() => setExportScope('single')}
-                      className={`h-8 rounded-lg text-[11px] font-mono ${
+                      className={`min-h-12 rounded-lg text-[12px] font-medium ${
                         exportScope === 'single'
                           ? 'bg-surface border border-line-strong text-positive font-semibold'
                           : 'text-muted'
@@ -234,8 +222,9 @@ export function NutritionShareModal({
                     </button>
                     <button
                       type="button"
+                      aria-pressed={exportScope === 'all'}
                       onClick={() => setExportScope('all')}
-                      className={`h-8 rounded-lg text-[11px] font-mono ${
+                      className={`min-h-12 rounded-lg text-[12px] font-medium ${
                         exportScope === 'all'
                           ? 'bg-surface border border-line-strong text-positive font-semibold'
                           : 'text-muted'
@@ -246,7 +235,7 @@ export function NutritionShareModal({
                   </div>
                 )}
 
-                <div className="text-[11px] font-mono text-muted">
+                <div className="text-[12px] text-muted tabular-nums">
                   Includes {exported.payload.ingredients.length} ingredient
                   {exported.payload.ingredients.length === 1 ? '' : 's'} &amp;{' '}
                   {exported.payload.meals.length} meal
@@ -255,16 +244,17 @@ export function NutritionShareModal({
 
                 <textarea
                   readOnly
+                  aria-label="Exported nutrition JSON"
                   rows={8}
                   value={exported.json}
-                  className="w-full rounded-xl bg-canvas border border-line p-3 text-[11px] font-mono text-muted focus:outline-none"
+                  className="w-full rounded-xl bg-elevated border border-line p-3 text-[11px] font-mono text-ink/85 focus:outline-none"
                 />
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={handleCopyJson}
-                    className="h-11 rounded-xl bg-positive text-on-positive text-[13px] font-semibold inline-flex items-center justify-center gap-2"
+                    className="h-12 rounded-xl bg-positive text-on-positive text-[13px] font-semibold inline-flex items-center justify-center gap-2"
                   >
                     {copiedState === 'json' ? (
                       <Check className="w-4 h-4" />
@@ -276,7 +266,7 @@ export function NutritionShareModal({
                   <button
                     type="button"
                     onClick={handleDownload}
-                    className="h-11 rounded-xl bg-canvas border border-line-strong text-ink text-[13px] font-medium inline-flex items-center justify-center gap-2"
+                    className="h-12 rounded-xl bg-elevated border border-line-strong text-ink text-[13px] font-medium inline-flex items-center justify-center gap-2"
                   >
                     <Download className="w-4 h-4 text-accent" />
                     <span>Download .json</span>
@@ -287,29 +277,28 @@ export function NutritionShareModal({
 
             {activeTab === 'import' && (
               <div className="space-y-3">
-                {/* Quick-copy AI prompt & Example JSON right at top */}
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={handleCopyPrompt}
-                    className="h-10 px-3 rounded-xl bg-accent/12 border border-accent/35 text-accent text-[12px] font-semibold inline-flex items-center justify-center gap-1.5"
+                    className="h-12 px-3 rounded-xl bg-accent-tint border border-accent/35 text-accent text-[12px] font-semibold inline-flex items-center justify-center gap-1.5"
                   >
                     {copiedState === 'prompt' ? (
-                      <Check className="w-3.5 h-3.5" />
+                      <Check className="w-4 h-4" />
                     ) : (
-                      <Sparkles className="w-3.5 h-3.5" />
+                      <FileText className="w-4 h-4" />
                     )}
                     <span>{copiedState === 'prompt' ? 'Prompt Copied' : 'Copy AI Prompt'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleCopyExample}
-                    className="h-10 px-3 rounded-xl bg-canvas border border-line-strong text-ink text-[12px] font-medium inline-flex items-center justify-center gap-1.5"
+                    className="h-12 px-3 rounded-xl bg-elevated border border-line-strong text-ink text-[12px] font-medium inline-flex items-center justify-center gap-1.5"
                   >
                     {copiedState === 'example' ? (
-                      <Check className="w-3.5 h-3.5 text-positive" />
+                      <Check className="w-4 h-4 text-positive" />
                     ) : (
-                      <FileJson className="w-3.5 h-3.5 text-positive" />
+                      <FileJson className="w-4 h-4 text-positive" />
                     )}
                     <span>
                       {copiedState === 'example' ? 'Example Copied' : 'Copy Example JSON'}
@@ -318,7 +307,7 @@ export function NutritionShareModal({
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <label className="flex-1 h-10 rounded-xl bg-canvas border border-dashed border-line-strong text-[12px] font-medium text-muted hover:text-ink flex items-center justify-center gap-2 cursor-pointer">
+                  <label className="flex-1 h-12 rounded-xl bg-elevated border border-dashed border-line-strong text-[12px] font-medium text-muted hover:text-ink flex items-center justify-center gap-2 cursor-pointer">
                     <Upload className="w-4 h-4 text-positive" />
                     <span>Upload .json File</span>
                     <input
@@ -334,7 +323,7 @@ export function NutritionShareModal({
                       setRawInput(NUTRITION_EXAMPLE_JSON);
                       setImportError(null);
                     }}
-                    className="h-10 px-3 rounded-xl bg-canvas border border-line text-[11px] font-mono text-positive hover:border-positive/40 shrink-0"
+                    className="h-12 px-3.5 rounded-xl bg-elevated border border-line text-[12px] font-medium text-positive hover:border-positive/40 shrink-0"
                   >
                     Load Example
                   </button>
@@ -342,24 +331,25 @@ export function NutritionShareModal({
 
                 <textarea
                   rows={6}
+                  aria-label="Paste nutrition JSON"
                   value={rawInput}
                   onChange={(e) => {
                     setRawInput(e.target.value);
                     setImportError(null);
                   }}
                   placeholder="Paste ingredients/meals JSON generated by AI or exported earlier…"
-                  className="w-full rounded-xl bg-canvas border border-line p-3 text-[11px] font-mono text-ink placeholder:text-muted/50 focus:outline-none focus:border-positive/50"
+                  className="w-full rounded-xl bg-elevated border border-line p-3 text-[11px] font-mono text-ink placeholder:text-muted/60 focus:outline-none focus:border-positive/50"
                 />
 
                 {parsedPreview && parsedPreview.ok && (
-                  <div className="rounded-xl bg-canvas border border-positive/35 p-3 space-y-1">
-                    <div className="text-[12px] font-mono text-positive">
+                  <div className="rounded-xl bg-elevated border border-positive/35 p-3 space-y-1">
+                    <div className="text-[12px] font-medium text-positive tabular-nums">
                       Ready: {parsedPreview.payload.ingredients.length} ingredient
                       {parsedPreview.payload.ingredients.length === 1 ? '' : 's'} ·{' '}
                       {parsedPreview.payload.meals.length} meal
                       {parsedPreview.payload.meals.length === 1 ? '' : 's'}
                     </div>
-                    <div className="text-[11px] text-muted truncate">
+                    <div className="text-[12px] text-muted truncate">
                       {parsedPreview.payload.meals.length > 0
                         ? parsedPreview.payload.meals.map((m) => m.name).join(', ')
                         : parsedPreview.payload.ingredients.map((i) => i.name).join(', ')}
@@ -383,7 +373,7 @@ export function NutritionShareModal({
                   type="button"
                   disabled={importing || !parsedPreview?.ok}
                   onClick={handleImport}
-                  className="w-full h-11 rounded-xl bg-positive text-on-positive text-[14px] font-semibold disabled:opacity-50"
+                  className="w-full h-12 rounded-xl bg-positive text-on-positive text-[14px] font-semibold disabled:opacity-50"
                 >
                   {importing ? 'Importing…' : 'Import to Nutrition'}
                 </button>
@@ -392,8 +382,8 @@ export function NutritionShareModal({
 
             {activeTab === 'ai' && (
               <div className="space-y-3.5">
-                <div className="rounded-xl bg-positive/10 border border-positive/35 p-3 space-y-1.5">
-                  <div className="text-[12px] font-semibold text-positive">
+                <div className="rounded-xl bg-accent-tint border border-positive/35 p-3 space-y-1.5">
+                  <div className="text-[13px] font-semibold text-positive">
                     Turn Your Food Spreadsheet into Ready-to-Use Meals
                   </div>
                   <p className="text-[12px] text-ink/90 leading-snug">
@@ -405,53 +395,55 @@ export function NutritionShareModal({
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-mono uppercase text-muted">
+                    <span className="text-[12px] font-medium text-muted">
                       AI Conversion Prompt
                     </span>
                     <button
                       type="button"
                       onClick={handleCopyPrompt}
-                      className="h-8 px-2.5 rounded-lg bg-accent text-on-accent text-[11px] font-semibold inline-flex items-center gap-1.5"
+                      className="min-h-12 px-3.5 rounded-xl bg-accent text-on-accent text-[12px] font-semibold inline-flex items-center gap-1.5"
                     >
                       {copiedState === 'prompt' ? (
-                        <Check className="w-3.5 h-3.5" />
+                        <Check className="w-4 h-4" />
                       ) : (
-                        <Copy className="w-3.5 h-3.5" />
+                        <Copy className="w-4 h-4" />
                       )}
                       <span>{copiedState === 'prompt' ? 'Copied' : 'Copy AI Prompt'}</span>
                     </button>
                   </div>
                   <textarea
                     readOnly
+                    aria-label="AI prompt"
                     rows={7}
                     value={NUTRITION_AI_PROMPT}
-                    className="w-full rounded-xl bg-canvas border border-line p-2.5 text-[10px] font-mono text-ink/85 focus:outline-none"
+                    className="w-full rounded-xl bg-elevated border border-line p-2.5 text-[11px] text-ink/85 focus:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-mono uppercase text-muted">
+                    <span className="text-[12px] font-medium text-muted">
                       Example JSON Format
                     </span>
                     <button
                       type="button"
                       onClick={handleCopyExample}
-                      className="h-8 px-2.5 rounded-lg bg-canvas border border-line-strong text-ink text-[11px] font-medium inline-flex items-center gap-1.5"
+                      className="min-h-12 px-3.5 rounded-xl bg-elevated border border-line-strong text-ink text-[12px] font-medium inline-flex items-center gap-1.5"
                     >
                       {copiedState === 'example' ? (
-                        <Check className="w-3.5 h-3.5 text-positive" />
+                        <Check className="w-4 h-4 text-positive" />
                       ) : (
-                        <Copy className="w-3.5 h-3.5 text-positive" />
+                        <Copy className="w-4 h-4 text-positive" />
                       )}
                       <span>{copiedState === 'example' ? 'Copied' : 'Copy Example'}</span>
                     </button>
                   </div>
                   <textarea
                     readOnly
+                    aria-label="Example nutrition JSON"
                     rows={6}
                     value={NUTRITION_EXAMPLE_JSON}
-                    className="w-full rounded-xl bg-canvas border border-line p-2.5 text-[10px] font-mono text-muted focus:outline-none"
+                    className="w-full rounded-xl bg-elevated border border-line p-2.5 text-[11px] font-mono text-ink/85 focus:outline-none"
                   />
                 </div>
               </div>

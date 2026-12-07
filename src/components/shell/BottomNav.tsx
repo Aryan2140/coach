@@ -40,36 +40,33 @@ export function BottomNav() {
   const quickActions = [
     {
       id: 'log-macros',
-      label: 'Log Custom Meal / Macros',
+      label: 'Log Macros',
       onClick: () => {
         setMenuOpen(false);
         openLogMacros();
       },
       icon: Flame,
-      dotClass: 'bg-danger',
-      badgeBg: 'bg-danger/15 text-danger border-danger/30',
+      toneClass: 'bg-danger/12 text-danger border-danger/25',
     },
     {
       id: 'unscheduled-exercise',
-      label: 'Log Unscheduled Exercise',
+      label: 'Unscheduled Set',
       onClick: () => {
         setMenuOpen(false);
         openLogUnscheduled();
       },
       icon: Zap,
-      dotClass: 'bg-accent',
-      badgeBg: 'bg-accent/15 text-accent border-accent/30',
+      toneClass: 'bg-accent-tint text-accent border-accent/25',
     },
     {
       id: 'create-split',
-      label: 'Create New Split',
+      label: 'New Split',
       onClick: () => {
         setMenuOpen(false);
         openCreateSplit();
       },
       icon: Layers,
-      dotClass: 'bg-secondary',
-      badgeBg: 'bg-secondary/15 text-secondary border-secondary/30',
+      toneClass: 'bg-secondary/12 text-secondary border-secondary/25',
     },
   ] as const;
 
@@ -89,17 +86,17 @@ export function BottomNav() {
         )}
       </AnimatePresence>
 
-      <div className="fixed inset-x-0 bottom-0 z-50 pointer-events-none">
-        <div className="mx-auto max-w-lg px-3 pb-[max(env(safe-area-inset-bottom),0.55rem)] relative">
+      <div className="fixed inset-x-0 bottom-0 z-50 bg-[var(--bg-nav)] backdrop-blur-md border-t border-line pb-[env(safe-area-inset-bottom)]">
+        <div className="mx-auto max-w-lg relative">
           <AnimatePresence>
             {menuOpen && (
               <motion.div
                 key="fab-menu"
-                initial={{ opacity: 0, y: 20, scale: 0.94 }}
+                initial={{ opacity: 0, y: 16, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 16, scale: 0.94 }}
-                transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-                className="pointer-events-auto mb-3.5 flex flex-col items-center gap-2"
+                exit={{ opacity: 0, y: 12, scale: 0.96 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                className="absolute bottom-full inset-x-0 mb-3 px-4 flex flex-col items-center gap-2"
               >
                 {quickActions.map((action, idx) => {
                   const Icon = action.icon;
@@ -107,21 +104,21 @@ export function BottomNav() {
                     <motion.button
                       key={action.id}
                       type="button"
-                      initial={{ opacity: 0, y: 14 }}
+                      initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 10 }}
+                      exit={{ opacity: 0, y: 8 }}
                       transition={{
                         type: 'spring',
                         stiffness: 440,
                         damping: 28,
-                        delay: (quickActions.length - 1 - idx) * 0.035,
+                        delay: (quickActions.length - 1 - idx) * 0.03,
                       }}
                       onClick={action.onClick}
-                      className="w-full max-w-[300px] flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-surface/95 border border-line-strong [box-shadow:var(--shadow-nav)] active:scale-[0.98] transition-transform hover:border-accent/40"
+                      className="w-full max-w-[290px] min-h-12 flex items-center justify-between gap-3 px-4 py-2 rounded-2xl bg-surface border border-line-strong [box-shadow:var(--shadow-nav)] active:scale-[0.98] transition-transform hover:border-accent/40"
                     >
                       <span className="flex items-center gap-3">
                         <span
-                          className={`w-8 h-8 rounded-xl border flex items-center justify-center ${action.badgeBg}`}
+                          className={`w-8 h-8 rounded-xl border flex items-center justify-center ${action.toneClass}`}
                         >
                           <Icon className="w-4 h-4" />
                         </span>
@@ -129,7 +126,6 @@ export function BottomNav() {
                           {action.label}
                         </span>
                       </span>
-                      <span className={`w-1.5 h-1.5 rounded-full ${action.dotClass}`} />
                     </motion.button>
                   );
                 })}
@@ -139,7 +135,7 @@ export function BottomNav() {
 
           <nav
             aria-label="Primary Navigation"
-            className="pointer-events-auto relative grid grid-cols-5 items-center h-[64px] rounded-2xl bg-surface/95 backdrop-blur-lg border border-line-strong [box-shadow:var(--shadow-nav)] px-1.5"
+            className="grid grid-cols-[1fr_1fr_auto_1fr_1fr] items-center h-[58px] px-1"
           >
             {LEFT_TABS.map((tab) => {
               const active = isActive(tab.href);
@@ -149,30 +145,46 @@ export function BottomNav() {
                   key={tab.href}
                   href={tab.href}
                   prefetch={true}
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => setMenuOpen(false)}
-                  className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] rounded-xl transition-colors ${
+                  className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] min-w-[48px] transition-colors ${
                     active ? 'text-accent' : 'text-muted hover:text-ink'
                   }`}
                 >
-                  <Icon className="w-5 h-5" strokeWidth={active ? 2.25 : 1.75} />
-                  <span className="text-[10px] font-medium tracking-wide">
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-0 inset-x-4 h-[2px] rounded-full bg-accent"
+                    />
+                  )}
+                  <Icon
+                    className="w-5 h-5"
+                    strokeWidth={active ? 2.25 : 1.75}
+                    fill={active ? 'currentColor' : 'none'}
+                    fillOpacity={active ? 0.18 : 0}
+                  />
+                  <span
+                    className={`text-[11px] leading-none ${
+                      active ? 'font-semibold' : 'font-medium'
+                    }`}
+                  >
                     {tab.label}
                   </span>
                 </Link>
               );
             })}
 
-            <div className="flex items-center justify-center">
+            <div className="px-4 flex items-center justify-center">
               <motion.button
                 type="button"
-                aria-label={menuOpen ? 'Close quick actions' : 'Open quick actions'}
+                aria-label={menuOpen ? 'Close quick actions' : 'Quick actions'}
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((prev) => !prev)}
-                whileTap={{ scale: 0.94 }}
-                className={`relative -mt-2 w-12 h-12 rounded-full border flex items-center justify-center shadow-[0_8px_20px_rgba(0,0,0,0.26)] focus:outline-none transition-colors duration-200 ${
+                whileTap={{ scale: 0.95 }}
+                className={`relative w-12 h-12 rounded-full border flex items-center justify-center focus:outline-none transition-colors duration-200 ${
                   menuOpen
-                    ? 'bg-elevated border-accent/60'
-                    : 'bg-accent border-accent'
+                    ? 'bg-elevated border-accent text-accent'
+                    : 'bg-accent border-accent text-on-accent [box-shadow:var(--shadow-card)]'
                 }`}
               >
                 <motion.span
@@ -182,9 +194,9 @@ export function BottomNav() {
                     scale: menuOpen ? 0.5 : 1,
                   }}
                   transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-                  className="absolute flex items-center justify-center text-on-accent"
+                  className="absolute flex items-center justify-center"
                 >
-                  <Plus className="w-5 h-5" strokeWidth={2.5} />
+                  <Plus className="w-5 h-5" strokeWidth={2.4} />
                 </motion.span>
                 <motion.span
                   animate={{
@@ -193,9 +205,9 @@ export function BottomNav() {
                     scale: menuOpen ? 1 : 0.5,
                   }}
                   transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-                  className="absolute flex items-center justify-center text-accent"
+                  className="absolute flex items-center justify-center"
                 >
-                  <ArrowUp className="w-5 h-5" strokeWidth={2.5} />
+                  <ArrowUp className="w-5 h-5" strokeWidth={2.4} />
                 </motion.span>
               </motion.button>
             </div>
@@ -208,13 +220,29 @@ export function BottomNav() {
                   key={tab.href}
                   href={tab.href}
                   prefetch={true}
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => setMenuOpen(false)}
-                  className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] rounded-xl transition-colors ${
+                  className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] min-w-[48px] transition-colors ${
                     active ? 'text-accent' : 'text-muted hover:text-ink'
                   }`}
                 >
-                  <Icon className="w-5 h-5" strokeWidth={active ? 2.25 : 1.75} />
-                  <span className="text-[10px] font-medium tracking-wide">
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-0 inset-x-4 h-[2px] rounded-full bg-accent"
+                    />
+                  )}
+                  <Icon
+                    className="w-5 h-5"
+                    strokeWidth={active ? 2.25 : 1.75}
+                    fill={active ? 'currentColor' : 'none'}
+                    fillOpacity={active ? 0.18 : 0}
+                  />
+                  <span
+                    className={`text-[11px] leading-none ${
+                      active ? 'font-semibold' : 'font-medium'
+                    }`}
+                  >
                     {tab.label}
                   </span>
                 </Link>

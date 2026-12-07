@@ -1,31 +1,22 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { AnimatePresence, Reorder, motion, useDragControls } from 'framer-motion';
-import {
-  Archive,
-  ArrowDown,
-  ArrowUp,
-  GripVertical,
-  Layers,
-  Plus,
-  Search,
-  Trash2,
-  X,
-} from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Reorder } from 'framer-motion';
+import { Layers } from 'lucide-react';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
-import { NumericInput } from '@/components/ui/NumericInput';
-import { UnitDisplay } from '@/components/ui/UnitDisplay';
-import { ACCENT_OPTIONS } from '@/lib/accentColors';
-import { createClient } from '@/lib/supabase/client';
-import { WEEKDAY_ORDER, getTodayIsoDate } from '@/lib/schedule';
+import { ModalSheet } from '@/components/ui/ModalSheet';
+import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
+import { ExercisePickerSection } from '@/components/workout/ExercisePickerSection';
 import {
-  createCustomExercise,
-  saveSplitWithExercises,
-  type SplitExerciseDraft,
-} from '@/lib/splitMutations';
-import { kgToLbs, lbsToKg } from '@/lib/units';
+  SplitExerciseRowEditor,
+  type DraftWithKey,
+} from '@/components/workout/SplitExerciseRowEditor';
+import { SplitScheduleEditor } from '@/components/workout/SplitScheduleEditor';
+import { createClient } from '@/lib/supabase/client';
+import { getTodayIsoDate } from '@/lib/schedule';
+import { saveSplitWithExercises } from '@/lib/splitMutations';
+import { lbsToKg } from '@/lib/units';
 import type {
   AccentColor,
   Exercise,
@@ -33,274 +24,6 @@ import type {
   Split,
   SplitExercise,
 } from '@/types/database';
-
-const MUSCLES = [
-  'Chest',
-  'Back',
-  'Shoulders',
-  'Quads',
-  'Hamstrings',
-  'Glutes',
-  'Biceps',
-  'Triceps',
-  'Calves',
-  'Core',
-  'Forearms',
-  'Full Body',
-];
-
-const EQUIPMENTS = [
-  'Barbell',
-  'Dumbbell',
-  'Cable',
-  'Machine',
-  'Smith Machine',
-  'Bodyweight',
-  'Kettlebell',
-  'Band',
-];
-
-interface DraftWithKey extends SplitExerciseDraft {
-  localKey: string;
-}
-
-interface SortableExerciseRowProps {
-  item: DraftWithKey;
-  exercise: Exercise | undefined;
-  index: number;
-  total: number;
-  sessionMode: 'regular' | 'short';
-  primaryMassUnit: 'kg' | 'lbs';
-  onMove: (index: number, delta: -1 | 1) => void;
-  onChange: (localKey: string, patch: Partial<DraftWithKey>) => void;
-  onRemove: (item: DraftWithKey) => void;
-}
-
-function SortableExerciseRow({
-  item,
-  exercise,
-  index,
-  total,
-  sessionMode,
-  primaryMassUnit,
-  onMove,
-  onChange,
-  onRemove,
-}: SortableExerciseRowProps) {
-  const dragControls = useDragControls();
-  const displayStep =
-    primaryMassUnit === 'lbs'
-      ? Number(kgToLbs(item.weight_step_kg).toFixed(1))
-      : Number(item.weight_step_kg.toFixed(2));
-
-  const shortSetsValue = item.short_target_sets ?? Math.max(1, item.target_sets - 1);
-
-  return (
-    <Reorder.Item
-      value={item}
-      dragListener={false}
-      dragControls={dragControls}
-      className={`rounded-xl border p-3 space-y-2.5 transition-colors ${
-        item.is_active
-          ? 'bg-canvas border-line'
-          : 'bg-canvas/55 border-line/60 opacity-65'
-      }`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <button
-            type="button"
-            onPointerDown={(e) => dragControls.start(e)}
-            aria-label="Drag to reorder"
-            className="touch-none p-1 text-muted hover:text-ink cursor-grab active:cursor-grabbing shrink-0"
-          >
-            <GripVertical className="w-4 h-4" />
-          </button>
-          <div className="min-w-0">
-            <div className="text-[13px] font-medium text-ink truncate">
-              {exercise?.name ?? 'Exercise'}
-            </div>
-            <div className="text-[10px] font-mono text-muted flex items-center gap-1.5">
-              <span>{exercise?.primary_muscle}</span>
-              <span>·</span>
-              <span>{exercise?.equipment}</span>
-              {!item.is_active && (
-                <span className="text-danger uppercase">· Archived</span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            onClick={() => onMove(index, -1)}
-            disabled={index === 0}
-            aria-label="Move up"
-            className="w-7 h-7 rounded-lg bg-surface border border-line flex items-center justify-center text-muted disabled:opacity-30"
-          >
-            <ArrowUp className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onMove(index, 1)}
-            disabled={index === total - 1}
-            aria-label="Move down"
-            className="w-7 h-7 rounded-lg bg-surface border border-line flex items-center justify-center text-muted disabled:opacity-30"
-          >
-            <ArrowDown className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onChange(item.localKey, { is_active: !item.is_active })}
-            title={item.is_active ? 'Archive (keeps set history)' : 'Restore to active'}
-            aria-label={item.is_active ? 'Archive exercise' : 'Restore exercise'}
-            className={`h-7 px-2 rounded-lg border text-[10px] font-mono inline-flex items-center gap-1 ${
-              item.is_active
-                ? 'bg-surface border-line text-muted hover:text-ink'
-                : 'bg-positive/15 border-positive/40 text-positive'
-            }`}
-          >
-            <Archive className="w-3 h-3" />
-            <span>{item.is_active ? 'Active' : 'Restore'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onRemove(item)}
-            aria-label="Remove from split"
-            className="w-7 h-7 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-danger"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </div>
-
-      {sessionMode === 'regular' ? (
-        <div className="grid grid-cols-4 gap-2 pt-0.5">
-          <div className="rounded-lg bg-surface border border-line px-2.5 py-1.5">
-            <label className="block text-[9px] font-mono uppercase text-muted">Sets</label>
-            <NumericInput
-              integer
-              min={1}
-              max={20}
-              value={item.target_sets}
-              fallback={item.target_sets}
-              aria-label="Target sets"
-              onLiveChange={(val) => onChange(item.localKey, { target_sets: val })}
-              onCommit={(val) => onChange(item.localKey, { target_sets: val })}
-              className="w-full bg-transparent text-[13px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
-            />
-          </div>
-
-          <div className="rounded-lg bg-surface border border-line px-2.5 py-1.5">
-            <label className="block text-[9px] font-mono uppercase text-muted">Rep Min</label>
-            <NumericInput
-              integer
-              min={1}
-              max={50}
-              value={item.rep_min}
-              fallback={item.rep_min}
-              aria-label="Rep min"
-              onLiveChange={(min) => onChange(item.localKey, { rep_min: min })}
-              onCommit={(min) =>
-                onChange(item.localKey, {
-                  rep_min: min,
-                  rep_max: Math.max(min, item.rep_max),
-                })
-              }
-              className="w-full bg-transparent text-[13px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
-            />
-          </div>
-
-          <div className="rounded-lg bg-surface border border-line px-2.5 py-1.5">
-            <label className="block text-[9px] font-mono uppercase text-muted">Rep Max</label>
-            <NumericInput
-              integer
-              min={item.rep_min}
-              max={60}
-              value={item.rep_max}
-              fallback={item.rep_max}
-              aria-label="Rep max"
-              onLiveChange={(maxVal) => onChange(item.localKey, { rep_max: maxVal })}
-              onCommit={(maxVal) =>
-                onChange(item.localKey, {
-                  rep_max: Math.max(item.rep_min, maxVal),
-                })
-              }
-              className="w-full bg-transparent text-[13px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
-            />
-          </div>
-
-          <div className="rounded-lg bg-surface border border-line px-2.5 py-1.5">
-            <label className="block text-[9px] font-mono uppercase text-accent">
-              Step ({primaryMassUnit})
-            </label>
-            <NumericInput
-              min={0.25}
-              max={100}
-              decimals={2}
-              value={displayStep}
-              fallback={displayStep}
-              aria-label="Weight step"
-              onCommit={(raw) => {
-                const kg = primaryMassUnit === 'lbs' ? lbsToKg(raw) : raw;
-                onChange(item.localKey, { weight_step_kg: Number(kg.toFixed(3)) });
-              }}
-              className="w-full bg-transparent text-[13px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
-            />
-          </div>
-        </div>
-      ) : (
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-surface border border-line px-3 py-2">
-          <button
-            type="button"
-            onClick={() =>
-              onChange(item.localKey, { include_in_short: !item.include_in_short })
-            }
-            className={`px-2.5 h-7 rounded-md text-[11px] font-mono border transition-colors ${
-              item.include_in_short
-                ? 'bg-accent/15 border-accent/45 text-accent'
-                : 'bg-canvas border-line text-muted'
-            }`}
-          >
-            {item.include_in_short ? 'Included in Short' : 'Skipped in Short'}
-          </button>
-
-          {item.include_in_short && (
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-mono text-muted">Short Sets</span>
-              <NumericInput
-                integer
-                min={1}
-                max={20}
-                value={shortSetsValue}
-                fallback={shortSetsValue}
-                aria-label="Short session sets"
-                onLiveChange={(val) => onChange(item.localKey, { short_target_sets: val })}
-                onCommit={(val) => onChange(item.localKey, { short_target_sets: val })}
-                className="w-14 h-7 px-2 rounded-md bg-canvas border border-line text-center text-[13px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
-              />
-              <span className="text-[10px] font-mono text-muted">
-                (Reg {item.target_sets})
-              </span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {sessionMode === 'regular' && (
-        <div className="flex items-center justify-between text-[10px] font-mono text-muted px-0.5">
-          <span>
-            Double Progression: {item.target_sets}×{item.rep_min}–{item.rep_max}
-          </span>
-          <span>
-            +<UnitDisplay type="mass" value={item.weight_step_kg} className="text-[10px]" />
-          </span>
-        </div>
-      )}
-    </Reorder.Item>
-  );
-}
 
 export function SplitBuilderModal({
   isOpen,
@@ -319,8 +42,14 @@ export function SplitBuilderModal({
   onSaved: (result: { split: Split; splitExercises: SplitExercise[] }) => void;
   onExerciseCreated: (exercise: Exercise) => void;
 }) {
-  const { userId } = useAppData();
+  const { userId, ensureExercisesLoaded } = useAppData();
   const { preferences } = usePreferences();
+
+  useEffect(() => {
+    if (isOpen) {
+      void ensureExercisesLoaded();
+    }
+  }, [ensureExercisesLoaded, isOpen]);
 
   const [name, setName] = useState(editingSplit?.name ?? '');
   const [accentColor, setAccentColor] = useState<AccentColor>(
@@ -363,16 +92,6 @@ export function SplitBuilderModal({
       }))
   );
   const [removedIds, setRemovedIds] = useState<string[]>([]);
-
-  // Autocomplete search & custom exercise creation
-  const [query, setQuery] = useState('');
-  const [showCustomForm, setShowCustomForm] = useState(false);
-  const [customName, setCustomName] = useState('');
-  const [customMuscle, setCustomMuscle] = useState('Chest');
-  const [customEquipment, setCustomEquipment] = useState('Dumbbell');
-  const [customCue, setCustomCue] = useState('');
-  const [creatingCustom, setCreatingCustom] = useState(false);
-
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -380,28 +99,6 @@ export function SplitBuilderModal({
     () => new Map(exercises.map((e) => [e.id, e])),
     [exercises]
   );
-
-  const searchResults = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    return exercises
-      .filter(
-        (ex) =>
-          ex.name.toLowerCase().includes(q) ||
-          ex.primary_muscle.toLowerCase().includes(q) ||
-          ex.equipment.toLowerCase().includes(q)
-      )
-      .slice(0, 8);
-  }, [exercises, query]);
-
-  if (!isOpen) return null;
-
-  const scheduleCategory: 'daily' | 'weekdays' | 'interval' =
-    recurrenceType === 'daily'
-      ? 'daily'
-      : recurrenceType === 'weekdays'
-      ? 'weekdays'
-      : 'interval';
 
   const handleAddExercise = (ex: Exercise) => {
     setDrafts((prev) => [
@@ -422,7 +119,6 @@ export function SplitBuilderModal({
         notes: null,
       },
     ]);
-    setQuery('');
   };
 
   const handleMove = (idx: number, delta: -1 | 1) => {
@@ -451,32 +147,6 @@ export function SplitBuilderModal({
         .filter((d) => d.localKey !== item.localKey)
         .map((d, i) => ({ ...d, sort_order: i }))
     );
-  };
-
-  const handleCreateCustom = async () => {
-    if (!customName.trim()) return;
-    setCreatingCustom(true);
-    setError(null);
-    try {
-      const supabase = createClient();
-      const created = await createCustomExercise(supabase, userId, {
-        name: customName,
-        primary_muscle: customMuscle,
-        equipment: customEquipment,
-        movement_pattern: 'Custom',
-        form_cue: customCue,
-      });
-
-      onExerciseCreated(created);
-      handleAddExercise(created);
-      setCustomName('');
-      setCustomCue('');
-      setShowCustomForm(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create exercise.');
-    } finally {
-      setCreatingCustom(false);
-    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -523,383 +193,92 @@ export function SplitBuilderModal({
   };
 
   return (
-    <AnimatePresence>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="fixed inset-0 z-[60] bg-[var(--bg-overlay)] backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4"
-      >
-        <motion.div
-          initial={{ y: 36, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: 36, opacity: 0 }}
-          transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-          onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-xl max-h-[90dvh] rounded-2xl bg-surface border border-line-strong flex flex-col overflow-hidden"
-        >
-          {/* Header */}
-          <div className="px-4 py-3.5 border-b border-line flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-2">
-              <Layers className="w-4 h-4 text-secondary" />
-              <h2 className="text-[15px] font-semibold text-ink">
-                {editingSplit ? 'Edit Split & Schedule' : 'Custom Split Builder'}
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close builder"
-              className="p-1 text-muted hover:text-ink"
-            >
-              <X className="w-4 h-4" />
-            </button>
+    <ModalSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      title={editingSplit ? 'Edit Split' : 'New Split'}
+      icon={<Layers className="w-4 h-4 text-secondary shrink-0" />}
+      closeLabel="Close builder"
+      maxWidthClass="max-w-xl"
+      bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
+    >
+      <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-4 space-y-4">
+        {error && (
+          <div className="rounded-xl bg-danger/10 border border-danger/35 px-3.5 py-2 text-[12px] text-danger">
+            {error}
           </div>
+        )}
 
-          <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-4 space-y-4">
-            {error && (
-              <div className="rounded-xl bg-danger/10 border border-danger/35 px-3.5 py-2 text-[12px] text-danger">
-                {error}
-              </div>
-            )}
+        <SplitScheduleEditor
+          name={name}
+          onNameChange={setName}
+          accentColor={accentColor}
+          onAccentColorChange={setAccentColor}
+          recurrenceType={recurrenceType}
+          onRecurrenceTypeChange={setRecurrenceType}
+          weekdays={weekdays}
+          onWeekdaysChange={setWeekdays}
+          intervalValue={intervalValue}
+          onIntervalValueChange={setIntervalValue}
+          anchorDate={anchorDate}
+          onAnchorDateChange={setAnchorDate}
+          shortEnabled={shortEnabled}
+          onShortEnabledChange={setShortEnabled}
+          sessionTab={sessionTab}
+          onSessionTabChange={setSessionTab}
+        />
 
-            {/* Split Title + Accent Color */}
-            <div className="space-y-2.5">
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Split title (e.g. Upper Hypertrophy, Pull A)…"
-                className="w-full h-11 px-3.5 rounded-xl bg-canvas border border-line-strong text-[14px] text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent/60"
+        <ExercisePickerSection
+          userId={userId}
+          exercises={exercises}
+          activeCount={drafts.filter((d) => d.is_active).length}
+          onAddExercise={handleAddExercise}
+          onExerciseCreated={onExerciseCreated}
+          onError={setError}
+        />
+
+        {drafts.length === 0 ? (
+          <SmartEmptyState
+            compact
+            title="No exercises added"
+            hint="Search above to add exercises."
+          />
+        ) : (
+          <Reorder.Group
+            axis="y"
+            values={drafts}
+            onReorder={(newOrder) =>
+              setDrafts(newOrder.map((item, i) => ({ ...item, sort_order: i })))
+            }
+            className="space-y-2.5"
+          >
+            {drafts.map((item, idx) => (
+              <SplitExerciseRowEditor
+                key={item.localKey}
+                item={item}
+                exercise={exercisesById.get(item.exercise_id)}
+                index={idx}
+                total={drafts.length}
+                sessionMode={shortEnabled ? sessionTab : 'regular'}
+                primaryMassUnit={preferences.primary_mass_unit}
+                onMove={handleMove}
+                onChange={handleUpdateDraft}
+                onRemove={handleRemoveDraft}
               />
+            ))}
+          </Reorder.Group>
+        )}
 
-              <div className="grid grid-cols-4 gap-2">
-                {ACCENT_OPTIONS.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setAccentColor(c.id)}
-                    className={`h-8 rounded-lg border text-[11px] font-mono uppercase flex items-center justify-center gap-1.5 ${
-                      accentColor === c.id
-                        ? 'bg-elevated border-line-strong text-ink font-semibold'
-                        : 'bg-canvas border-line text-muted'
-                    }`}
-                  >
-                    <span
-                      className="w-2 h-2 rounded-full"
-                      style={{ backgroundColor: c.cssVar }}
-                    />
-                    <span>{c.id}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Dynamic Recurrence Selector */}
-            <div className="rounded-xl bg-canvas border border-line p-3.5 space-y-3">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-muted">
-                Schedule Recurrence
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5">
-                {[
-                  { id: 'daily', label: 'Daily' },
-                  { id: 'weekdays', label: 'Weekly' },
-                  { id: 'interval', label: 'Interval' },
-                ].map((opt) => {
-                  const active = scheduleCategory === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => {
-                        if (opt.id === 'daily') setRecurrenceType('daily');
-                        else if (opt.id === 'weekdays') setRecurrenceType('weekdays');
-                        else if (recurrenceType === 'daily' || recurrenceType === 'weekdays') {
-                          setRecurrenceType('interval_days');
-                        }
-                      }}
-                      className={`h-9 rounded-lg border text-[12px] font-medium transition-colors ${
-                        active
-                          ? 'bg-secondary/15 border-secondary/50 text-ink'
-                          : 'bg-surface border-line text-muted'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {scheduleCategory === 'weekdays' && (
-                <div className="grid grid-cols-7 gap-1">
-                  {WEEKDAY_ORDER.map((w) => {
-                    const on = weekdays.includes(w.day);
-                    return (
-                      <button
-                        key={w.day}
-                        type="button"
-                        onClick={() =>
-                          setWeekdays((prev) =>
-                            prev.includes(w.day)
-                              ? prev.filter((d) => d !== w.day)
-                              : [...prev, w.day]
-                          )
-                        }
-                        className={`h-9 rounded-lg text-[11px] font-mono border ${
-                          on
-                            ? 'bg-accent/15 border-accent/50 text-accent font-semibold'
-                            : 'bg-surface border-line text-muted'
-                        }`}
-                      >
-                        {w.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {scheduleCategory === 'interval' && (
-                <div className="grid grid-cols-12 gap-2">
-                  <div className="col-span-3 rounded-lg bg-surface border border-line px-2.5 py-1.5">
-                    <label className="block text-[9px] font-mono uppercase text-muted">
-                      Every
-                    </label>
-                    <NumericInput
-                      integer
-                      min={1}
-                      max={90}
-                      value={intervalValue}
-                      fallback={intervalValue}
-                      aria-label="Interval count"
-                      onLiveChange={setIntervalValue}
-                      onCommit={setIntervalValue}
-                      className="w-full bg-transparent text-[13px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
-                    />
-                  </div>
-                  <div className="col-span-4 rounded-lg bg-surface border border-line px-2 py-1.5">
-                    <label className="block text-[9px] font-mono uppercase text-muted">
-                      Unit
-                    </label>
-                    <select
-                      value={recurrenceType}
-                      onChange={(e) => setRecurrenceType(e.target.value as RecurrenceType)}
-                      className="w-full bg-transparent text-[13px] font-medium text-ink focus:outline-none"
-                    >
-                      <option value="interval_days">Days</option>
-                      <option value="interval_weeks">Weeks</option>
-                      <option value="fortnightly">Fortnights</option>
-                    </select>
-                  </div>
-                  <div className="col-span-5 rounded-lg bg-surface border border-line px-2.5 py-1.5">
-                    <label className="block text-[9px] font-mono uppercase text-muted">
-                      Anchor Date
-                    </label>
-                    <input
-                      type="date"
-                      value={anchorDate}
-                      onChange={(e) => setAnchorDate(e.target.value)}
-                      className="w-full bg-transparent text-[12px] font-mono text-ink focus:outline-none"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Regular vs Short Session Config Switch */}
-            <div className="rounded-xl bg-canvas border border-line p-3 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-medium text-ink">
-                  Short Session Variant
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !shortEnabled;
-                    setShortEnabled(next);
-                    if (!next) setSessionTab('regular');
-                  }}
-                  className={`px-3 h-7 rounded-lg border text-[11px] font-mono ${
-                    shortEnabled
-                      ? 'bg-positive/15 border-positive/45 text-positive'
-                      : 'bg-surface border-line text-muted'
-                  }`}
-                >
-                  {shortEnabled ? 'Enabled' : 'Disabled'}
-                </button>
-              </div>
-
-              {shortEnabled && (
-                <div className="grid grid-cols-2 gap-1.5">
-                  {(['regular', 'short'] as const).map((tab) => (
-                    <button
-                      key={tab}
-                      type="button"
-                      onClick={() => setSessionTab(tab)}
-                      className={`h-8 rounded-lg border text-[12px] font-medium capitalize ${
-                        sessionTab === tab
-                          ? 'bg-elevated border-accent/45 text-accent'
-                          : 'bg-surface border-line text-muted'
-                      }`}
-                    >
-                      {tab === 'regular' ? 'Regular Targets' : 'Short Session Overrides'}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Exercise Autocomplete & Custom Exercise Creator */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono uppercase tracking-wider text-muted">
-                  Exercises ({drafts.filter((d) => d.is_active).length} active)
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowCustomForm((prev) => !prev)}
-                  className="text-[11px] font-mono text-accent hover:underline"
-                >
-                  {showCustomForm ? 'Cancel Custom' : '+ Custom Exercise'}
-                </button>
-              </div>
-
-              {showCustomForm && (
-                <div className="rounded-xl bg-canvas border border-accent/30 p-3 space-y-2.5">
-                  <input
-                    type="text"
-                    placeholder="Custom exercise name…"
-                    value={customName}
-                    onChange={(e) => setCustomName(e.target.value)}
-                    className="w-full h-9 px-3 rounded-lg bg-surface border border-line text-[13px] text-ink focus:outline-none"
-                  />
-                  <div className="grid grid-cols-2 gap-2">
-                    <select
-                      value={customMuscle}
-                      onChange={(e) => setCustomMuscle(e.target.value)}
-                      className="h-9 px-2.5 rounded-lg bg-surface border border-line text-[12px] text-ink"
-                    >
-                      {MUSCLES.map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      value={customEquipment}
-                      onChange={(e) => setCustomEquipment(e.target.value)}
-                      className="h-9 px-2.5 rounded-lg bg-surface border border-line text-[12px] text-ink"
-                    >
-                      {EQUIPMENTS.map((eq) => (
-                        <option key={eq} value={eq}>
-                          {eq}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Concise 1-line form cue…"
-                    value={customCue}
-                    onChange={(e) => setCustomCue(e.target.value)}
-                    className="w-full h-9 px-3 rounded-lg bg-surface border border-line text-[12px] text-ink focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    disabled={creatingCustom || !customName.trim()}
-                    onClick={handleCreateCustom}
-                    className="w-full h-9 rounded-lg bg-accent text-on-accent text-[12px] font-semibold disabled:opacity-50"
-                  >
-                    {creatingCustom ? 'Creating…' : 'Save & Add to Split'}
-                  </button>
-                </div>
-              )}
-
-              <div className="relative">
-                <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search exercise library to add…"
-                  className="w-full h-10 pl-9 pr-3 rounded-xl bg-canvas border border-line text-[13px] text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent/50"
-                />
-              </div>
-
-              {searchResults.length > 0 && (
-                <div className="rounded-xl bg-canvas border border-line-strong divide-y divide-line max-h-48 overflow-y-auto">
-                  {searchResults.map((ex) => (
-                    <button
-                      key={ex.id}
-                      type="button"
-                      onClick={() => handleAddExercise(ex)}
-                      className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-surface transition-colors"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-[13px] font-medium text-ink truncate">
-                          {ex.name}
-                        </div>
-                        <div className="text-[10px] font-mono text-muted">
-                          {ex.primary_muscle} · {ex.equipment}
-                        </div>
-                      </div>
-                      <Plus className="w-4 h-4 text-accent shrink-0" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Ordered Split Exercises */}
-            {drafts.length === 0 ? (
-              <div className="rounded-xl bg-canvas border border-dashed border-line-strong p-4 text-center text-[12px] text-muted">
-                Search above to add exercises to this split.
-              </div>
-            ) : (
-              <Reorder.Group
-                axis="y"
-                values={drafts}
-                onReorder={(newOrder) =>
-                  setDrafts(newOrder.map((item, i) => ({ ...item, sort_order: i })))
-                }
-                className="space-y-2.5"
-              >
-                {drafts.map((item, idx) => (
-                  <SortableExerciseRow
-                    key={item.localKey}
-                    item={item}
-                    exercise={exercisesById.get(item.exercise_id)}
-                    index={idx}
-                    total={drafts.length}
-                    sessionMode={shortEnabled ? sessionTab : 'regular'}
-                    primaryMassUnit={preferences.primary_mass_unit}
-                    onMove={handleMove}
-                    onChange={handleUpdateDraft}
-                    onRemove={handleRemoveDraft}
-                  />
-                ))}
-              </Reorder.Group>
-            )}
-
-            {/* Save Button */}
-            <div className="pt-2 sticky bottom-0 bg-surface">
-              <button
-                type="submit"
-                disabled={saving}
-                className="w-full h-11 rounded-xl bg-accent text-on-accent text-[14px] font-semibold hover:brightness-105 active:scale-[0.99] transition-all disabled:opacity-60"
-              >
-                {saving
-                  ? 'Saving Split…'
-                  : editingSplit
-                  ? 'Save Changes'
-                  : 'Create Split'}
-              </button>
-            </div>
-          </form>
-        </motion.div>
-      </motion.div>
-    </AnimatePresence>
+        <div className="pt-2 sticky bottom-0 bg-surface">
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full h-12 rounded-xl bg-accent text-on-accent text-[14px] font-semibold hover:brightness-105 active:scale-[0.99] transition-all disabled:opacity-60"
+          >
+            {saving ? 'Saving Split…' : editingSplit ? 'Save Changes' : 'Create Split'}
+          </button>
+        </div>
+      </form>
+    </ModalSheet>
   );
 }

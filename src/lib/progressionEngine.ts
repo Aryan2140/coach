@@ -140,7 +140,7 @@ export function calculateNextSessionTarget(
       isStalled: false,
       stalledSessionsCount: 0,
       lastCleanSessionAt: null,
-      rationale: `No prior sessions — establish clean baseline for ${targetSets}×${repMin}–${repMax}.`,
+      rationale: `Set clean baseline for ${targetSets} x ${repMin}-${repMax} reps.`,
     };
   }
 
@@ -188,7 +188,7 @@ export function calculateNextSessionTarget(
       isStalled: false,
       stalledSessionsCount: 0,
       lastCleanSessionAt: lastClean?.startedAt ?? null,
-      rationale: 'Previous session marked estimated — hold weight and confirm clean reps.',
+      rationale: 'Confirm clean reps at this weight before adding load.',
     };
   }
 
@@ -213,7 +213,7 @@ export function calculateNextSessionTarget(
       isStalled: false,
       stalledSessionsCount: 0,
       lastCleanSessionAt: reference.startedAt,
-      rationale: `Hit ${repMax} reps across all ${targetSets} sets — increase load by step and reset to ${repMin} reps.`,
+      rationale: `Hit ${repMax} reps on all sets. Step up load and reset to ${repMin} reps.`,
     };
   }
 
@@ -256,8 +256,8 @@ export function calculateNextSessionTarget(
     stalledSessionsCount,
     lastCleanSessionAt: reference.startedAt,
     rationale: isStalled
-      ? `Matched load/reps across ${stalledSessionsCount} sessions — push +1 rep on lagging sets.`
-      : 'Hold weight and target +1 rep on lagging sets.',
+      ? `Matched for ${stalledSessionsCount} sessions. Push +1 rep on lagging sets.`
+      : 'Hold weight and add +1 rep on lagging sets.',
   };
 }
 
@@ -277,7 +277,7 @@ export function generateDailyPriorityGoal(
 ): DailyPriorityGoal {
   if (scheduledItems.length === 0) {
     return {
-      headline: 'No split scheduled today — recover cleanly or log an unscheduled focus session.',
+      headline: 'No split scheduled today. Recover or log a quick set.',
       focusExerciseId: null,
       focusExerciseName: null,
       category: 'rest',
@@ -301,7 +301,7 @@ export function generateDailyPriorityGoal(
       1
     );
     return {
-      headline: `Push for ${closeToJump.config.repMax} reps on ${closeToJump.config.exerciseName} today to unlock ${nextLoad} next session.`,
+      headline: `Hit ${closeToJump.config.repMax} reps on ${closeToJump.config.exerciseName} to unlock ${nextLoad}.`,
       focusExerciseId: closeToJump.config.exerciseId,
       focusExerciseName: closeToJump.config.exerciseName,
       category: 'close_to_jump',
@@ -316,7 +316,7 @@ export function generateDailyPriorityGoal(
   if (stalled && stalled.target.targetWeightKg !== null) {
     const currentLoad = formatMassString(stalled.target.targetWeightKg, unitPrefs, 1);
     return {
-      headline: `Break the ${stalled.target.stalledSessionsCount}-session plateau on ${stalled.config.exerciseName} by adding 1 clean rep at ${currentLoad} today.`,
+      headline: `Add 1 rep on ${stalled.config.exerciseName} at ${currentLoad} to break plateau.`,
       focusExerciseId: stalled.config.exerciseId,
       focusExerciseName: stalled.config.exerciseName,
       category: 'stalled',
@@ -330,7 +330,7 @@ export function generateDailyPriorityGoal(
   if (weightJump && weightJump.target.targetWeightKg !== null) {
     const newLoad = formatMassString(weightJump.target.targetWeightKg, unitPrefs, 1);
     return {
-      headline: `Step up to ${newLoad} for ${weightJump.config.repMin} clean reps on ${weightJump.config.exerciseName} today.`,
+      headline: `Step up to ${newLoad} for ${weightJump.config.repMin} reps on ${weightJump.config.exerciseName}.`,
       focusExerciseId: weightJump.config.exerciseId,
       focusExerciseName: weightJump.config.exerciseName,
       category: 'progression',
@@ -347,14 +347,14 @@ export function generateDailyPriorityGoal(
     const loadStr = formatMassString(activeRepPush.target.targetWeightKg, unitPrefs, 1);
     if (activeRepPush.target.action === 'confirm_estimated') {
       return {
-        headline: `Confirm clean reps on ${activeRepPush.config.exerciseName} at ${loadStr} today before progressing load.`,
+        headline: `Confirm ${activeRepPush.config.exerciseName} at ${loadStr} today.`,
         focusExerciseId: activeRepPush.config.exerciseId,
         focusExerciseName: activeRepPush.config.exerciseName,
         category: 'progression',
       };
     }
     return {
-      headline: `Drive +1 rep on lagging sets of ${activeRepPush.config.exerciseName} at ${loadStr} today.`,
+      headline: `Add 1 rep on ${activeRepPush.config.exerciseName} at ${loadStr}.`,
       focusExerciseId: activeRepPush.config.exerciseId,
       focusExerciseName: activeRepPush.config.exerciseName,
       category: 'progression',
@@ -364,7 +364,7 @@ export function generateDailyPriorityGoal(
   // 5. Baseline first session
   const first = targets[0];
   return {
-    headline: `Establish clean baseline working sets on ${first.config.exerciseName} (${first.config.repMin}–${first.config.repMax} reps) today.`,
+    headline: `Set baseline on ${first.config.exerciseName} (${first.config.repMin} to ${first.config.repMax} reps).`,
     focusExerciseId: first.config.exerciseId,
     focusExerciseName: first.config.exerciseName,
     category: 'baseline',
@@ -377,8 +377,8 @@ export interface CoachAdvicePart {
 }
 
 /**
- * Generates a concise single-sentence coaching directive rendered directly
- * underneath the current target method, highlighting key targets in bold.
+ * Generates a compact single-line coaching target rendered directly beneath
+ * the exercise title in WorkoutView.
  */
 export function buildCoachAdviceSentence(
   target: NextSessionTarget,
@@ -392,31 +392,27 @@ export function buildCoachAdviceSentence(
 
   if (target.action === 'baseline' || loadStr === null) {
     return [
-      { text: 'First logged session — aim for ' },
+      { text: 'Match ' },
       { text: `${targetReps} clean reps`, bold: true },
-      { text: ` in the ${config.repMin}–${config.repMax} range to set your starting load.` },
+      { text: ' to set baseline' },
     ];
   }
 
   if (target.action === 'increase_weight') {
     return [
-      { text: 'All sets hit ' },
-      { text: `${config.repMax} reps`, bold: true },
-      { text: ' last session — bump load to ' },
+      { text: 'Target: ' },
       { text: loadStr, bold: true },
-      { text: ' and aim for ' },
+      { text: ' x ' },
       { text: `${targetReps} clean reps`, bold: true },
-      { text: '.' },
     ];
   }
 
   if (target.action === 'confirm_estimated') {
     return [
-      { text: 'Previous set was estimated — hold ' },
+      { text: 'Confirm: ' },
       { text: loadStr, bold: true },
-      { text: ' and lock in ' },
-      { text: `${targetReps} clean reps`, bold: true },
-      { text: ' before progressing.' },
+      { text: ' x ' },
+      { text: `${targetReps} reps`, bold: true },
     ];
   }
 
@@ -427,45 +423,29 @@ export function buildCoachAdviceSentence(
       1
     );
     return [
-      { text: 'Hold ' },
+      { text: 'Target: ' },
       { text: loadStr, bold: true },
-      { text: ' and aim for ' },
+      { text: ' x ' },
       { text: `${targetReps} reps`, bold: true },
-      {
-        text: ` — only ${target.repsRemainingToJump} rep${
-          target.repsRemainingToJump === 1 ? '' : 's'
-        } left to unlock ${nextLoadStr}.`,
-      },
+      { text: ` (${target.repsRemainingToJump} to ${nextLoadStr})` },
     ];
   }
 
   if (target.isStalled) {
     return [
-      { text: `Matched across ${target.stalledSessionsCount} sessions — stay at ` },
+      { text: 'Target: ' },
       { text: loadStr, bold: true },
-      { text: ' and push for ' },
+      { text: ' x ' },
       { text: `${targetReps} reps`, bold: true },
-      { text: ' to break the plateau.' },
-    ];
-  }
-
-  const prevRep = target.previousRepsPerSet[setIndex] ?? 0;
-  if (prevRep > 0 && prevRep < config.repMax) {
-    return [
-      { text: 'Hold ' },
-      { text: loadStr, bold: true },
-      { text: ' and push for ' },
-      { text: `${targetReps} reps`, bold: true },
-      { text: ` (+1 over last session's ${prevRep}).` },
+      { text: ' (plateau)' },
     ];
   }
 
   return [
-    { text: 'Hold ' },
+    { text: 'Target: ' },
     { text: loadStr, bold: true },
-    { text: ' and hit ' },
+    { text: ' x ' },
     { text: `${targetReps} reps`, bold: true },
-    { text: ` while lagging sets catch up to ${config.repMax}.` },
   ];
 }
 

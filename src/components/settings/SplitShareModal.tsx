@@ -7,12 +7,13 @@ import {
   Copy,
   Download,
   FileJson,
+  FileText,
   Share2,
-  Sparkles,
   Upload,
   X,
 } from 'lucide-react';
 import { useAppData } from '@/components/providers/AppDataProvider';
+import { copyTextSafe, downloadJsonFile } from '@/lib/clipboard';
 import { createClient } from '@/lib/supabase/client';
 import { importSplitFromPayload } from '@/lib/splitMutations';
 import {
@@ -24,15 +25,6 @@ import {
 import type { Exercise, Split, SplitExercise } from '@/types/database';
 
 type ShareTab = 'import' | 'export' | 'ai';
-
-async function copyTextSafe(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export function SplitShareModal({
   mode,
@@ -122,13 +114,7 @@ export function SplitShareModal({
 
   const handleDownload = () => {
     if (!exported) return;
-    const blob = new Blob([exported.json], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = exported.filename;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadJsonFile(exported.json, exported.filename);
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -199,10 +185,10 @@ export function SplitShareModal({
           onClick={(e) => e.stopPropagation()}
           className="w-full max-w-lg max-h-[88dvh] rounded-2xl bg-surface border border-line-strong flex flex-col overflow-hidden"
         >
-          <div className="px-4 py-3 border-b border-line flex items-center justify-between gap-2 shrink-0">
+          <div className="px-4 py-2.5 border-b border-line flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <Share2 className="w-4 h-4 text-accent shrink-0" />
-              <h2 className="text-[15px] font-semibold text-ink truncate">
+              <h2 className="text-[16px] font-semibold text-ink truncate">
                 Workouts Import / Export
               </h2>
             </div>
@@ -210,14 +196,14 @@ export function SplitShareModal({
               type="button"
               onClick={handleClose}
               aria-label="Close workout share"
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-muted hover:text-ink"
+              className="w-12 h-12 -mr-2 rounded-xl flex items-center justify-center text-muted hover:text-ink"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" />
             </button>
           </div>
 
           <div className="px-4 pt-3 shrink-0">
-            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-canvas border border-line">
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-elevated border border-line">
               {(
                 [
                   { id: 'import', label: 'Import' },
@@ -228,8 +214,9 @@ export function SplitShareModal({
                 <button
                   key={t.id}
                   type="button"
+                  aria-pressed={activeTab === t.id}
                   onClick={() => setTabOverride(t.id)}
-                  className={`h-9 rounded-lg text-[12px] font-medium transition-colors ${
+                  className={`min-h-12 rounded-lg text-[13px] font-medium transition-colors ${
                     activeTab === t.id
                       ? 'bg-surface border border-line-strong text-accent font-semibold'
                       : 'text-muted hover:text-ink'
@@ -246,13 +233,14 @@ export function SplitShareModal({
               <div className="space-y-3">
                 {allSplits.length > 0 && !split && (
                   <div>
-                    <label className="block text-[10px] font-mono uppercase text-muted mb-1">
+                    <label className="block text-[12px] font-medium text-muted mb-1">
                       Select Split to Export
                     </label>
                     <select
+                      aria-label="Select split to export"
                       value={exportTargetSplit?.id ?? ''}
                       onChange={(e) => setSelectedExportSplitId(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl bg-canvas border border-line-strong text-[13px] text-ink focus:outline-none focus:border-accent"
+                      className="w-full h-12 px-3 rounded-xl bg-elevated border border-line-strong text-[13px] text-ink focus:outline-none focus:border-accent"
                     >
                       {allSplits.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -267,15 +255,16 @@ export function SplitShareModal({
                   <>
                     <textarea
                       readOnly
+                      aria-label="Exported split JSON"
                       rows={8}
                       value={exported.json}
-                      className="w-full rounded-xl bg-canvas border border-line p-3 text-[11px] font-mono text-muted focus:outline-none"
+                      className="w-full rounded-xl bg-elevated border border-line p-3 text-[11px] font-mono text-ink/85 focus:outline-none"
                     />
                     <div className="grid grid-cols-2 gap-2.5">
                       <button
                         type="button"
                         onClick={handleCopyJson}
-                        className="h-11 rounded-xl bg-accent text-on-accent text-[13px] font-semibold inline-flex items-center justify-center gap-2"
+                        className="h-12 rounded-xl bg-accent text-on-accent text-[13px] font-semibold inline-flex items-center justify-center gap-2"
                       >
                         {copiedState === 'json' ? (
                           <Check className="w-4 h-4" />
@@ -287,7 +276,7 @@ export function SplitShareModal({
                       <button
                         type="button"
                         onClick={handleDownload}
-                        className="h-11 rounded-xl bg-canvas border border-line-strong text-ink text-[13px] font-medium inline-flex items-center justify-center gap-2"
+                        className="h-12 rounded-xl bg-elevated border border-line-strong text-ink text-[13px] font-medium inline-flex items-center justify-center gap-2"
                       >
                         <Download className="w-4 h-4 text-positive" />
                         <span>Download .json</span>
@@ -295,7 +284,7 @@ export function SplitShareModal({
                     </div>
                   </>
                 ) : (
-                  <div className="rounded-xl bg-canvas border border-dashed border-line-strong p-4 text-[12px] text-muted text-center">
+                  <div className="rounded-xl bg-elevated border border-dashed border-line-strong p-4 text-[13px] text-muted text-center">
                     No splits available to export yet.
                   </div>
                 )}
@@ -304,29 +293,28 @@ export function SplitShareModal({
 
             {activeTab === 'import' && (
               <div className="space-y-3">
-                {/* Quick Copy Buttons for AI & Example JSON */}
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={handleCopyPrompt}
-                    className="h-10 px-3 rounded-xl bg-accent/12 border border-accent/35 text-accent text-[12px] font-semibold inline-flex items-center justify-center gap-1.5"
+                    className="h-12 px-3 rounded-xl bg-accent-tint border border-accent/35 text-accent text-[12px] font-semibold inline-flex items-center justify-center gap-1.5"
                   >
                     {copiedState === 'prompt' ? (
-                      <Check className="w-3.5 h-3.5" />
+                      <Check className="w-4 h-4" />
                     ) : (
-                      <Sparkles className="w-3.5 h-3.5" />
+                      <FileText className="w-4 h-4" />
                     )}
                     <span>{copiedState === 'prompt' ? 'Prompt Copied' : 'Copy AI Prompt'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleCopyExample}
-                    className="h-10 px-3 rounded-xl bg-canvas border border-line-strong text-ink text-[12px] font-medium inline-flex items-center justify-center gap-1.5"
+                    className="h-12 px-3 rounded-xl bg-elevated border border-line-strong text-ink text-[12px] font-medium inline-flex items-center justify-center gap-1.5"
                   >
                     {copiedState === 'example' ? (
-                      <Check className="w-3.5 h-3.5 text-positive" />
+                      <Check className="w-4 h-4 text-positive" />
                     ) : (
-                      <FileJson className="w-3.5 h-3.5 text-positive" />
+                      <FileJson className="w-4 h-4 text-positive" />
                     )}
                     <span>
                       {copiedState === 'example' ? 'Example Copied' : 'Copy Example JSON'}
@@ -335,7 +323,7 @@ export function SplitShareModal({
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <label className="flex-1 h-10 rounded-xl bg-canvas border border-dashed border-line-strong text-[12px] font-medium text-muted hover:text-ink flex items-center justify-center gap-2 cursor-pointer">
+                  <label className="flex-1 h-12 rounded-xl bg-elevated border border-dashed border-line-strong text-[12px] font-medium text-muted hover:text-ink flex items-center justify-center gap-2 cursor-pointer">
                     <Upload className="w-4 h-4 text-accent" />
                     <span>Upload .json File</span>
                     <input
@@ -351,7 +339,7 @@ export function SplitShareModal({
                       setRawInput(WORKOUT_EXAMPLE_JSON);
                       setImportError(null);
                     }}
-                    className="h-10 px-3 rounded-xl bg-canvas border border-line text-[11px] font-mono text-accent hover:border-accent/40 shrink-0"
+                    className="h-12 px-3.5 rounded-xl bg-elevated border border-line text-[12px] font-medium text-accent hover:border-accent/40 shrink-0"
                   >
                     Load Example
                   </button>
@@ -359,23 +347,24 @@ export function SplitShareModal({
 
                 <textarea
                   rows={6}
+                  aria-label="Paste split JSON"
                   value={rawInput}
                   onChange={(e) => {
                     setRawInput(e.target.value);
                     setImportError(null);
                   }}
                   placeholder="Paste workout JSON (1 split or multiple splits)…"
-                  className="w-full rounded-xl bg-canvas border border-line p-3 text-[11px] font-mono text-ink placeholder:text-muted/50 focus:outline-none focus:border-accent/50"
+                  className="w-full rounded-xl bg-elevated border border-line p-3 text-[11px] font-mono text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent/50"
                 />
 
                 {parsedPreview && parsedPreview.ok && (
-                  <div className="rounded-xl bg-canvas border border-positive/35 p-3 space-y-1">
+                  <div className="rounded-xl bg-elevated border border-positive/35 p-3 space-y-1">
                     {parsedPreview.payloads.map((pl, idx) => (
                       <div key={idx} className="flex items-center justify-between gap-2">
                         <span className="text-[13px] font-medium text-ink truncate">
                           {pl.name}
                         </span>
-                        <span className="text-[11px] font-mono text-positive shrink-0">
+                        <span className="text-[12px] text-positive shrink-0 tabular-nums">
                           {pl.exercises.length} exercises · {pl.recurrence_type.replace('_', ' ')}
                         </span>
                       </div>
@@ -393,7 +382,7 @@ export function SplitShareModal({
                   type="button"
                   disabled={importing || !parsedPreview?.ok}
                   onClick={handleImport}
-                  className="w-full h-11 rounded-xl bg-accent text-on-accent text-[14px] font-semibold disabled:opacity-50"
+                  className="w-full h-12 rounded-xl bg-accent text-on-accent text-[14px] font-semibold disabled:opacity-50"
                 >
                   {importing
                     ? 'Importing…'
@@ -406,66 +395,68 @@ export function SplitShareModal({
 
             {activeTab === 'ai' && (
               <div className="space-y-3.5">
-                <div className="rounded-xl bg-accent/10 border border-accent/35 p-3 space-y-1.5">
-                  <div className="text-[12px] font-semibold text-accent">
+                <div className="rounded-xl bg-accent-tint border border-accent/35 p-3 space-y-1.5">
+                  <div className="text-[13px] font-semibold text-accent">
                     Convert Any Spreadsheet or Routine with AI
                   </div>
                   <p className="text-[12px] text-ink/90 leading-snug">
                     1. Copy the AI Prompt below. 2. Paste it with your workout spreadsheet, notes,
-                    or Strong/Hevy table into ChatGPT, Claude, or Gemini. 3. Paste the returned JSON
+                    or app table into ChatGPT, Claude, or Gemini. 3. Paste the returned JSON
                     into the Import tab.
                   </p>
                 </div>
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-mono uppercase text-muted">
+                    <span className="text-[12px] font-medium text-muted">
                       AI Conversion Prompt
                     </span>
                     <button
                       type="button"
                       onClick={handleCopyPrompt}
-                      className="h-8 px-2.5 rounded-lg bg-accent text-on-accent text-[11px] font-semibold inline-flex items-center gap-1.5"
+                      className="min-h-12 px-3.5 rounded-xl bg-accent text-on-accent text-[12px] font-semibold inline-flex items-center gap-1.5"
                     >
                       {copiedState === 'prompt' ? (
-                        <Check className="w-3.5 h-3.5" />
+                        <Check className="w-4 h-4" />
                       ) : (
-                        <Copy className="w-3.5 h-3.5" />
+                        <Copy className="w-4 h-4" />
                       )}
                       <span>{copiedState === 'prompt' ? 'Copied' : 'Copy AI Prompt'}</span>
                     </button>
                   </div>
                   <textarea
                     readOnly
+                    aria-label="AI prompt"
                     rows={7}
                     value={WORKOUT_AI_PROMPT}
-                    className="w-full rounded-xl bg-canvas border border-line p-2.5 text-[10px] font-mono text-ink/85 focus:outline-none"
+                    className="w-full rounded-xl bg-elevated border border-line p-2.5 text-[11px] text-ink/85 focus:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-mono uppercase text-muted">
+                    <span className="text-[12px] font-medium text-muted">
                       Example Split JSON
                     </span>
                     <button
                       type="button"
                       onClick={handleCopyExample}
-                      className="h-8 px-2.5 rounded-lg bg-canvas border border-line-strong text-ink text-[11px] font-medium inline-flex items-center gap-1.5"
+                      className="min-h-12 px-3.5 rounded-xl bg-elevated border border-line-strong text-ink text-[12px] font-medium inline-flex items-center gap-1.5"
                     >
                       {copiedState === 'example' ? (
-                        <Check className="w-3.5 h-3.5 text-positive" />
+                        <Check className="w-4 h-4 text-positive" />
                       ) : (
-                        <Copy className="w-3.5 h-3.5 text-positive" />
+                        <Copy className="w-4 h-4 text-positive" />
                       )}
                       <span>{copiedState === 'example' ? 'Copied' : 'Copy Example'}</span>
                     </button>
                   </div>
                   <textarea
                     readOnly
+                    aria-label="Example split JSON"
                     rows={6}
                     value={WORKOUT_EXAMPLE_JSON}
-                    className="w-full rounded-xl bg-canvas border border-line p-2.5 text-[10px] font-mono text-muted focus:outline-none"
+                    className="w-full rounded-xl bg-elevated border border-line p-2.5 text-[11px] font-mono text-ink/85 focus:outline-none"
                   />
                 </div>
               </div>

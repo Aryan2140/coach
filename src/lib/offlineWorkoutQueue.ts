@@ -69,6 +69,29 @@ export interface PersistedActiveSession {
 
 const QUEUE_KEY_PREFIX = 'coach_workout_queue_v1:';
 const SESSION_KEY_PREFIX = 'coach_active_session_v1:';
+export const MAX_QUEUE_OPS = 250;
+
+const VALID_OPS = new Set<WorkoutSyncOp['op']>([
+  'start_session',
+  'upsert_set',
+  'delete_set',
+  'complete_session',
+]);
+
+function isValidOpForUser(item: unknown, userId: string): item is WorkoutSyncOp {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+  const candidate = item as {
+    id?: unknown;
+    op?: unknown;
+    payload?: { user_id?: unknown; id?: unknown };
+  };
+  if (typeof candidate.id !== 'string' || !candidate.id) return false;
+  if (typeof candidate.op !== 'string' || !VALID_OPS.has(candidate.op as WorkoutSyncOp['op'])) {
+    return false;
+  }
+  if (!candidate.payload || typeof candidate.payload !== 'object') return false;
+  return candidate.payload.user_id === userId && typeof candidate.payload.id === 'string';
+}
 
 export function getQueueStorageKey(userId: string): string {
   return `${QUEUE_KEY_PREFIX}${userId}`;
@@ -92,7 +115,6 @@ export function enqueueWorkoutOp(
       next[existingIdx] = nextOp;
       return next;
     }
-    // Re-creating/updating a deleted ID after delete should drop the old delete first
     const withoutStaleDelete = queue.filter(
       (item) => !(item.op === 'delete_set' && item.payload.id === nextOp.payload.id)
     );
@@ -104,7 +126,6 @@ export function enqueueWorkoutOp(
       (item) => item.op === 'upsert_set' && item.payload.id === nextOp.payload.id
     );
     if (hadUnsyncedUpsert) {
-      // Never hit the server at all for a set created & deleted locally while offline.
       return queue.filter(
         (item) => !(item.op === 'upsert_set' && item.payload.id === nextOp.payload.id)
       );
@@ -148,7 +169,8 @@ export function readWorkoutQueue(userId: string): WorkoutSyncOp[] {
     const raw = window.localStorage.getItem(getQueueStorageKey(userId));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as WorkoutSyncOp[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is WorkoutSyncOp => isValidOpForUser(item, userId));
   } catch {
     return [];
   }
@@ -158,10 +180,13 @@ export function writeWorkoutQueue(userId: string, queue: WorkoutSyncOp[]): void 
   if (typeof window === 'undefined' || !userId) return;
   try {
     const key = getQueueStorageKey(userId);
-    if (queue.length === 0) {
+    const validForUser = queue
+      .filter((item) => isValidOpForUser(item, userId))
+      .slice(-MAX_QUEUE_OPS);
+    if (validForUser.length === 0) {
       window.localStorage.removeItem(key);
     } else {
-      window.localStorage.setItem(key, JSON.stringify(queue));
+      window.localStorage.setItem(key, JSON.stringify(validForUser));
     }
   } catch {
     // Ignore storage quota errors
@@ -194,6 +219,43 @@ export function writePersistedActiveSession(
     }
   } catch {
     // Ignore storage quota errors
+  }
+}
+
+export function clearWorkoutStorageForUser(userId: string): void {
+  if (typeof window === 'undefined' || !userId) return;
+  try {
+    window.localStorage.removeItem(getQueueStorageKey(userId));
+    window.localStorage.removeItem(getSessionStorageKey(userId));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function purgeAllOfflineWorkoutStorage(userId?: string): void {
+  if (typeof window === 'undefined') return;
+  if (userId) {
+    clearWorkoutStorageForUser(userId);
+  }
+  try {
+    const storage = window.localStorage;
+    if (typeof storage.length === 'number' && typeof storage.key === 'function') {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i);
+        if (
+          key &&
+          (key.startsWith(QUEUE_KEY_PREFIX) || key.startsWith(SESSION_KEY_PREFIX))
+        ) {
+          keysToRemove.push(key);
+        }
+      }
+      for (const key of keysToRemove) {
+        storage.removeItem(key);
+      }
+    }
+  } catch {
+    // Ignore storage access errors
   }
 }
 
@@ -271,11 +333,20 @@ export async function flushWorkoutQueue(
           syncedCount,
           remainingCount: currentQueue.length,
           offline: true,
-          lastError: 'Offline — saved on device until connection returns.',
+          lastError: 'Offline. Saved on device until connection returns.',
         };
       }
 
       const op = currentQueue[0];
+      if (op.payload.user_id !== userId) {
+        const latestQueue = readWorkoutQueue(userId);
+        writeWorkoutQueue(
+          userId,
+          latestQueue.filter((item) => item.id !== op.id)
+        );
+        continue;
+      }
+
       try {
         if (op.op === 'start_session') {
           const { error } = await supabase
@@ -303,7 +374,6 @@ export async function flushWorkoutQueue(
           if (error) throw error;
         }
 
-        // Pop from the live queue cleanly in case more ops were appended during await
         const latestQueue = readWorkoutQueue(userId);
         const remaining = latestQueue.filter((item) => item.id !== op.id);
         writeWorkoutQueue(userId, remaining);
@@ -314,11 +384,10 @@ export async function flushWorkoutQueue(
             syncedCount,
             remainingCount: readWorkoutQueue(userId).length,
             offline: true,
-            lastError: 'Pending upload — will sync automatically when online.',
+            lastError: 'Pending upload. Syncs automatically when online.',
           };
         }
 
-        // Permanent validation/conflict error: drop only the failing op so queue cannot wedge.
         lastError =
           err instanceof Error
             ? err.message

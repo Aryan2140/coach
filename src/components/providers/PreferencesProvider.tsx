@@ -1,13 +1,54 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { MotionConfig } from 'framer-motion';
 import { createClient } from '@/lib/supabase/client';
-import { DEFAULT_THEME, getThemeDefinition, isValidThemeId } from '@/lib/themes';
-import type { Profile, ThemeId, UserPreferences } from '@/types/database';
+import {
+  DEFAULT_COLOR_MODE,
+  DEFAULT_THEME,
+  getThemeDefinition,
+  getThemeMetaColor,
+  isValidColorMode,
+  isValidThemeId,
+  resolveColorMode,
+} from '@/lib/themes';
+import type { ColorMode, Profile, ThemeId, UserPreferences } from '@/types/database';
+
+function subscribeSystemDark(callback: () => void): () => void {
+  if (typeof window === 'undefined' || !window.matchMedia) {
+    return () => {};
+  }
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+  if (typeof mq.addEventListener === 'function') {
+    mq.addEventListener('change', callback);
+    return () => mq.removeEventListener('change', callback);
+  }
+  mq.addListener(callback);
+  return () => mq.removeListener(callback);
+}
+
+function getSystemDarkSnapshot(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function getSystemDarkServerSnapshot(): boolean {
+  return false;
+}
 
 interface PreferencesContextValue {
   profile: Profile | null;
   preferences: UserPreferences;
+  colorMode: ColorMode;
+  resolvedColorMode: 'light' | 'dark';
   isSaving: boolean;
   saveError: string | null;
   sessionMode: 'regular' | 'short';
@@ -17,6 +58,7 @@ interface PreferencesContextValue {
   activeWorkoutLogId: string | null;
   setActiveWorkoutLogId: (workoutLogId: string | null) => void;
   updatePreferences: (patch: Partial<UserPreferences>) => Promise<void>;
+  setColorMode: (mode: ColorMode) => Promise<void>;
   updateDisplayName: (nextName: string) => Promise<boolean>;
   toggleMassUnit: (unit: 'kg' | 'lbs') => Promise<void>;
   toggleEnergyUnit: (unit: 'kcal' | 'kj') => Promise<void>;
@@ -25,6 +67,7 @@ interface PreferencesContextValue {
 const FALLBACK_PREFERENCES: UserPreferences = {
   user_id: '',
   theme: DEFAULT_THEME,
+  color_mode: DEFAULT_COLOR_MODE,
   show_kg: true,
   show_lbs: false,
   primary_mass_unit: 'kg',
@@ -64,6 +107,9 @@ export function PreferencesProvider({
     theme: isValidThemeId(initialPreferences?.theme)
       ? initialPreferences.theme
       : DEFAULT_THEME,
+    color_mode: isValidColorMode(initialPreferences?.color_mode)
+      ? initialPreferences.color_mode
+      : DEFAULT_COLOR_MODE,
   });
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -72,23 +118,42 @@ export function PreferencesProvider({
   const [activeSplitOverrideId, setActiveSplitOverrideId] = useState<string | null>(null);
   const [activeWorkoutLogId, setActiveWorkoutLogId] = useState<string | null>(null);
 
+  const prefersDark = useSyncExternalStore(
+    subscribeSystemDark,
+    getSystemDarkSnapshot,
+    getSystemDarkServerSnapshot
+  );
+
   const activeTheme: ThemeId = isValidThemeId(preferences.theme)
     ? preferences.theme
     : DEFAULT_THEME;
+  const colorMode: ColorMode = isValidColorMode(preferences.color_mode)
+    ? preferences.color_mode
+    : DEFAULT_COLOR_MODE;
+  const resolvedColorMode = resolveColorMode(colorMode, prefersDark);
 
   useEffect(() => {
     const def = getThemeDefinition(activeTheme);
     document.documentElement.dataset.theme = def.id;
+    document.documentElement.dataset.colorMode = resolvedColorMode;
     try {
       localStorage.setItem('coach_theme', def.id);
+      if (colorMode === 'system') {
+        localStorage.removeItem('coach_color_mode');
+      } else {
+        localStorage.setItem('coach_color_mode', colorMode);
+      }
     } catch {
       // Ignore storage quota errors
     }
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
     if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', def.themeColor);
+      metaThemeColor.setAttribute(
+        'content',
+        getThemeMetaColor(def, resolvedColorMode)
+      );
     }
-  }, [activeTheme]);
+  }, [activeTheme, colorMode, resolvedColorMode]);
 
   const updatePreferences = useCallback(
     async (patch: Partial<UserPreferences>) => {
@@ -116,6 +181,15 @@ export function PreferencesProvider({
       }
     },
     [initialPreferences?.user_id, preferences.user_id]
+  );
+
+  const setColorMode = useCallback(
+    async (mode: ColorMode) => {
+      await updatePreferences(
+        activeTheme !== 'stone' ? { theme: 'stone', color_mode: mode } : { color_mode: mode }
+      );
+    },
+    [activeTheme, updatePreferences]
   );
 
   const updateDisplayName = useCallback(
@@ -196,6 +270,8 @@ export function PreferencesProvider({
     () => ({
       profile,
       preferences,
+      colorMode,
+      resolvedColorMode,
       isSaving,
       saveError,
       sessionMode,
@@ -205,6 +281,7 @@ export function PreferencesProvider({
       activeWorkoutLogId,
       setActiveWorkoutLogId,
       updatePreferences,
+      setColorMode,
       updateDisplayName,
       toggleMassUnit,
       toggleEnergyUnit,
@@ -212,19 +289,26 @@ export function PreferencesProvider({
     [
       profile,
       preferences,
+      colorMode,
+      resolvedColorMode,
       isSaving,
       saveError,
       sessionMode,
       activeSplitOverrideId,
       activeWorkoutLogId,
       updatePreferences,
+      setColorMode,
       updateDisplayName,
       toggleMassUnit,
       toggleEnergyUnit,
     ]
   );
 
-  return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
+  return (
+    <MotionConfig reducedMotion="user">
+      <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>
+    </MotionConfig>
+  );
 }
 
 export function usePreferences() {

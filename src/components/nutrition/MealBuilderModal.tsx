@@ -203,8 +203,13 @@ export function MealBuilderModal({
                 {editingMeal ? 'Edit Meal' : 'Meal Builder'}
               </h2>
             </div>
-            <button type="button" onClick={onClose} className="text-muted hover:text-ink">
-              <X className="w-4 h-4" />
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close meal builder"
+              className="w-12 h-12 rounded-xl flex items-center justify-center text-muted hover:text-ink transition-transform active:scale-95"
+            >
+              <X className="w-5 h-5" />
             </button>
           </div>
 
@@ -221,7 +226,7 @@ export function MealBuilderModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder='Meal name (e.g. "Morning Fuel", "Post-Lift Bowl")'
-              className="w-full h-10 px-3 rounded-xl bg-canvas border border-line-strong text-[13px] text-ink placeholder:text-muted/60 focus:outline-none focus:border-positive/60"
+              className="w-full h-12 px-3.5 rounded-xl bg-canvas border border-line-strong text-[14px] text-ink placeholder:text-muted/60 focus:outline-none focus:border-positive/60"
             />
 
             {/* Slot & Time */}
@@ -232,7 +237,7 @@ export function MealBuilderModal({
                     key={slot}
                     type="button"
                     onClick={() => setMealSlot(slot)}
-                    className={`px-2.5 h-7 rounded-lg text-[11px] font-mono whitespace-nowrap border ${
+                    className={`px-3 min-h-12 rounded-xl text-[12px] font-medium whitespace-nowrap border transition-transform active:scale-95 ${
                       mealSlot === slot
                         ? 'bg-positive/15 border-positive/50 text-positive font-semibold'
                         : 'bg-canvas border-line text-muted'
@@ -245,14 +250,14 @@ export function MealBuilderModal({
 
               {macroProfiles.length > 0 && (
                 <div className="rounded-xl bg-canvas border border-line p-2.5 space-y-1.5">
-                  <span className="block text-[10px] font-mono uppercase text-muted">
+                  <span className="block text-[12px] font-medium text-muted">
                     Macro Profile (e.g. Carb Loading vs Rest Day)
                   </span>
                   <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
                     <button
                       type="button"
                       onClick={() => setMacroProfileId('')}
-                      className={`px-2.5 h-7 rounded-lg text-[11px] font-mono whitespace-nowrap border ${
+                      className={`px-3 min-h-12 rounded-xl text-[12px] font-medium whitespace-nowrap border transition-transform active:scale-95 ${
                         macroProfileId === ''
                           ? 'bg-accent/15 border-accent/50 text-accent font-semibold'
                           : 'bg-surface border-line text-muted'
@@ -265,7 +270,7 @@ export function MealBuilderModal({
                         key={mp.id}
                         type="button"
                         onClick={() => setMacroProfileId(mp.id)}
-                        className={`px-2.5 h-7 rounded-lg text-[11px] font-mono whitespace-nowrap border ${
+                        className={`px-3 min-h-12 rounded-xl text-[12px] font-medium whitespace-nowrap border transition-transform active:scale-95 ${
                           macroProfileId === mp.id
                             ? 'bg-accent/15 border-accent/50 text-accent font-semibold'
                             : 'bg-surface border-line text-muted'
@@ -280,14 +285,14 @@ export function MealBuilderModal({
 
               <div className="rounded-xl bg-canvas border border-line p-3 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-mono uppercase text-muted">
+                  <span className="text-[12px] font-medium text-muted">
                     Schedule & Time
                   </span>
                   <input
                     type="time"
                     value={scheduledTime}
                     onChange={(e) => setScheduledTime(e.target.value)}
-                    className="h-7 px-2 rounded-md bg-surface border border-line text-[12px] font-mono text-ink focus:outline-none"
+                    className="h-12 px-3 rounded-xl bg-surface border border-line text-[13px] font-medium text-ink focus:outline-none tabular-nums"
                   />
                 </div>
 
@@ -303,7 +308,7 @@ export function MealBuilderModal({
                       key={id}
                       type="button"
                       onClick={() => setRecurrenceType(id)}
-                      className={`h-8 rounded-lg border text-[11px] font-medium ${
+                      className={`min-h-12 rounded-xl border text-[12px] font-medium transition-transform active:scale-95 ${
                         recurrenceType === id
                           ? 'bg-secondary/15 border-secondary/50 text-ink'
                           : 'bg-surface border-line text-muted'
@@ -329,7 +334,7 @@ export function MealBuilderModal({
                                 : [...prev, w.day]
                             )
                           }
-                          className={`h-8 rounded-lg text-[10px] font-mono border ${
+                          className={`min-h-12 rounded-xl text-[12px] font-medium border transition-transform active:scale-95 ${
                             on
                               ? 'bg-accent/15 border-accent/50 text-accent font-semibold'
                               : 'bg-surface border-line text-muted'
@@ -345,7 +350,7 @@ export function MealBuilderModal({
                 {recurrenceType === 'interval_days' && (
                   <div className="grid grid-cols-2 gap-2">
                     <div className="rounded-lg bg-surface border border-line px-2.5 py-1.5">
-                      <label className="block text-[9px] font-mono uppercase text-muted">
+                      <label className="block text-[11px] font-medium text-muted mb-1">
                         Every N Days
                       </label>
                       <NumericInput
@@ -357,18 +362,18 @@ export function MealBuilderModal({
                         aria-label="Interval days"
                         onLiveChange={setIntervalValue}
                         onCommit={setIntervalValue}
-                        className="w-full bg-transparent text-[13px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
+                        className="w-full bg-transparent text-[14px] font-semibold text-ink focus:outline-none tabular-nums"
                       />
                     </div>
                     <div className="rounded-lg bg-surface border border-line px-2.5 py-1.5">
-                      <label className="block text-[9px] font-mono uppercase text-muted">
+                      <label className="block text-[11px] font-medium text-muted mb-1">
                         Anchor Date
                       </label>
                       <input
                         type="date"
                         value={anchorDate}
                         onChange={(e) => setAnchorDate(e.target.value)}
-                        className="w-full bg-transparent text-[12px] font-mono text-ink focus:outline-none"
+                        className="w-full bg-transparent text-[13px] font-medium text-ink focus:outline-none tabular-nums"
                       />
                     </div>
                   </div>
@@ -379,13 +384,13 @@ export function MealBuilderModal({
             {/* Ingredient Combiner */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono uppercase text-muted">
+                <span className="text-[12px] font-medium text-muted">
                   Ingredients ({draftIngredients.length})
                 </span>
                 <button
                   type="button"
                   onClick={onOpenNewIngredient}
-                  className="text-[11px] font-mono text-accent hover:underline"
+                  className="min-h-12 px-2.5 inline-flex items-center text-[12px] font-medium text-accent hover:underline transition-transform active:scale-95"
                 >
                   + New Ingredient
                 </button>
@@ -398,7 +403,7 @@ export function MealBuilderModal({
                   value={foodQuery}
                   onChange={(e) => setFoodQuery(e.target.value)}
                   placeholder="Search saved ingredients to add…"
-                  className="w-full h-9 pl-9 pr-3 rounded-xl bg-canvas border border-line text-[13px] text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent/50"
+                  className="w-full h-12 pl-9 pr-3.5 rounded-xl bg-canvas border border-line text-[14px] text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent/50"
                 />
               </div>
 
@@ -416,7 +421,7 @@ export function MealBuilderModal({
                           <div className="text-[12px] font-medium text-ink truncate">
                             {fi.name}
                           </div>
-                          <div className="text-[10px] font-mono text-muted">
+                          <div className="text-[11px] font-medium text-muted tabular-nums">
                             {fi.serving_size}
                             {fi.serving_unit} · P {Math.round(fi.protein_g)}g C{' '}
                             {Math.round(fi.carbs_g)}g F {Math.round(fi.fat_g)}g
@@ -449,7 +454,7 @@ export function MealBuilderModal({
                           <div className="text-[13px] font-medium text-ink truncate">
                             {fi.name}
                           </div>
-                          <div className="text-[10px] font-mono text-muted">
+                          <div className="text-[11px] font-medium text-muted tabular-nums">
                             {Number((fi.serving_size * item.quantity).toFixed(1))}
                             {fi.serving_unit}
                           </div>
@@ -473,7 +478,7 @@ export function MealBuilderModal({
                                 )
                               )
                             }
-                            className="w-7 h-7 rounded-lg bg-surface border border-line flex items-center justify-center text-muted"
+                            className="w-12 h-12 rounded-xl bg-surface border border-line flex items-center justify-center text-muted transition-transform active:scale-95"
                           >
                             <Minus className="w-3 h-3" />
                           </button>
@@ -502,7 +507,7 @@ export function MealBuilderModal({
                                 )
                               )
                             }
-                            className="w-12 text-center bg-transparent text-[12px] font-mono font-semibold text-ink focus:outline-none tabular-nums"
+                            className="w-12 h-12 text-center bg-transparent text-[14px] font-semibold text-ink focus:outline-none tabular-nums"
                           />
                           <button
                             type="button"
@@ -518,7 +523,7 @@ export function MealBuilderModal({
                                 )
                               )
                             }
-                            className="w-7 h-7 rounded-lg bg-surface border border-line flex items-center justify-center text-muted"
+                            className="w-12 h-12 rounded-xl bg-surface border border-line flex items-center justify-center text-muted transition-transform active:scale-95"
                           >
                             <Plus className="w-3 h-3" />
                           </button>
@@ -529,7 +534,7 @@ export function MealBuilderModal({
                                 prev.filter((d) => d.food_item_id !== item.food_item_id)
                               )
                             }
-                            className="w-7 h-7 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-danger"
+                            className="w-12 h-12 rounded-xl bg-surface border border-line flex items-center justify-center text-muted transition-transform active:scale-95 hover:text-danger"
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -544,8 +549,8 @@ export function MealBuilderModal({
             {/* Summed Totals Preview */}
             <div className="rounded-xl bg-canvas border border-line p-3 flex items-center justify-between gap-3">
               <div>
-                <div className="text-[10px] font-mono uppercase text-muted">Meal Totals</div>
-                <div className="text-[12px] font-mono text-ink mt-0.5">
+                <div className="text-[11px] font-medium text-muted">Meal Totals</div>
+                <div className="text-[13px] font-medium text-ink mt-0.5 tabular-nums">
                   P {Math.round(summedTotals.protein_g)}g · C {Math.round(summedTotals.carbs_g)}g ·
                   F {Math.round(summedTotals.fat_g)}g
                 </div>
@@ -553,14 +558,14 @@ export function MealBuilderModal({
               <UnitDisplay
                 type="energy"
                 value={summedTotals.energy_kcal}
-                primaryClassName="text-[15px] font-mono font-semibold text-positive tabular-nums"
+                primaryClassName="text-[15px] font-semibold text-positive tabular-nums"
               />
             </div>
 
             <button
               type="submit"
               disabled={saving}
-              className="w-full h-11 rounded-xl bg-positive text-on-positive text-[14px] font-semibold disabled:opacity-60"
+              className="w-full h-12 rounded-xl bg-positive text-on-positive text-[14px] font-semibold transition-transform active:scale-95 disabled:opacity-60"
             >
               {saving ? 'Saving Meal…' : editingMeal ? 'Save Changes' : 'Create Meal'}
             </button>

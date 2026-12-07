@@ -1,6 +1,8 @@
 export type AccentColor = 'cyan' | 'lime' | 'coral' | 'violet';
 
-export type ThemeId = 'carbon' | 'iron' | 'chalk' | 'terminal' | 'editorial';
+export type ThemeId = 'stone' | 'carbon' | 'iron' | 'chalk' | 'terminal' | 'editorial';
+
+export type ColorMode = 'system' | 'light' | 'dark';
 
 export type NutritionMode = 'overall_macros' | 'meal_plan';
 
@@ -49,6 +51,7 @@ export interface Profile {
 export interface UserPreferences {
   user_id: string;
   theme?: ThemeId;
+  color_mode?: ColorMode;
   show_kg: boolean;
   show_lbs: boolean;
   primary_mass_unit: 'kg' | 'lbs';

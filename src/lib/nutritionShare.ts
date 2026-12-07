@@ -1,9 +1,21 @@
+import {
+  FORBIDDEN_OBJECT_KEYS,
+  clampFiniteNumber,
+  isValidIsoDate,
+  sanitizeSlug,
+  sanitizeText,
+  sanitizeTime24h,
+  sanitizeWeekdays,
+  stripJsonCodeFences,
+} from './importValidation';
 import type {
   FoodItem,
   Meal,
   MealIngredient,
   MealSchedule,
 } from '@/types/database';
+
+export { stripJsonCodeFences } from './importValidation';
 
 export interface PortableFoodItem {
   name: string;
@@ -34,6 +46,7 @@ export interface PortableMealSchedule {
 export interface PortableMeal {
   name: string;
   meal_slot: Meal['meal_slot'];
+  macro_profile_id?: string | null;
   notes: string | null;
   ingredients: PortableMealIngredientRef[];
   schedule: PortableMealSchedule;
@@ -44,6 +57,12 @@ export interface PortableNutritionPayload {
   ingredients: PortableFoodItem[];
   meals: PortableMeal[];
 }
+
+export const MAX_NUTRITION_IMPORT_BYTES = 500_000;
+export const MAX_INGREDIENTS_PER_IMPORT = 300;
+export const MAX_MEALS_PER_IMPORT = 60;
+export const MAX_INGREDIENTS_PER_MEAL = 40;
+export const MAX_MICROS_PER_ITEM = 20;
 
 const VALID_MEAL_SLOTS = new Set<Meal['meal_slot']>([
   'breakfast',
@@ -61,47 +80,46 @@ const VALID_RECURRENCE = new Set<MealSchedule['recurrence_type']>([
   'interval_days',
 ]);
 
-export function stripJsonCodeFences(raw: string): string {
-  const trimmed = raw.trim();
-  const fenced = trimmed.match(/^```(?:json|JSON)?\s*\n?([\s\S]*?)\n?```$/);
-  if (fenced) return fenced[1].trim();
-  return trimmed;
-}
-
 function normalizeMicros(raw: unknown): Record<string, number> {
-  if (!raw || typeof raw !== 'object') return {};
-  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out = Object.create(null) as Record<string, number>;
+  let count = 0;
+
   for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-    const cleanKey = k.trim().toLowerCase();
+    if (count >= MAX_MICROS_PER_ITEM) break;
+    const cleanKey = k
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 40);
+    if (!cleanKey || FORBIDDEN_OBJECT_KEYS.has(cleanKey)) continue;
     const num = Number(v);
-    if (cleanKey && Number.isFinite(num) && num >= 0) {
-      out[cleanKey] = Math.round(num * 100) / 100;
+    if (Number.isFinite(num) && num >= 0) {
+      out[cleanKey] = clampFiniteNumber(num, 0, 100_000, 0, 2);
+      count += 1;
     }
   }
-  return out;
+  return { ...out };
 }
 
 function toPortableFoodItem(raw: Record<string, unknown>): PortableFoodItem | null {
-  const name = typeof raw.name === 'string' ? raw.name.trim() : '';
-  if (!name || name.length > 100) return null;
+  const name = sanitizeText(raw.name, 100);
+  if (!name) return null;
 
-  const brand =
-    typeof raw.brand === 'string' && raw.brand.trim() ? raw.brand.trim() : null;
-  const serving_size = Math.max(0.01, Number(raw.serving_size) || 100);
-  const serving_unit =
-    typeof raw.serving_unit === 'string' && raw.serving_unit.trim()
-      ? raw.serving_unit.trim()
-      : 'g';
+  const brand = sanitizeText(raw.brand, 80) || null;
+  const serving_size = clampFiniteNumber(raw.serving_size, 0.01, 10_000, 100, 2);
+  const serving_unit = sanitizeText(raw.serving_unit, 24, 'g');
 
   return {
     name,
     brand,
-    serving_size: Math.round(serving_size * 100) / 100,
+    serving_size,
     serving_unit,
-    energy_kcal: Math.max(0, Math.round((Number(raw.energy_kcal) || 0) * 100) / 100),
-    protein_g: Math.max(0, Math.round((Number(raw.protein_g) || 0) * 100) / 100),
-    carbs_g: Math.max(0, Math.round((Number(raw.carbs_g) || 0) * 100) / 100),
-    fat_g: Math.max(0, Math.round((Number(raw.fat_g) || 0) * 100) / 100),
+    energy_kcal: clampFiniteNumber(raw.energy_kcal, 0, 50_000, 0, 2),
+    protein_g: clampFiniteNumber(raw.protein_g, 0, 5_000, 0, 2),
+    carbs_g: clampFiniteNumber(raw.carbs_g, 0, 5_000, 0, 2),
+    fat_g: clampFiniteNumber(raw.fat_g, 0, 5_000, 0, 2),
     micros: normalizeMicros(raw.micros),
   };
 }
@@ -109,28 +127,33 @@ function toPortableFoodItem(raw: Record<string, unknown>): PortableFoodItem | nu
 function toPortableMeal(
   raw: Record<string, unknown>,
   extraIngredients: PortableFoodItem[]
-): PortableMeal | null {
-  const name = typeof raw.name === 'string' ? raw.name.trim() : '';
-  if (!name || name.length > 100) return null;
+): { meal: PortableMeal | null; error?: string } {
+  const name = sanitizeText(raw.name, 100);
+  if (!name) return { meal: null };
 
   const slotCandidate =
-    typeof raw.meal_slot === 'string' ? (raw.meal_slot.trim() as Meal['meal_slot']) : 'meal';
+    typeof raw.meal_slot === 'string'
+      ? (raw.meal_slot.trim().toLowerCase() as Meal['meal_slot'])
+      : 'meal';
   const meal_slot: Meal['meal_slot'] = VALID_MEAL_SLOTS.has(slotCandidate)
     ? slotCandidate
     : 'meal';
 
   const rawIngs = Array.isArray(raw.ingredients) ? raw.ingredients : [];
+  if (rawIngs.length > MAX_INGREDIENTS_PER_MEAL) {
+    return {
+      meal: null,
+      error: `Meal "${name}" exceeds the ${MAX_INGREDIENTS_PER_MEAL}-ingredient limit.`,
+    };
+  }
+
   const ingredients: PortableMealIngredientRef[] = [];
 
   for (const item of rawIngs) {
-    if (!item || typeof item !== 'object') continue;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
     const obj = item as Record<string, unknown>;
     const ingName =
-      typeof obj.ingredient_name === 'string' && obj.ingredient_name.trim()
-        ? obj.ingredient_name.trim()
-        : typeof obj.name === 'string' && obj.name.trim()
-        ? obj.name.trim()
-        : '';
+      sanitizeText(obj.ingredient_name, 100) || sanitizeText(obj.name, 100);
     if (!ingName) continue;
 
     // If AI embedded macros inside the ingredient entry directly, promote it to ingredients list
@@ -146,12 +169,12 @@ function toPortableMeal(
 
     ingredients.push({
       ingredient_name: ingName,
-      quantity: Math.max(0.05, Math.round((Number(obj.quantity) || 1) * 100) / 100),
+      quantity: clampFiniteNumber(obj.quantity, 0.05, 1_000, 1, 3),
     });
   }
 
   const rawSched =
-    raw.schedule && typeof raw.schedule === 'object'
+    raw.schedule && typeof raw.schedule === 'object' && !Array.isArray(raw.schedule)
       ? (raw.schedule as Record<string, unknown>)
       : {};
   const recRaw =
@@ -162,38 +185,53 @@ function toPortableMeal(
     ? recRaw
     : 'daily';
 
-  const weekdays = Array.isArray(rawSched.weekdays)
-    ? rawSched.weekdays
-        .map(Number)
-        .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
-    : [];
+  const weekdays = sanitizeWeekdays(rawSched.weekdays);
+  const interval_value = Math.round(clampFiniteNumber(rawSched.interval_value, 1, 90, 1, 0));
 
-  const interval_value = Math.max(1, Math.round(Number(rawSched.interval_value) || 1));
-  const anchor_date =
-    typeof rawSched.anchor_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawSched.anchor_date)
-      ? rawSched.anchor_date
-      : new Date().toISOString().slice(0, 10);
+  if (rawSched.anchor_date !== undefined && !isValidIsoDate(rawSched.anchor_date)) {
+    return {
+      meal: null,
+      error: `Meal "${name}" has an invalid anchor_date (expected YYYY-MM-DD).`,
+    };
+  }
+  const anchor_date = isValidIsoDate(rawSched.anchor_date)
+    ? rawSched.anchor_date
+    : new Date().toISOString().slice(0, 10);
 
   let scheduled_time: string | null = null;
-  if (typeof rawSched.scheduled_time === 'string' && rawSched.scheduled_time.trim()) {
-    const cleanTime = rawSched.scheduled_time.trim();
-    if (/^\d{2}:\d{2}(:\d{2})?$/.test(cleanTime)) {
-      scheduled_time = cleanTime.slice(0, 5);
+  if (rawSched.scheduled_time !== undefined && rawSched.scheduled_time !== null) {
+    const rawTimeStr =
+      typeof rawSched.scheduled_time === 'string' ? rawSched.scheduled_time.trim() : '';
+    if (rawTimeStr) {
+      const validTime = sanitizeTime24h(rawTimeStr);
+      if (!validTime) {
+        return {
+          meal: null,
+          error: `Meal "${name}" has an invalid scheduled_time (expected HH:MM).`,
+        };
+      }
+      scheduled_time = validTime;
     }
   }
 
+  const notes = sanitizeText(raw.notes, 500) || null;
+  const macroProfileId = sanitizeText(raw.macro_profile_id, 64) || null;
+
   return {
-    name,
-    meal_slot,
-    notes: typeof raw.notes === 'string' && raw.notes.trim() ? raw.notes.trim() : null,
-    ingredients,
-    schedule: {
-      recurrence_type,
-      weekdays,
-      interval_value,
-      anchor_date,
-      scheduled_time,
-      is_active: rawSched.is_active !== false,
+    meal: {
+      name,
+      meal_slot,
+      ...(macroProfileId ? { macro_profile_id: macroProfileId } : {}),
+      notes,
+      ingredients,
+      schedule: {
+        recurrence_type,
+        weekdays,
+        interval_value,
+        anchor_date,
+        scheduled_time,
+        is_active: rawSched.is_active !== false,
+      },
     },
   };
 }
@@ -229,6 +267,7 @@ export function serializeNutritionForExport(input: {
     return {
       name: meal.name,
       meal_slot: meal.meal_slot,
+      ...(meal.macro_profile_id ? { macro_profile_id: meal.macro_profile_id } : {}),
       notes: meal.notes ?? null,
       ingredients: ings,
       schedule: {
@@ -264,12 +303,10 @@ export function serializeNutritionForExport(input: {
     meals: portableMeals,
   };
 
-  const baseName = input.singleMealId && targetMeals[0]
-    ? targetMeals[0].name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-+|-+$/g, '') || 'meal'
-    : 'nutrition-library';
+  const baseName =
+    input.singleMealId && targetMeals[0]
+      ? sanitizeSlug(targetMeals[0].name, 60) || 'meal'
+      : 'nutrition-library';
 
   return {
     payload,
@@ -281,6 +318,16 @@ export function serializeNutritionForExport(input: {
 export function parseAndValidateNutritionImport(
   rawJson: string
 ): { ok: true; payload: PortableNutritionPayload } | { ok: false; error: string } {
+  if (typeof rawJson !== 'string') {
+    return { ok: false, error: 'Paste JSON or upload a .json file first.' };
+  }
+  if (rawJson.length > MAX_NUTRITION_IMPORT_BYTES) {
+    return {
+      ok: false,
+      error: `Nutrition payload is too large (max ${Math.round(MAX_NUTRITION_IMPORT_BYTES / 1000)} KB).`,
+    };
+  }
+
   const cleaned = stripJsonCodeFences(rawJson);
   if (!cleaned) {
     return { ok: false, error: 'Paste JSON or upload a .json file first.' };
@@ -298,7 +345,7 @@ export function parseAndValidateNutritionImport(
 
   if (Array.isArray(parsed)) {
     for (const item of parsed) {
-      if (!item || typeof item !== 'object') continue;
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
       const obj = item as Record<string, unknown>;
       if (Array.isArray(obj.ingredients) || typeof obj.meal_slot === 'string') {
         rawMeals.push(obj);
@@ -308,20 +355,27 @@ export function parseAndValidateNutritionImport(
     }
   } else if (parsed && typeof parsed === 'object') {
     const obj = parsed as Record<string, unknown>;
+    if (obj.schema !== undefined && obj.schema !== 'coach.nutrition.v1') {
+      return {
+        ok: false,
+        error: `Unsupported schema "${String(obj.schema)}". Expected "coach.nutrition.v1".`,
+      };
+    }
+
     if (Array.isArray(obj.ingredients) && typeof obj.meal_slot === 'string' && !obj.meals) {
       // Single meal object pasted directly
       rawMeals.push(obj);
     } else {
       if (Array.isArray(obj.ingredients)) {
         for (const item of obj.ingredients) {
-          if (item && typeof item === 'object') {
+          if (item && typeof item === 'object' && !Array.isArray(item)) {
             rawIngredients.push(item as Record<string, unknown>);
           }
         }
       }
       if (Array.isArray(obj.meals)) {
         for (const item of obj.meals) {
-          if (item && typeof item === 'object') {
+          if (item && typeof item === 'object' && !Array.isArray(item)) {
             rawMeals.push(item as Record<string, unknown>);
           }
         }
@@ -329,6 +383,19 @@ export function parseAndValidateNutritionImport(
     }
   } else {
     return { ok: false, error: 'Nutrition payload must be a JSON object or array.' };
+  }
+
+  if (rawIngredients.length > MAX_INGREDIENTS_PER_IMPORT) {
+    return {
+      ok: false,
+      error: `Too many ingredients in one import (max ${MAX_INGREDIENTS_PER_IMPORT}).`,
+    };
+  }
+  if (rawMeals.length > MAX_MEALS_PER_IMPORT) {
+    return {
+      ok: false,
+      error: `Too many meals in one import (max ${MAX_MEALS_PER_IMPORT}).`,
+    };
   }
 
   const extraIngredients: PortableFoodItem[] = [];
@@ -343,11 +410,15 @@ export function parseAndValidateNutritionImport(
 
   const meals: PortableMeal[] = [];
   for (const r of rawMeals) {
-    const meal = toPortableMeal(r, extraIngredients);
+    const { meal, error } = toPortableMeal(r, extraIngredients);
+    if (error) {
+      return { ok: false, error };
+    }
     if (meal) meals.push(meal);
   }
 
   for (const extra of extraIngredients) {
+    if (dedupedIngredients.size >= MAX_INGREDIENTS_PER_IMPORT) break;
     if (!dedupedIngredients.has(extra.name.toLowerCase())) {
       dedupedIngredients.set(extra.name.toLowerCase(), extra);
     }
