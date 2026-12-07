@@ -12,7 +12,18 @@ export type AccentColor =
   | 'teal'
   | 'slate';
 
-export type ThemeId = 'stone' | 'carbon' | 'iron' | 'chalk' | 'terminal' | 'editorial';
+export type ThemeId =
+  | 'stone'
+  | 'carbon'
+  | 'iron'
+  | 'chalk'
+  | 'terminal'
+  | 'editorial'
+  | 'matcha'
+  | 'espresso'
+  | 'volt'
+  | 'sunrise'
+  | 'synth';
 
 export type ColorMode = 'system' | 'light' | 'dark';
 

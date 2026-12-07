@@ -1,11 +1,16 @@
 import type { Metadata, Viewport } from 'next';
 import {
   Barlow_Condensed,
+  Chakra_Petch,
   IBM_Plex_Mono,
   Inter,
   JetBrains_Mono,
+  Lora,
   Newsreader,
+  Outfit,
+  Plus_Jakarta_Sans,
   Space_Grotesk,
+  Syne,
 } from 'next/font/google';
 import './globals.css';
 
@@ -44,6 +49,41 @@ const newsreaderSerif = Newsreader({
 const ibmPlexMono = IBM_Plex_Mono({
   variable: '--font-plex-mono',
   weight: ['400', '500', '600'],
+  subsets: ['latin'],
+  display: 'swap',
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: '--font-plus-jakarta',
+  weight: ['400', '500', '600', '700'],
+  subsets: ['latin'],
+  display: 'swap',
+});
+
+const loraSerif = Lora({
+  variable: '--font-lora',
+  weight: ['500', '600', '700'],
+  subsets: ['latin'],
+  display: 'swap',
+});
+
+const chakraPetch = Chakra_Petch({
+  variable: '--font-chakra-petch',
+  weight: ['600', '700'],
+  subsets: ['latin'],
+  display: 'swap',
+});
+
+const outfitSans = Outfit({
+  variable: '--font-outfit',
+  weight: ['500', '600', '700'],
+  subsets: ['latin'],
+  display: 'swap',
+});
+
+const syneDisplay = Syne({
+  variable: '--font-syne',
+  weight: ['600', '700', '800'],
   subsets: ['latin'],
   display: 'swap',
 });
@@ -107,14 +147,14 @@ export const viewport: Viewport = {
   ],
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('coach_theme');if(t==='stone_slate'){t='stone';localStorage.setItem('coach_theme','stone');}if(t==='stone'||t==='carbon'||t==='iron'||t==='chalk'||t==='terminal'||t==='editorial'){document.documentElement.dataset.theme=t;}else{document.documentElement.dataset.theme='stone';}var m=localStorage.getItem('coach_color_mode');if(m==='light'||m==='dark'){document.documentElement.dataset.colorMode=m;}else{var d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.colorMode=d?'dark':'light';}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('coach_theme');if(t==='stone_slate'){t='stone';localStorage.setItem('coach_theme','stone');}if(t==='stone'||t==='carbon'||t==='iron'||t==='chalk'||t==='terminal'||t==='editorial'||t==='matcha'||t==='espresso'||t==='volt'||t==='sunrise'||t==='synth'){document.documentElement.dataset.theme=t;}else{document.documentElement.dataset.theme='stone';}var m=localStorage.getItem('coach_color_mode');if(m==='light'||m==='dark'){document.documentElement.dataset.colorMode=m;}else{var d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.colorMode=d?'dark':'light';}}catch(e){}})();`;
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${interSans.variable} ${jetbrainsMono.variable} ${spaceGrotesk.variable} ${barlowCondensed.variable} ${newsreaderSerif.variable} ${ibmPlexMono.variable} h-full antialiased`}
+      className={`${interSans.variable} ${jetbrainsMono.variable} ${spaceGrotesk.variable} ${barlowCondensed.variable} ${newsreaderSerif.variable} ${ibmPlexMono.variable} ${plusJakartaSans.variable} ${loraSerif.variable} ${chakraPetch.variable} ${outfitSans.variable} ${syneDisplay.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />

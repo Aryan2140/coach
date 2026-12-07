@@ -80,10 +80,10 @@ test('posturePatterns: custom and core exercises infer accurate biomechanical pa
   assert.equal(Object.keys(POSTURE_FRAMES_BY_PATTERN).length, 29);
 });
 
-test('themes: validates Stone & Slate default, 6 themes, and color mode helpers', () => {
+test('themes: validates Stone & Slate default, 11 themes, and color mode helpers', () => {
   assert.equal(DEFAULT_THEME, 'stone');
   assert.equal(DEFAULT_COLOR_MODE, 'system');
-  assert.equal(THEME_DEFINITIONS.length, 6);
+  assert.equal(THEME_DEFINITIONS.length, 11);
   for (const def of THEME_DEFINITIONS) {
     assert.equal(isValidThemeId(def.id), true);
     assert.ok(def.preview.canvas.startsWith('#'));
