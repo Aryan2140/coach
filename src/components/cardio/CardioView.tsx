@@ -87,6 +87,14 @@ export function CardioView() {
   const [editingLogId, setEditingLogId] = useState<string | null>(null);
   const [editMinutes, setEditMinutes] = useState<number>(15);
   const [editNotes, setEditNotes] = useState<string>('');
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  // Auto-clear reset confirmation after 4 seconds
+  useEffect(() => {
+    if (!confirmReset) return;
+    const id = window.setTimeout(() => setConfirmReset(false), 4000);
+    return () => window.clearTimeout(id);
+  }, [confirmReset]);
 
   // Persist timer state changes
   useEffect(() => {
@@ -167,14 +175,21 @@ export function CardioView() {
   const handleToggleRun = () => {
     const now = Date.now();
     setNowMs(now);
+    setConfirmReset(false);
     setTimer((prev) => (prev.running ? pauseTimer(prev, now) : startTimer(prev, now)));
   };
 
   const handleReset = () => {
+    if (timer.running && !confirmReset) {
+      setConfirmReset(true);
+      return;
+    }
+    setConfirmReset(false);
     setTimer((prev) => resetTimer(prev));
   };
 
   const handleModeChange = (mode: CardioTimerMode) => {
+    setConfirmReset(false);
     setTimer((prev) => ({
       ...resetTimer(prev),
       mode,
@@ -388,11 +403,20 @@ export function CardioView() {
 
             <button
               type="button"
-              aria-label="Reset timer"
+              aria-label={
+                confirmReset && timer.running
+                  ? 'Confirm reset timer'
+                  : 'Reset timer'
+              }
               onClick={handleReset}
-              className="min-h-[48px] min-w-[48px] rounded-xl border border-line bg-elevated text-muted hover:text-ink inline-flex items-center justify-center"
+              className={`min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center gap-1.5 transition-colors ${
+                confirmReset && timer.running
+                  ? 'px-3 border-danger bg-danger/10 text-danger text-[12px] font-semibold'
+                  : 'border-line bg-elevated text-muted hover:text-ink'
+              }`}
             >
               <RotateCcw className="w-4 h-4" />
+              {confirmReset && timer.running && <span>Reset?</span>}
             </button>
 
             {timer.mode === 'countdown' && (

@@ -28,7 +28,9 @@ export type ProgressionAction =
   | 'baseline'
   | 'confirm_estimated'
   | 'increase_weight'
-  | 'add_reps';
+  | 'add_reps'
+  | 'deload'
+  | 'rescale';
 
 export interface NextSessionTarget {
   exerciseId: string;
@@ -50,6 +52,11 @@ function roundWeight(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
 
+function roundToStep(value: number, stepKg: number): number {
+  const safeStep = Math.max(0.25, stepKg);
+  return roundWeight(Math.max(safeStep, Math.round(value / safeStep) * safeStep));
+}
+
 function getWorkingSets(session: ExerciseSessionHistory): LoggedSetInput[] {
   return [...session.sets]
     .filter((s) => !s.isWarmup)
@@ -59,6 +66,12 @@ function getWorkingSets(session: ExerciseSessionHistory): LoggedSetInput[] {
 function getRepresentativeWeight(sets: LoggedSetInput[]): number {
   if (sets.length === 0) return 0;
   return Math.max(...sets.map((s) => Number(s.weightKg) || 0));
+}
+
+function computeEpleyE1RM(weightKg: number, reps: number): number {
+  if (weightKg <= 0 || reps <= 0) return 0;
+  if (reps === 1) return weightKg;
+  return weightKg * (1 + reps / 30);
 }
 
 function countConsecutiveStalledSessions(
@@ -104,15 +117,18 @@ function countConsecutiveStalledSessions(
 
 /**
  * Deterministic Double Progression engine.
- * - Evaluates newest working session and last non-estimated session.
- * - Holds load & reps when the previous session was marked Estimated.
- * - Advances load by `weightStepKg` and resets reps to `repMin` when all working sets hit `repMax`.
- * - Otherwise holds load and targets +1 rep on each lagging set (< repMax).
+ * - Requires all prescribed working sets (non-estimated) to hit `repMax` before adding load.
+ * - Ignores `isEstimated` sets for load increases.
+ * - Applies set-aware fatigue curve across working sets.
+ * - Rescales load via Epley e1RM when previous clean sets fall outside `[repMin, repMax]`.
+ * - Triggers a 10% deload after a 3-session plateau.
  */
 export function calculateNextSessionTarget(
   config: ExerciseProgressionConfig,
-  sessions: ExerciseSessionHistory[]
+  sessions: ExerciseSessionHistory[],
+  activeSetNumber?: number
 ): NextSessionTarget {
+  void activeSetNumber;
   const targetSets = Math.max(1, config.targetSets);
   const repMin = Math.max(1, config.repMin);
   const repMax = Math.max(repMin, config.repMax);
@@ -140,7 +156,7 @@ export function calculateNextSessionTarget(
       isStalled: false,
       stalledSessionsCount: 0,
       lastCleanSessionAt: null,
-      rationale: `Set clean baseline for ${targetSets} x ${repMin}-${repMax} reps.`,
+      rationale: `Set baseline for ${targetSets} x ${repMin}-${repMax} reps.`,
     };
   }
 
@@ -188,7 +204,40 @@ export function calculateNextSessionTarget(
       isStalled: false,
       stalledSessionsCount: 0,
       lastCleanSessionAt: lastClean?.startedAt ?? null,
-      rationale: 'Confirm clean reps at this weight before adding load.',
+      rationale: 'Confirm clean reps before adding load.',
+    };
+  }
+
+  // Smart rep-range rescaling if all clean sets in the reference session were outside [repMin, repMax]
+  const refSetsOutsideWindow =
+    reference.workingSets.length > 0 &&
+    reference.workingSets.every((s) => s.reps > repMax || s.reps < repMin);
+
+  if (refSetsOutsideWindow) {
+    let bestE1RM = 0;
+    for (const sess of cleanSessions) {
+      for (const s of sess.workingSets) {
+        const e1rm = computeEpleyE1RM(Number(s.weightKg) || 0, s.reps);
+        if (e1rm > bestE1RM) bestE1RM = e1rm;
+      }
+    }
+    const rawTarget = bestE1RM > 0 ? bestE1RM / (1 + repMin / 30) : reference.weightKg;
+    const rescaledWeight = roundToStep(rawTarget, stepKg);
+
+    return {
+      exerciseId: config.exerciseId,
+      exerciseName: config.exerciseName,
+      action: 'rescale',
+      targetWeightKg: rescaledWeight,
+      previousWeightKg: roundWeight(reference.weightKg),
+      targetRepsPerSet: Array(targetSets).fill(repMin),
+      previousRepsPerSet: prevReps,
+      isCloseToJump: false,
+      repsRemainingToJump: targetSets * Math.max(0, repMax - repMin),
+      isStalled: false,
+      stalledSessionsCount: 0,
+      lastCleanSessionAt: reference.startedAt,
+      rationale: `Rescaled load to ${rescaledWeight} kg x ${repMin} for ${repMin}-${repMax} range.`,
     };
   }
 
@@ -196,7 +245,7 @@ export function calculateNextSessionTarget(
   const baseWeight = roundWeight(reference.weightKg);
   const allSetsHitTop =
     reference.workingSets.length >= targetSets &&
-    reference.workingSets.slice(0, targetSets).every((s) => s.reps >= repMax);
+    reference.workingSets.slice(0, targetSets).every((s) => !s.isEstimated && s.reps >= repMax);
 
   if (allSetsHitTop) {
     const nextWeight = roundWeight(baseWeight + stepKg);
@@ -213,15 +262,52 @@ export function calculateNextSessionTarget(
       isStalled: false,
       stalledSessionsCount: 0,
       lastCleanSessionAt: reference.startedAt,
-      rationale: `Hit ${repMax} reps on all sets. Step up load and reset to ${repMin} reps.`,
+      rationale: `All ${targetSets} sets hit ${repMax} reps. Step up load and reset to ${repMin}.`,
     };
   }
 
-  // Hold weight, add +1 rep on lagging sets (< repMax)
-  const targetRepsPerSet = prevReps.map((r) => {
-    if (r <= 0) return repMin;
-    if (r >= repMax) return repMax;
-    return Math.min(repMax, r + 1);
+  const stalledSessionsCount = countConsecutiveStalledSessions(
+    cleanSessions,
+    targetSets,
+    repMax
+  );
+
+  // 3-session plateau triggers a 10% deload
+  if (stalledSessionsCount >= 3) {
+    const deloadWeight = roundToStep(baseWeight * 0.9, stepKg);
+    return {
+      exerciseId: config.exerciseId,
+      exerciseName: config.exerciseName,
+      action: 'deload',
+      targetWeightKg: deloadWeight,
+      previousWeightKg: baseWeight,
+      targetRepsPerSet: Array(targetSets).fill(repMin),
+      previousRepsPerSet: prevReps,
+      isCloseToJump: false,
+      repsRemainingToJump: targetSets * Math.max(0, repMax - repMin),
+      isStalled: true,
+      stalledSessionsCount,
+      lastCleanSessionAt: reference.startedAt,
+      rationale: `3-session plateau. Deload 10% to ${deloadWeight} kg to reset fatigue.`,
+    };
+  }
+
+  // Set-aware fatigue curve:
+  // Set 1 pushes +1 rep over previous Set 1 (capped at repMax).
+  // Set 2+ compares against its own previous set index (+1 rep, capped at repMax),
+  // or applies a -1 rep fatigue allowance from Set 1 when no prior set exists (floored at repMin).
+  const set1Target =
+    prevReps[0] > 0 ? Math.min(repMax, prevReps[0] + 1) : repMin;
+
+  const targetRepsPerSet = prevReps.map((r, idx) => {
+    if (idx === 0) return set1Target;
+    if (r > 0) {
+      return r >= repMax ? repMax : Math.min(repMax, r + 1);
+    }
+    if (repMax <= 8) {
+      return Math.max(repMin, set1Target - idx);
+    }
+    return repMin;
   });
 
   const repsRemainingToJump = prevReps.reduce(
@@ -235,11 +321,6 @@ export function calculateNextSessionTarget(
     repsRemainingToJump <= targetSets &&
     prevReps.every((r) => r >= repMax - 1);
 
-  const stalledSessionsCount = countConsecutiveStalledSessions(
-    cleanSessions,
-    targetSets,
-    repMax
-  );
   const isStalled = stalledSessionsCount >= 2;
 
   return {
@@ -315,6 +396,14 @@ export function generateDailyPriorityGoal(
 
   if (stalled && stalled.target.targetWeightKg !== null) {
     const currentLoad = formatMassString(stalled.target.targetWeightKg, unitPrefs, 1);
+    if (stalled.target.action === 'deload') {
+      return {
+        headline: `Deload ${stalled.config.exerciseName} to ${currentLoad} to reset fatigue.`,
+        focusExerciseId: stalled.config.exerciseId,
+        focusExerciseName: stalled.config.exerciseName,
+        category: 'stalled',
+      };
+    }
     return {
       headline: `Add 1 rep on ${stalled.config.exerciseName} at ${currentLoad} to break plateau.`,
       focusExerciseId: stalled.config.exerciseId,
@@ -337,10 +426,12 @@ export function generateDailyPriorityGoal(
     };
   }
 
-  // 4. Confirm estimated or add reps
+  // 4. Confirm estimated, rescale, or add reps
   const activeRepPush = targets.find(
     (t) =>
-      (t.target.action === 'add_reps' || t.target.action === 'confirm_estimated') &&
+      (t.target.action === 'add_reps' ||
+        t.target.action === 'confirm_estimated' ||
+        t.target.action === 'rescale') &&
       t.target.targetWeightKg !== null
   );
   if (activeRepPush && activeRepPush.target.targetWeightKg !== null) {
@@ -348,6 +439,14 @@ export function generateDailyPriorityGoal(
     if (activeRepPush.target.action === 'confirm_estimated') {
       return {
         headline: `Confirm ${activeRepPush.config.exerciseName} at ${loadStr} today.`,
+        focusExerciseId: activeRepPush.config.exerciseId,
+        focusExerciseName: activeRepPush.config.exerciseName,
+        category: 'progression',
+      };
+    }
+    if (activeRepPush.target.action === 'rescale') {
+      return {
+        headline: `Start ${activeRepPush.config.exerciseName} at ${loadStr} for ${activeRepPush.config.repMin} reps.`,
         focusExerciseId: activeRepPush.config.exerciseId,
         focusExerciseName: activeRepPush.config.exerciseName,
         category: 'progression',
@@ -387,6 +486,7 @@ export function buildCoachAdviceSentence(
   unitPrefs: Pick<UnitPreferences, 'show_kg' | 'show_lbs' | 'primary_mass_unit'>
 ): CoachAdvicePart[] {
   const targetReps = target.targetRepsPerSet[setIndex] ?? config.repMin;
+  const prevReps = target.previousRepsPerSet[setIndex] ?? 0;
   const loadStr =
     target.targetWeightKg !== null ? formatMassString(target.targetWeightKg, unitPrefs, 1) : null;
 
@@ -394,7 +494,17 @@ export function buildCoachAdviceSentence(
     return [
       { text: 'Match ' },
       { text: `${targetReps} clean reps`, bold: true },
-      { text: ' to set baseline' },
+      { text: ' (Set baseline)' },
+    ];
+  }
+
+  if (target.action === 'deload') {
+    return [
+      { text: 'Deload: ' },
+      { text: loadStr, bold: true },
+      { text: ' x ' },
+      { text: `${targetReps}`, bold: true },
+      { text: ' (Reset fatigue)' },
     ];
   }
 
@@ -404,6 +514,17 @@ export function buildCoachAdviceSentence(
       { text: loadStr, bold: true },
       { text: ' x ' },
       { text: `${targetReps} clean reps`, bold: true },
+      { text: ' (New load)' },
+    ];
+  }
+
+  if (target.action === 'rescale') {
+    return [
+      { text: 'Target: ' },
+      { text: loadStr, bold: true },
+      { text: ' x ' },
+      { text: `${targetReps}`, bold: true },
+      { text: ' (Rescaled load)' },
     ];
   }
 
@@ -412,32 +533,28 @@ export function buildCoachAdviceSentence(
       { text: 'Confirm: ' },
       { text: loadStr, bold: true },
       { text: ' x ' },
-      { text: `${targetReps} reps`, bold: true },
+      { text: `${targetReps}`, bold: true },
+      { text: ' (Clean reps)' },
     ];
   }
 
-  if (target.isCloseToJump && target.targetWeightKg !== null) {
-    const nextLoadStr = formatMassString(
-      target.targetWeightKg + config.weightStepKg,
-      unitPrefs,
-      1
-    );
+  if (target.isCloseToJump) {
     return [
       { text: 'Target: ' },
       { text: loadStr, bold: true },
       { text: ' x ' },
-      { text: `${targetReps} reps`, bold: true },
-      { text: ` (${target.repsRemainingToJump} to ${nextLoadStr})` },
+      { text: `${targetReps}`, bold: true },
+      { text: ' (Lock in all sets)' },
     ];
   }
 
-  if (target.isStalled) {
+  if (targetReps > prevReps && prevReps > 0) {
     return [
       { text: 'Target: ' },
       { text: loadStr, bold: true },
       { text: ' x ' },
-      { text: `${targetReps} reps`, bold: true },
-      { text: ' (plateau)' },
+      { text: `${targetReps}`, bold: true },
+      { text: ' (+1 rep)' },
     ];
   }
 
@@ -445,7 +562,7 @@ export function buildCoachAdviceSentence(
     { text: 'Target: ' },
     { text: loadStr, bold: true },
     { text: ' x ' },
-    { text: `${targetReps} reps`, bold: true },
+    { text: `${targetReps}`, bold: true },
   ];
 }
 

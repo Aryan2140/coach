@@ -281,3 +281,154 @@ test('splitShare: serializes and validates portable split JSON', () => {
     assert.equal(parsed.payload.exercises[0].short_target_sets, 2);
   }
 });
+
+test('progressionEngine: partial rep_max sets (8, 7, 6) hold weight and apply set-aware fatigue curve', () => {
+  const strengthConfig = {
+    exerciseId: 'ex-bench',
+    exerciseName: 'Barbell Bench Press',
+    targetSets: 3,
+    repMin: 5,
+    repMax: 8,
+    weightStepKg: 2.5,
+  };
+  const res = calculateNextSessionTarget(
+    strengthConfig,
+    [
+      {
+        workoutLogId: 'w1',
+        startedAt: '2026-12-01T10:00:00Z',
+        sets: [
+          { setNumber: 1, weightKg: 80, reps: 8, isEstimated: false },
+          { setNumber: 2, weightKg: 80, reps: 7, isEstimated: false },
+          { setNumber: 3, weightKg: 80, reps: 6, isEstimated: false },
+        ],
+      },
+    ],
+    2
+  );
+  assert.equal(res.action, 'add_reps');
+  assert.equal(res.targetWeightKg, 80);
+  assert.deepEqual(res.targetRepsPerSet, [8, 8, 7]);
+});
+
+test('progressionEngine: full working-set mastery (8, 8, 8) triggers +weight_step_kg and resets to rep_min', () => {
+  const strengthConfig = {
+    exerciseId: 'ex-bench',
+    exerciseName: 'Barbell Bench Press',
+    targetSets: 3,
+    repMin: 5,
+    repMax: 8,
+    weightStepKg: 2.5,
+  };
+  const res = calculateNextSessionTarget(strengthConfig, [
+    {
+      workoutLogId: 'w1',
+      startedAt: '2026-12-01T10:00:00Z',
+      sets: [
+        { setNumber: 1, weightKg: 80, reps: 8, isEstimated: false },
+        { setNumber: 2, weightKg: 80, reps: 8, isEstimated: false },
+        { setNumber: 3, weightKg: 80, reps: 8, isEstimated: false },
+      ],
+    },
+  ]);
+  assert.equal(res.action, 'increase_weight');
+  assert.equal(res.targetWeightKg, 82.5);
+  assert.deepEqual(res.targetRepsPerSet, [5, 5, 5]);
+});
+
+test('progressionEngine: is_estimated sets never trigger premature load increases', () => {
+  const strengthConfig = {
+    exerciseId: 'ex-bench',
+    exerciseName: 'Barbell Bench Press',
+    targetSets: 3,
+    repMin: 5,
+    repMax: 8,
+    weightStepKg: 2.5,
+  };
+  const res = calculateNextSessionTarget(strengthConfig, [
+    {
+      workoutLogId: 'w2',
+      startedAt: '2026-12-03T10:00:00Z',
+      sets: [
+        { setNumber: 1, weightKg: 80, reps: 8, isEstimated: true },
+        { setNumber: 2, weightKg: 80, reps: 8, isEstimated: false },
+        { setNumber: 3, weightKg: 80, reps: 8, isEstimated: false },
+      ],
+    },
+  ]);
+  assert.equal(res.action, 'confirm_estimated');
+  assert.equal(res.targetWeightKg, 80);
+});
+
+test('progressionEngine: 3-session plateau triggers 10% deload', () => {
+  const strengthConfig = {
+    exerciseId: 'ex-bench',
+    exerciseName: 'Barbell Bench Press',
+    targetSets: 3,
+    repMin: 5,
+    repMax: 8,
+    weightStepKg: 2.5,
+  };
+  const sessions = [
+    {
+      workoutLogId: 'w3',
+      startedAt: '2026-12-05T10:00:00Z',
+      sets: [
+        { setNumber: 1, weightKg: 80, reps: 7, isEstimated: false },
+        { setNumber: 2, weightKg: 80, reps: 6, isEstimated: false },
+        { setNumber: 3, weightKg: 80, reps: 6, isEstimated: false },
+      ],
+    },
+    {
+      workoutLogId: 'w2',
+      startedAt: '2026-12-03T10:00:00Z',
+      sets: [
+        { setNumber: 1, weightKg: 80, reps: 7, isEstimated: false },
+        { setNumber: 2, weightKg: 80, reps: 6, isEstimated: false },
+        { setNumber: 3, weightKg: 80, reps: 6, isEstimated: false },
+      ],
+    },
+    {
+      workoutLogId: 'w1',
+      startedAt: '2026-12-01T10:00:00Z',
+      sets: [
+        { setNumber: 1, weightKg: 80, reps: 7, isEstimated: false },
+        { setNumber: 2, weightKg: 80, reps: 6, isEstimated: false },
+        { setNumber: 3, weightKg: 80, reps: 6, isEstimated: false },
+      ],
+    },
+  ];
+  const res = calculateNextSessionTarget(strengthConfig, sessions);
+  assert.equal(res.action, 'deload');
+  assert.equal(res.isStalled, true);
+  assert.equal(res.stalledSessionsCount, 3);
+  assert.equal(res.targetWeightKg, 72.5);
+  assert.deepEqual(res.targetRepsPerSet, [5, 5, 5]);
+});
+
+test('progressionEngine: smart rep-range rescaling via Epley e1RM avoids false weight jump', () => {
+  const strengthConfig = {
+    exerciseId: 'ex-bench',
+    exerciseName: 'Barbell Bench Press',
+    targetSets: 3,
+    repMin: 5,
+    repMax: 8,
+    weightStepKg: 2.5,
+  };
+  const res = calculateNextSessionTarget(strengthConfig, [
+    {
+      workoutLogId: 'w1',
+      startedAt: '2026-12-01T10:00:00Z',
+      sets: [
+        { setNumber: 1, weightKg: 60, reps: 12, isEstimated: false },
+        { setNumber: 2, weightKg: 60, reps: 12, isEstimated: false },
+        { setNumber: 3, weightKg: 60, reps: 12, isEstimated: false },
+      ],
+    },
+  ]);
+  assert.equal(res.action, 'rescale');
+  // 60 * (1 + 12/30) = 84 kg e1RM; 84 / (1 + 5/30) = 72 -> nearest 2.5 = 72.5 kg
+  assert.equal(res.targetWeightKg, 72.5);
+  assert.deepEqual(res.targetRepsPerSet, [5, 5, 5]);
+});
+

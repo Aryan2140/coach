@@ -134,13 +134,15 @@ export function WorkoutView() {
         repMax: currentSplitExercise.rep_max,
         weightStepKg: Number(currentSplitExercise.weight_step_kg),
       },
-      completedHistory
+      completedHistory,
+      safeSetIdx + 1
     );
   }, [
     activeWorkoutLogId,
     currentExercise,
     currentSplitExercise,
     historyByExercise,
+    safeSetIdx,
     totalSetsForCurrent,
   ]);
 
