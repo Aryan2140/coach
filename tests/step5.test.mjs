@@ -53,6 +53,10 @@ import {
   calculateNextSessionTarget,
   generateDailyPriorityGoal,
 } from '../src/lib/progressionEngine.ts';
+import { getLocalDayOfWeek, isSplitScheduledOnDate } from '../src/lib/schedule.ts';
+import { normalizeThemeId } from '../src/lib/themes.ts';
+import { isMigrationSchemaError, normalizeUserPreferencesRow } from '../src/lib/appSessionLoader.ts';
+import { computeMacroPercent } from '../src/lib/macroHelpers.ts';
 
 test('auth-helpers validates and normalizes usernames strictly', () => {
   assert.equal(USERNAME_MIN_LENGTH, 3);
@@ -514,3 +518,85 @@ test('progressionEngine: coach copy and daily priority never emit em dashes', ()
     assert.equal(advice.includes('—'), false, `Unexpected em dash in: ${advice}`);
   }
 });
+
+test('schedule: Monday Dec 7 matches weekdays [1] via local Date.getDay() regardless of anchor_date or interval_value', () => {
+  assert.equal(getLocalDayOfWeek('2026-12-06'), 0);
+  assert.equal(getLocalDayOfWeek('2026-12-07'), 1);
+  assert.equal(getLocalDayOfWeek('2026-12-12'), 6);
+
+  assert.equal(
+    isSplitScheduledOnDate(
+      {
+        is_active: true,
+        recurrence_type: 'weekdays',
+        weekdays: [1],
+        interval_value: 2,
+        anchor_date: '2026-12-04',
+      },
+      '2026-12-07'
+    ),
+    true
+  );
+
+  // Even when anchor_date is in the future, weekdays matching stays active
+  assert.equal(
+    isSplitScheduledOnDate(
+      {
+        is_active: true,
+        recurrence_type: 'weekdays',
+        weekdays: [1],
+        interval_value: 3,
+        anchor_date: '2026-12-28',
+      },
+      '2026-12-07'
+    ),
+    true
+  );
+
+  assert.equal(
+    isSplitScheduledOnDate(
+      {
+        is_active: true,
+        recurrence_type: 'weekdays',
+        weekdays: [2],
+        interval_value: 1,
+        anchor_date: '2026-12-04',
+      },
+      '2026-12-07'
+    ),
+    false
+  );
+});
+
+test('themes and session migration fallbacks handle missing color_mode or stone_slate gracefully', () => {
+  assert.equal(normalizeThemeId('stone_slate'), 'stone');
+  assert.equal(normalizeThemeId('stone'), 'stone');
+  assert.equal(normalizeThemeId('bad-theme'), 'stone');
+
+  const preMigrationRow = normalizeUserPreferencesRow(
+    {
+      user_id: 'u-1',
+      theme: 'carbon',
+    },
+    'u-1'
+  );
+  assert.equal(preMigrationRow?.color_mode, 'system');
+  assert.equal(preMigrationRow?.theme, 'carbon');
+
+  assert.equal(
+    isMigrationSchemaError({ code: '42703', message: 'column "color_mode" does not exist' }),
+    true
+  );
+  assert.equal(
+    isMigrationSchemaError({
+      code: '23514',
+      message: 'new row violates check constraint "user_preferences_theme_check"',
+    }),
+    true
+  );
+  assert.equal(isMigrationSchemaError({ code: '42501', message: 'permission denied' }), false);
+
+  assert.equal(computeMacroPercent(250, 200), 100);
+  assert.equal(computeMacroPercent(250, 200, false), 125);
+});
+

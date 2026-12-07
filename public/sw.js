@@ -1,25 +1,27 @@
-const CACHE_NAME = 'coach-static-v1';
+const CACHE_NAME = 'coach-static-v2';
 
-const STATIC_ASSET_PATTERNS = [
-  /^\/_next\/static\//,
-  /^\/icons\//,
-  /^\/splash\//,
-  /^\/manifest\.json$/,
-  /\.(?:woff2?|ttf|otf|png|svg|ico|webp)$/i,
-];
+const IMMUTABLE_STATIC_RE = /^\/_next\/static\//;
+const MEDIA_ASSET_RE = /^\/(?:icons|splash)\//;
 
-function isCacheableStaticRequest(request) {
-  if (request.method !== 'GET') return false;
+function shouldBypassCache(request, url) {
+  if (request.method !== 'GET') return true;
+  if (url.origin !== self.location.origin) return true;
 
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return false;
+  // Always network-only for HTML page navigations, Next.js RSC payloads, APIs, and Supabase requests
+  if (request.mode === 'navigate' || request.destination === 'document') return true;
+  if ((request.headers.get('accept') || '').includes('text/html')) return true;
+  if (url.pathname.startsWith('/api/')) return true;
+  if (
+    url.searchParams.has('_rsc') ||
+    request.headers.get('RSC') === '1' ||
+    request.headers.has('Next-Router-State-Tree') ||
+    request.headers.has('Next-Router-Prefetch')
+  ) {
+    return true;
+  }
+  if (url.pathname === '/manifest.json' || url.pathname === '/sw.js') return true;
 
-  // Never cache API routes, auth endpoints, or Next.js RSC payloads
-  if (url.pathname.startsWith('/api/')) return false;
-  if (url.searchParams.has('_rsc')) return false;
-  if (request.headers.get('RSC') === '1') return false;
-
-  return STATIC_ASSET_PATTERNS.some((pattern) => pattern.test(url.pathname));
+  return false;
 }
 
 self.addEventListener('install', (event) => {
@@ -43,16 +45,23 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (!isCacheableStaticRequest(request)) return;
-
   const url = new URL(request.url);
-  const isImmutableNextAsset = url.pathname.startsWith('/_next/static/');
+
+  if (shouldBypassCache(request, url)) {
+    return;
+  }
+
+  const isImmutableNext = IMMUTABLE_STATIC_RE.test(url.pathname);
+  const isMediaAsset = MEDIA_ASSET_RE.test(url.pathname);
+  if (!isImmutableNext && !isMediaAsset) {
+    return;
+  }
 
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
       const cached = await cache.match(request);
 
-      if (cached && isImmutableNextAsset) {
+      if (cached && isImmutableNext) {
         return cached;
       }
 

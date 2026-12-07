@@ -1,7 +1,7 @@
-import type { RecurrenceType, Split } from '@/types/database';
+import type { RecurrenceType, Split } from '../types/database';
 
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
-// Mon-first display order mapping to JS getUTCDay() indices (0=Sun..6=Sat)
+// Mon-first display order mapping to standard JS Date.getDay() indices (0=Sun..6=Sat)
 export const WEEKDAY_ORDER: Array<{ day: number; label: string }> = [
   { day: 1, label: 'Mon' },
   { day: 2, label: 'Tue' },
@@ -12,22 +12,89 @@ export const WEEKDAY_ORDER: Array<{ day: number; label: string }> = [
   { day: 0, label: 'Sun' },
 ];
 
-function parseIsoDateUtc(dateStr: string): number {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  return Date.UTC(y, (m || 1) - 1, d || 1);
-}
-
-export function getTodayIsoDate(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
+export function formatLocalIsoDate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
 
+export function parseIsoDateLocal(dateStr: string): Date {
+  const match = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec((dateStr ?? '').trim());
+  if (!match) {
+    return new Date();
+  }
+  const y = Number(match[1]);
+  const m = Number(match[2]);
+  const d = Number(match[3]);
+  return new Date(y, m - 1, d);
+}
+
+export function parseIsoDateUtc(dateStr: string): number {
+  const dt = parseIsoDateLocal(dateStr);
+  return Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate());
+}
+
+/** Standard JS Date.getDay() (0=Sunday .. 6=Saturday) evaluated in the user's local timezone. */
+export function getLocalDayOfWeek(dateStr: string): number {
+  return parseIsoDateLocal(dateStr).getDay();
+}
+
+export function getTodayIsoDate(): string {
+  return formatLocalIsoDate(new Date());
+}
+
 export function getLookbackIsoDate(daysBack: number): string {
-  const ms = Date.now() - Math.max(0, daysBack) * 86_400_000;
-  return new Date(ms).toISOString().slice(0, 10);
+  const dt = new Date();
+  dt.setDate(dt.getDate() - Math.max(0, Math.round(daysBack)));
+  return formatLocalIsoDate(dt);
+}
+
+export function isRecurrenceScheduledOnDate(
+  schedule: {
+    recurrence_type: RecurrenceType;
+    weekdays: number[] | null | undefined;
+    interval_value: number;
+    anchor_date: string | null | undefined;
+    is_active: boolean;
+  },
+  dateStr: string
+): boolean {
+  if (!schedule.is_active) return false;
+
+  const interval = Math.max(1, schedule.interval_value || 1);
+
+  switch (schedule.recurrence_type) {
+    case 'daily':
+      return true;
+    case 'weekdays': {
+      const dayOfWeek = getLocalDayOfWeek(dateStr);
+      return (
+        Array.isArray(schedule.weekdays) &&
+        schedule.weekdays.some((d) => Number(d) === dayOfWeek)
+      );
+    }
+    case 'interval_days': {
+      const targetMs = parseIsoDateUtc(dateStr);
+      const anchorMs = parseIsoDateUtc(schedule.anchor_date || dateStr);
+      const diffDays = Math.round((targetMs - anchorMs) / 86_400_000);
+      return diffDays >= 0 && diffDays % interval === 0;
+    }
+    case 'interval_weeks': {
+      const targetMs = parseIsoDateUtc(dateStr);
+      const anchorMs = parseIsoDateUtc(schedule.anchor_date || dateStr);
+      const diffDays = Math.round((targetMs - anchorMs) / 86_400_000);
+      return diffDays >= 0 && diffDays % (interval * 7) === 0;
+    }
+    case 'fortnightly': {
+      const targetMs = parseIsoDateUtc(dateStr);
+      const anchorMs = parseIsoDateUtc(schedule.anchor_date || dateStr);
+      const diffDays = Math.round((targetMs - anchorMs) / 86_400_000);
+      return diffDays >= 0 && diffDays % (interval * 14) === 0;
+    }
+    default:
+      return false;
+  }
 }
 
 export function isSplitScheduledOnDate(
@@ -37,35 +104,7 @@ export function isSplitScheduledOnDate(
   >,
   dateStr: string
 ): boolean {
-  if (!split.is_active) return false;
-
-  const targetMs = parseIsoDateUtc(dateStr);
-  const dayOfWeek = new Date(targetMs).getUTCDay();
-  const interval = Math.max(1, split.interval_value || 1);
-
-  switch (split.recurrence_type) {
-    case 'daily':
-      return true;
-    case 'weekdays':
-      return Array.isArray(split.weekdays) && split.weekdays.includes(dayOfWeek);
-    case 'interval_days': {
-      const anchorMs = parseIsoDateUtc(split.anchor_date || dateStr);
-      const diffDays = Math.round((targetMs - anchorMs) / 86_400_000);
-      return diffDays >= 0 && diffDays % interval === 0;
-    }
-    case 'interval_weeks': {
-      const anchorMs = parseIsoDateUtc(split.anchor_date || dateStr);
-      const diffDays = Math.round((targetMs - anchorMs) / 86_400_000);
-      return diffDays >= 0 && diffDays % (interval * 7) === 0;
-    }
-    case 'fortnightly': {
-      const anchorMs = parseIsoDateUtc(split.anchor_date || dateStr);
-      const diffDays = Math.round((targetMs - anchorMs) / 86_400_000);
-      return diffDays >= 0 && diffDays % (interval * 14) === 0;
-    }
-    default:
-      return false;
-  }
+  return isRecurrenceScheduledOnDate(split, dateStr);
 }
 
 export function formatRecurrenceSummary(
@@ -79,10 +118,11 @@ export function formatRecurrenceSummary(
       return 'Daily';
     case 'weekdays': {
       if (!split.weekdays?.length) return 'No days selected';
-      const ordered = WEEKDAY_ORDER.filter((w) => split.weekdays.includes(w.day)).map(
+      const normalized = split.weekdays.map((d) => Number(d));
+      const ordered = WEEKDAY_ORDER.filter((w) => normalized.includes(w.day)).map(
         (w) => w.label
       );
-      return ordered.length ? ordered.join(' · ') : split.weekdays.map((d) => WEEKDAY_SHORT[d]).join(' · ');
+      return ordered.length ? ordered.join(' · ') : normalized.map((d) => WEEKDAY_SHORT[d] ?? '').filter(Boolean).join(' · ');
     }
     case 'interval_days':
       return n === 1 ? 'Daily' : `Every ${n} days`;

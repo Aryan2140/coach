@@ -35,9 +35,14 @@ export function sanitizeMicrosRecord(
   return out;
 }
 
-export function computeMacroPercent(value: number, target: number): number {
+export function round2(n: number): number {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+export function computeMacroPercent(value: number, target: number, clamp = true): number {
   if (!(target > 0)) return 0;
-  return Math.min(100, Math.round((Math.max(0, value) / target) * 100));
+  const raw = Math.round((Math.max(0, value) / target) * 100);
+  return clamp ? Math.min(100, raw) : raw;
 }
 
 export interface MacroBarDescriptor {

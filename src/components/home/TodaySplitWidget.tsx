@@ -31,7 +31,7 @@ export function TodaySplitWidget({
   return (
     <section
       data-testid="widget-today-split"
-      className="rounded-2xl bg-surface border border-line p-3.5 space-y-2.5 flex flex-col justify-between"
+      className="rounded-2xl bg-surface border border-line p-3 space-y-1.5 flex flex-col justify-between"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -77,16 +77,16 @@ export function TodaySplitWidget({
         />
       ) : selectedSplit ? (
         <>
-          <div className="text-[16px] font-semibold text-ink truncate">
+          <div className="text-[15px] font-semibold text-ink truncate">
             {selectedSplit.name}
           </div>
 
-          <div className="flex items-center gap-2.5 pt-0.5">
+          <div className="flex items-center gap-2">
             {selectedSplit.short_enabled && (
               <div
                 role="group"
                 aria-label="Session length"
-                className="inline-flex rounded-xl bg-elevated border border-line p-1 gap-0.5 shrink-0"
+                className="inline-flex rounded-xl bg-elevated border border-line p-0.5 gap-0.5 shrink-0"
               >
                 {(['regular', 'short'] as const).map((m) => (
                   <button
@@ -94,7 +94,7 @@ export function TodaySplitWidget({
                     type="button"
                     aria-pressed={sessionMode === m}
                     onClick={() => onSetSessionMode(m)}
-                    className={`min-h-10 min-w-[66px] px-3 rounded-lg text-[12px] font-medium transition-colors ${
+                    className={`min-h-12 min-w-[60px] px-2.5 rounded-lg text-[12px] font-medium transition-colors ${
                       sessionMode === m
                         ? 'bg-accent text-on-accent font-semibold'
                         : 'text-muted hover:text-ink'

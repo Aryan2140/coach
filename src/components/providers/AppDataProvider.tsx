@@ -9,6 +9,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { updateCachedAppDataSnapshot } from '@/lib/appDataCache';
 import { createClient } from '@/lib/supabase/client';
 import type { AppDataSnapshot } from '@/lib/appDataTypes';
 import type { ExerciseSessionHistory } from '@/lib/progressionEngine';
@@ -105,6 +106,21 @@ function removeSetsFromHistory(
   return next;
 }
 
+function applyQueueOpsToHistory(
+  base: Record<string, ExerciseSessionHistory[]>,
+  queue: WorkoutSyncOp[]
+): Record<string, ExerciseSessionHistory[]> {
+  let next = base;
+  for (const op of queue) {
+    if (op.op === 'upsert_set') {
+      next = applySetLog(next, { ...op.payload, rir: null });
+    } else if (op.op === 'delete_set') {
+      next = removeSetsFromHistory(next, new Set([op.payload.id]));
+    }
+  }
+  return next;
+}
+
 /* ------------------------------------------------------------------ */
 /* App data store + offline background sync                            */
 /* ------------------------------------------------------------------ */
@@ -180,7 +196,11 @@ export function AppDataProvider({
   const [splits, setSplits] = useState(initialData.splits);
   const [splitExercises, setSplitExercises] = useState(initialData.splitExercises);
   const [exercises, setExercises] = useState(initialData.exercises);
-  const [historyByExercise, setHistoryByExercise] = useState(initialData.historyByExercise);
+  const [historyByExercise, setHistoryByExercise] = useState(() =>
+    typeof window !== 'undefined'
+      ? applyQueueOpsToHistory(initialData.historyByExercise, readWorkoutQueue(userId))
+      : initialData.historyByExercise
+  );
   const [foodItems, setFoodItems] = useState(initialData.foodItems);
   const [meals, setMeals] = useState(initialData.meals);
   const [mealIngredients, setMealIngredients] = useState(initialData.mealIngredients);
@@ -190,11 +210,17 @@ export function AppDataProvider({
   const [exercisesLoaded, setExercisesLoaded] = useState(false);
   const exercisesPromiseRef = useRef<Promise<void> | null>(null);
   const [appliedFresh, setAppliedFresh] = useState<AppDataSnapshot | null>(null);
+  const [dirtySlices, setDirtySlices] = useState<{
+    splits?: boolean;
+    nutrition?: boolean;
+  }>({});
 
   if (freshData && appliedFresh !== freshData) {
     setAppliedFresh(freshData);
-    setSplits(freshData.splits);
-    setSplitExercises(freshData.splitExercises);
+    if (!dirtySlices.splits) {
+      setSplits(freshData.splits);
+      setSplitExercises(freshData.splitExercises);
+    }
     setExercises((prev) => {
       if (prev.length === 0) return freshData.exercises;
       const byId = new Map(prev.map((e) => [e.id, e]));
@@ -206,12 +232,15 @@ export function AppDataProvider({
           a.primary_muscle.localeCompare(b.primary_muscle) || a.name.localeCompare(b.name)
       );
     });
-    setHistoryByExercise(freshData.historyByExercise);
-    setFoodItems(freshData.foodItems);
-    setMeals(freshData.meals);
-    setMealIngredients(freshData.mealIngredients);
-    setMealSchedules(freshData.mealSchedules);
-    setNutritionLogs(freshData.nutritionLogs);
+    const pendingQueue = typeof window !== 'undefined' ? readWorkoutQueue(userId) : [];
+    setHistoryByExercise(applyQueueOpsToHistory(freshData.historyByExercise, pendingQueue));
+    if (!dirtySlices.nutrition) {
+      setFoodItems(freshData.foodItems);
+      setMeals(freshData.meals);
+      setMealIngredients(freshData.mealIngredients);
+      setMealSchedules(freshData.mealSchedules);
+      setNutritionLogs(freshData.nutritionLogs);
+    }
   }
 
   const ensureExercisesLoaded = useCallback(async () => {
@@ -352,14 +381,7 @@ export function AppDataProvider({
 
       const savedQueue = readWorkoutQueue(userId);
       if (savedQueue.length > 0) {
-        // Re-apply any unsynced set upserts/deletes onto in-memory history in case user reloaded offline
-        for (const op of savedQueue) {
-          if (op.op === 'upsert_set') {
-            setHistoryByExercise((prev) => applySetLog(prev, { ...op.payload, rir: null }));
-          } else if (op.op === 'delete_set') {
-            setHistoryByExercise((prev) => removeSetsFromHistory(prev, new Set([op.payload.id])));
-          }
-        }
+        setHistoryByExercise((prev) => applyQueueOpsToHistory(prev, savedQueue));
         setPendingWorkoutSyncCount(savedQueue.length);
         void triggerWorkoutSync();
       }
@@ -403,6 +425,7 @@ export function AppDataProvider({
   }, [triggerWorkoutSync, userId]);
 
   const upsertSplit = useCallback((split: Split, rows?: SplitExercise[]) => {
+    setDirtySlices((prev) => (prev.splits ? prev : { ...prev, splits: true }));
     setSplits((prev) => upsertById(prev, split));
     if (rows) {
       setSplitExercises((prev) => [...prev.filter((se) => se.split_id !== split.id), ...rows]);
@@ -410,6 +433,7 @@ export function AppDataProvider({
   }, []);
 
   const removeSplit = useCallback((splitId: string) => {
+    setDirtySlices((prev) => (prev.splits ? prev : { ...prev, splits: true }));
     setSplits((prev) => prev.filter((s) => s.id !== splitId));
     setSplitExercises((prev) => prev.filter((se) => se.split_id !== splitId));
   }, []);
@@ -430,28 +454,34 @@ export function AppDataProvider({
   }, []);
 
   const upsertNutritionLog = useCallback((log: NutritionLog) => {
+    setDirtySlices((prev) => (prev.nutrition ? prev : { ...prev, nutrition: true }));
     setNutritionLogs((prev) => upsertById(prev, log, true));
   }, []);
 
   const replaceNutritionLog = useCallback((tempId: string, log: NutritionLog) => {
+    setDirtySlices((prev) => (prev.nutrition ? prev : { ...prev, nutrition: true }));
     setNutritionLogs((prev) => prev.map((l) => (l.id === tempId ? log : l)));
   }, []);
 
   const removeNutritionLog = useCallback((logId: string) => {
+    setDirtySlices((prev) => (prev.nutrition ? prev : { ...prev, nutrition: true }));
     setNutritionLogs((prev) => prev.filter((l) => l.id !== logId));
   }, []);
 
   const upsertFoodItem = useCallback((item: FoodItem) => {
+    setDirtySlices((prev) => (prev.nutrition ? prev : { ...prev, nutrition: true }));
     setFoodItems((prev) => upsertById(prev, item, true));
   }, []);
 
   const removeFoodItem = useCallback((itemId: string) => {
+    setDirtySlices((prev) => (prev.nutrition ? prev : { ...prev, nutrition: true }));
     setFoodItems((prev) => prev.filter((f) => f.id !== itemId));
     setMealIngredients((prev) => prev.filter((i) => i.food_item_id !== itemId));
   }, []);
 
   const upsertMeal = useCallback(
     (meal: Meal, ingredients: MealIngredient[], schedule: MealSchedule | null) => {
+      setDirtySlices((prev) => (prev.nutrition ? prev : { ...prev, nutrition: true }));
       setMeals((prev) => upsertById(prev, meal));
       setMealIngredients((prev) => [...prev.filter((i) => i.meal_id !== meal.id), ...ingredients]);
       setMealSchedules((prev) => [
@@ -463,10 +493,39 @@ export function AppDataProvider({
   );
 
   const removeMeal = useCallback((mealId: string) => {
+    setDirtySlices((prev) => (prev.nutrition ? prev : { ...prev, nutrition: true }));
     setMeals((prev) => prev.filter((m) => m.id !== mealId));
     setMealIngredients((prev) => prev.filter((i) => i.meal_id !== mealId));
     setMealSchedules((prev) => prev.filter((s) => s.meal_id !== mealId));
   }, []);
+
+  // Keep user-scoped local cache in sync across in-session mutations so reloads never show stale data
+  useEffect(() => {
+    if (!userId) return;
+    updateCachedAppDataSnapshot(userId, {
+      userId,
+      splits,
+      splitExercises,
+      exercises,
+      historyByExercise,
+      foodItems,
+      meals,
+      mealIngredients,
+      mealSchedules,
+      nutritionLogs,
+    });
+  }, [
+    userId,
+    splits,
+    splitExercises,
+    exercises,
+    historyByExercise,
+    foodItems,
+    meals,
+    mealIngredients,
+    mealSchedules,
+    nutritionLogs,
+  ]);
 
   // Keep lightweight active-session recovery synced while logged slots exist, deleting when completed
   useEffect(() => {

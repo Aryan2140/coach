@@ -277,16 +277,7 @@ export function HomeView() {
         </div>
       )}
 
-      <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-3">
-        <CoachPriorityWidget
-          splitsCount={splits.length}
-          selectedSplit={selectedSplit}
-          dailyGoal={dailyGoal}
-          onTrainGoal={handleOpenCoachWorkout}
-          onCreateSplit={openCreateSplit}
-          onImportSplit={() => setShareMode('import')}
-        />
-
+      <div className="flex flex-col gap-2 md:grid md:grid-cols-2 md:gap-3">
         <TodaySplitWidget
           splits={splits}
           selectedSplit={selectedSplit}
@@ -300,6 +291,13 @@ export function HomeView() {
           onOpenWorkout={() => handleOpenCoachWorkout(null)}
           onCreateSplit={openCreateSplit}
           onImportSplit={() => setShareMode('import')}
+        />
+
+        <MacroProgressWidget
+          totals={totals}
+          resolvedTargets={resolvedTargets}
+          customNutrients={preferences.custom_nutrients ?? []}
+          onOpenLogMacros={openLogMacros}
         />
 
         {preferences.nutrition_mode === 'meal_plan' && (
@@ -317,11 +315,13 @@ export function HomeView() {
             preferences.nutrition_mode !== 'meal_plan' ? 'md:col-span-2' : ''
           }
         >
-          <MacroProgressWidget
-            totals={totals}
-            resolvedTargets={resolvedTargets}
-            customNutrients={preferences.custom_nutrients ?? []}
-            onOpenLogMacros={openLogMacros}
+          <CoachPriorityWidget
+            splitsCount={splits.length}
+            selectedSplit={selectedSplit}
+            dailyGoal={dailyGoal}
+            onTrainGoal={handleOpenCoachWorkout}
+            onCreateSplit={openCreateSplit}
+            onImportSplit={() => setShareMode('import')}
           />
         </div>
       </div>

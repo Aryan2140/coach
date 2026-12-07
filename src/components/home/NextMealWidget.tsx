@@ -13,7 +13,6 @@ import { Check, ChevronRight, Plus, RotateCcw, Utensils } from 'lucide-react';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
 import {
   formatTimeShort,
-  MEAL_SLOT_LABELS,
   type ScheduledMealItem,
 } from '@/lib/nutrition';
 import type { UndoToastState } from '@/lib/useUndoToast';
@@ -38,7 +37,7 @@ export function NextMealWidget({
   return (
     <section
       data-testid="widget-next-meal"
-      className="relative overflow-hidden rounded-2xl bg-accent-tint/70 border border-positive/35 p-3.5 space-y-2"
+      className="relative overflow-hidden rounded-2xl bg-accent-tint/70 border border-positive/35 p-3 space-y-1.5"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
@@ -88,9 +87,9 @@ export function NextMealWidget({
                 animate(dragX, 0, { type: 'spring', stiffness: 450, damping: 34 });
               }
             }}
-            className="relative z-10 rounded-xl bg-surface border border-line p-3 space-y-2 touch-pan-y cursor-grab active:cursor-grabbing"
+            className="relative z-10 rounded-xl bg-surface border border-line p-2.5 space-y-1.5 touch-pan-y cursor-grab active:cursor-grabbing"
           >
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex items-center gap-1">
                   <span className="text-[15px] font-semibold text-ink truncate">
@@ -99,8 +98,7 @@ export function NextMealWidget({
                   <ChevronRight className="w-4 h-4 text-positive/70 shrink-0" />
                 </div>
                 <div className="text-[12px] text-muted tabular-nums">
-                  {MEAL_SLOT_LABELS[nextMeal.meal.meal_slot]} · P{' '}
-                  {Math.round(nextMeal.totals.protein_g)}g · C{' '}
+                  P {Math.round(nextMeal.totals.protein_g)}g · C{' '}
                   {Math.round(nextMeal.totals.carbs_g)}g · F{' '}
                   {Math.round(nextMeal.totals.fat_g)}g
                 </div>
@@ -116,7 +114,7 @@ export function NextMealWidget({
                   type="button"
                   onClick={() => onCompleteMeal(nextMeal)}
                   aria-label={`Log ${nextMeal.meal.name}`}
-                  className="min-h-12 px-3.5 rounded-xl bg-positive text-on-positive text-[12px] font-semibold inline-flex items-center gap-1.5"
+                  className="h-12 px-3.5 rounded-xl bg-positive text-on-positive text-[12px] font-semibold inline-flex items-center gap-1.5"
                 >
                   <Check className="w-4 h-4" />
                   <span>Log</span>
@@ -125,7 +123,7 @@ export function NextMealWidget({
             </div>
 
             {nextMeal.ingredients.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-1.5 border-t border-line">
+              <div className="flex flex-wrap gap-1 pt-1 border-t border-line">
                 {nextMeal.ingredients.map((ing) => (
                   <span
                     key={ing.id}

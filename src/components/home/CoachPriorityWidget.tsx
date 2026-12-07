@@ -32,7 +32,7 @@ export function CoachPriorityWidget({
   return (
     <section
       data-testid="widget-priority-goal"
-      className="rounded-2xl bg-accent-tint border border-accent/30 p-4 space-y-2.5 flex flex-col justify-between"
+      className="rounded-2xl bg-accent-tint border border-accent/35 p-3 space-y-1.5 flex flex-col justify-between h-full"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-[12px] font-semibold text-accent">
@@ -64,7 +64,7 @@ export function CoachPriorityWidget({
         />
       ) : (
         <>
-          <p className="text-[16px] sm:text-[17px] font-semibold text-ink leading-snug">
+          <p className="text-[15px] font-semibold text-ink leading-snug">
             {dailyGoal.headline}
           </p>
 

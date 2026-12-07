@@ -40,15 +40,23 @@ export function AppShell({
         lockViewport ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'
       } bg-canvas text-ink flex flex-col`}
     >
-      {/* Solid top-edge strip so iOS standalone status bar samples exact canvas color without blur */}
+      {/* Solid opaque top safe-area fill so iOS standalone status bar matches theme canvas without blur */}
       <div
         aria-hidden="true"
-        className="fixed top-0 inset-x-0 z-40 h-[max(env(safe-area-inset-top),1px)] bg-canvas pointer-events-none"
+        style={{ backgroundColor: 'var(--bg-canvas)', backgroundImage: 'none' }}
+        className="fixed top-0 inset-x-0 z-40 h-[env(safe-area-inset-top)] pointer-events-none"
       />
 
       {/* Top Solid Status Header */}
-      <header className="sticky top-0 z-30 shrink-0 bg-canvas border-b border-line pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto max-w-5xl px-4 min-h-[54px] py-1.5 flex items-center justify-between gap-3">
+      <header
+        style={{ backgroundColor: 'var(--bg-canvas)', backgroundImage: 'none' }}
+        className="sticky top-0 z-30 shrink-0 border-b border-line pt-[env(safe-area-inset-top)]"
+      >
+        <div
+          className={`mx-auto max-w-5xl px-4 flex items-center justify-between gap-3 ${
+            compactHeader ? 'min-h-[46px] py-1' : 'min-h-[54px] py-1.5'
+          }`}
+        >
           <div className="flex flex-col min-w-0 justify-center">
             <div className="flex items-center gap-2 min-w-0">
               <h1 className="text-[19px] font-bold leading-tight tracking-tight text-ink truncate">
@@ -84,7 +92,7 @@ export function AppShell({
           lockViewport
             ? 'flex-1 min-h-0 overflow-hidden mx-auto w-full max-w-5xl px-3.5 pt-2 pb-[calc(66px+env(safe-area-inset-bottom))]'
             : `flex-1 mx-auto w-full max-w-5xl px-3.5 ${
-                compactHeader ? 'pt-2.5' : 'pt-3'
+                compactHeader ? 'pt-2' : 'pt-3'
               } pb-[calc(82px+env(safe-area-inset-bottom))]`
         }
       >

@@ -170,6 +170,11 @@ export function isValidThemeId(val: unknown): val is ThemeId {
   return typeof val === 'string' && VALID_THEME_SET.has(val as ThemeId);
 }
 
+export function normalizeThemeId(val: unknown): ThemeId {
+  if (val === 'stone_slate') return 'stone';
+  return isValidThemeId(val) ? val : DEFAULT_THEME;
+}
+
 export function isValidColorMode(val: unknown): val is ColorMode {
   return typeof val === 'string' && VALID_COLOR_MODES.has(val as ColorMode);
 }
@@ -183,8 +188,9 @@ export function resolveColorMode(
   return prefersDark ? 'dark' : 'light';
 }
 
-export function getThemeDefinition(themeId: ThemeId | undefined | null): ThemeDefinition {
-  const match = themeId ? THEME_DEFINITIONS.find((t) => t.id === themeId) : undefined;
+export function getThemeDefinition(themeId: ThemeId | string | undefined | null): ThemeDefinition {
+  const normalized = normalizeThemeId(themeId);
+  const match = THEME_DEFINITIONS.find((t) => t.id === normalized);
   return match ?? THEME_DEFINITIONS[0];
 }
 

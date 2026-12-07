@@ -107,7 +107,7 @@ export const viewport: Viewport = {
   ],
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('coach_theme');if(t==='stone'||t==='carbon'||t==='iron'||t==='chalk'||t==='terminal'||t==='editorial'){document.documentElement.dataset.theme=t;}else{document.documentElement.dataset.theme='stone';}var m=localStorage.getItem('coach_color_mode');if(m==='light'||m==='dark'){document.documentElement.dataset.colorMode=m;}else{var d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.colorMode=d?'dark':'light';}}catch(e){}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('coach_theme');if(t==='stone_slate'){t='stone';localStorage.setItem('coach_theme','stone');}if(t==='stone'||t==='carbon'||t==='iron'||t==='chalk'||t==='terminal'||t==='editorial'){document.documentElement.dataset.theme=t;}else{document.documentElement.dataset.theme='stone';}var m=localStorage.getItem('coach_color_mode');if(m==='light'||m==='dark'){document.documentElement.dataset.colorMode=m;}else{var d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.colorMode=d?'dark':'light';}}catch(e){}})();`;
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (

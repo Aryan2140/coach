@@ -10,6 +10,11 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import { MotionConfig } from 'framer-motion';
+import { updateCachedUserPreferences } from '@/lib/appDataCache';
+import {
+  isMigrationSchemaError,
+  normalizeUserPreferencesRow,
+} from '@/lib/appSessionLoader';
 import { createClient } from '@/lib/supabase/client';
 import {
   DEFAULT_COLOR_MODE,
@@ -17,7 +22,7 @@ import {
   getThemeDefinition,
   getThemeMetaColor,
   isValidColorMode,
-  isValidThemeId,
+  normalizeThemeId,
   resolveColorMode,
 } from '@/lib/themes';
 import type { ColorMode, Profile, ThemeId, UserPreferences } from '@/types/database';
@@ -91,26 +96,59 @@ const FALLBACK_PREFERENCES: UserPreferences = {
 
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
 
+function normalizeInitialPreferences(
+  initial: UserPreferences | null
+): UserPreferences {
+  const normalized = normalizeUserPreferencesRow(initial, initial?.user_id ?? '');
+  if (!normalized) {
+    return FALLBACK_PREFERENCES;
+  }
+  return {
+    ...FALLBACK_PREFERENCES,
+    ...normalized,
+    theme: normalizeThemeId(normalized.theme),
+    color_mode: isValidColorMode(normalized.color_mode)
+      ? normalized.color_mode
+      : DEFAULT_COLOR_MODE,
+  };
+}
+
 export function PreferencesProvider({
   initialProfile,
   initialPreferences,
+  freshProfile = null,
+  freshPreferences = null,
   children,
 }: {
   initialProfile: Profile | null;
   initialPreferences: UserPreferences | null;
+  freshProfile?: Profile | null;
+  freshPreferences?: UserPreferences | null;
   children: React.ReactNode;
 }) {
   const [profile, setProfile] = useState<Profile | null>(initialProfile);
-  const [preferences, setPreferences] = useState<UserPreferences>({
-    ...FALLBACK_PREFERENCES,
-    ...(initialPreferences ?? {}),
-    theme: isValidThemeId(initialPreferences?.theme)
-      ? initialPreferences.theme
-      : DEFAULT_THEME,
-    color_mode: isValidColorMode(initialPreferences?.color_mode)
-      ? initialPreferences.color_mode
-      : DEFAULT_COLOR_MODE,
-  });
+  const [preferences, setPreferences] = useState<UserPreferences>(() =>
+    normalizeInitialPreferences(initialPreferences)
+  );
+  const [appliedFreshProfile, setAppliedFreshProfile] = useState<Profile | null>(null);
+  const [appliedFreshPrefs, setAppliedFreshPrefs] = useState<UserPreferences | null>(null);
+  const [hasLocalPrefEdit, setHasLocalPrefEdit] = useState(false);
+  const [hasLocalProfileEdit, setHasLocalProfileEdit] = useState(false);
+
+  if (freshProfile && appliedFreshProfile !== freshProfile) {
+    setAppliedFreshProfile(freshProfile);
+    if (!hasLocalProfileEdit) {
+      setProfile(freshProfile);
+    }
+  }
+
+  if (freshPreferences && appliedFreshPrefs !== freshPreferences) {
+    setAppliedFreshPrefs(freshPreferences);
+    if (!hasLocalPrefEdit) {
+      setPreferences(normalizeInitialPreferences(freshPreferences));
+    }
+  }
+
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -124,9 +162,7 @@ export function PreferencesProvider({
     getSystemDarkServerSnapshot
   );
 
-  const activeTheme: ThemeId = isValidThemeId(preferences.theme)
-    ? preferences.theme
-    : DEFAULT_THEME;
+  const activeTheme: ThemeId = normalizeThemeId(preferences.theme);
   const colorMode: ColorMode = isValidColorMode(preferences.color_mode)
     ? preferences.color_mode
     : DEFAULT_COLOR_MODE;
@@ -146,21 +182,50 @@ export function PreferencesProvider({
     } catch {
       // Ignore storage quota errors
     }
-    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-    if (metaThemeColor) {
-      metaThemeColor.setAttribute(
-        'content',
-        getThemeMetaColor(def, resolvedColorMode)
-      );
-    }
+
+    const metaTags = document.querySelectorAll('meta[name="theme-color"]');
+    metaTags.forEach((tag) => {
+      const media = tag.getAttribute('media') ?? '';
+      if (def.mode === 'adaptive' && colorMode === 'system') {
+        if (media.includes('dark') && def.darkThemeColor) {
+          tag.setAttribute('content', def.darkThemeColor);
+        } else {
+          tag.setAttribute('content', def.themeColor);
+        }
+      } else {
+        tag.setAttribute('content', getThemeMetaColor(def, resolvedColorMode));
+      }
+    });
   }, [activeTheme, colorMode, resolvedColorMode]);
 
   const updatePreferences = useCallback(
     async (patch: Partial<UserPreferences>) => {
       setSaveError(null);
-      setPreferences((prev) => ({ ...prev, ...patch }));
+      setHasLocalPrefEdit(true);
 
-      const userId = patch.user_id || preferences.user_id || initialPreferences?.user_id;
+      const normalizedPatch: Partial<UserPreferences> = {
+        ...patch,
+        ...(patch.theme !== undefined ? { theme: normalizeThemeId(patch.theme) } : {}),
+        ...(patch.color_mode !== undefined
+          ? {
+              color_mode: isValidColorMode(patch.color_mode)
+                ? patch.color_mode
+                : DEFAULT_COLOR_MODE,
+            }
+          : {}),
+      };
+
+      const nextPreferences: UserPreferences = {
+        ...preferences,
+        ...normalizedPatch,
+      };
+      setPreferences(nextPreferences);
+
+      const userId =
+        normalizedPatch.user_id || preferences.user_id || initialPreferences?.user_id;
+      if (userId) {
+        updateCachedUserPreferences(userId, profile, nextPreferences);
+      }
       if (!userId) return;
 
       setIsSaving(true);
@@ -168,11 +233,28 @@ export function PreferencesProvider({
         const supabase = createClient();
         const { error } = await supabase
           .from('user_preferences')
-          .update(patch)
+          .update(normalizedPatch)
           .eq('user_id', userId);
 
         if (error) {
-          setSaveError(error.message);
+          if (isMigrationSchemaError(error)) {
+            const fallbackPatch: Record<string, unknown> = { ...normalizedPatch };
+            delete fallbackPatch.color_mode;
+            if (fallbackPatch.theme === 'stone') {
+              delete fallbackPatch.theme;
+            }
+            if (Object.keys(fallbackPatch).length > 0) {
+              const { error: retryErr } = await supabase
+                .from('user_preferences')
+                .update(fallbackPatch)
+                .eq('user_id', userId);
+              if (retryErr && !isMigrationSchemaError(retryErr)) {
+                setSaveError(retryErr.message);
+              }
+            }
+          } else {
+            setSaveError(error.message);
+          }
         }
       } catch (err) {
         setSaveError(err instanceof Error ? err.message : 'Failed to save preferences.');
@@ -180,7 +262,7 @@ export function PreferencesProvider({
         setIsSaving(false);
       }
     },
-    [initialPreferences?.user_id, preferences.user_id]
+    [initialPreferences?.user_id, preferences, profile]
   );
 
   const setColorMode = useCallback(
@@ -197,7 +279,12 @@ export function PreferencesProvider({
       if (!profile?.id) return false;
       const cleanName = nextName.trim() || profile.username;
       setSaveError(null);
-      setProfile((prev) => (prev ? { ...prev, display_name: cleanName } : prev));
+      setHasLocalProfileEdit(true);
+      const nextProfile: Profile = { ...profile, display_name: cleanName };
+      setProfile(nextProfile);
+      if (preferences.user_id) {
+        updateCachedUserPreferences(preferences.user_id, nextProfile, preferences);
+      }
       setIsSaving(true);
       try {
         const supabase = createClient();
@@ -217,7 +304,7 @@ export function PreferencesProvider({
         setIsSaving(false);
       }
     },
-    [profile]
+    [preferences, profile]
   );
 
   const toggleMassUnit = useCallback(

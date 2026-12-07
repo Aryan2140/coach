@@ -28,12 +28,12 @@ export function MacroProgressWidget({
   return (
     <section
       data-testid="widget-macro-progress"
-      className="rounded-2xl bg-surface border border-line p-3.5 space-y-2 flex flex-col justify-between"
+      className="rounded-2xl bg-surface border border-line p-3 space-y-1.5 flex flex-col justify-between"
     >
-      <div className="flex items-center justify-between gap-2 flex-wrap">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           <Flame className="w-3.5 h-3.5 text-tone-terracotta shrink-0" />
-          <span className="text-[12px] font-medium text-muted">
+          <span className="text-[12px] font-medium text-muted shrink-0">
             Daily Macros
           </span>
           {resolvedTargets.profileName && (
@@ -46,32 +46,35 @@ export function MacroProgressWidget({
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="text-[12px] text-muted flex items-baseline gap-1 tabular-nums">
-            <UnitDisplay
-              type="energy"
-              value={totals.energy_kcal}
-              primaryClassName="text-[12px] font-semibold text-ink tabular-nums"
-              secondaryClassName="text-[11px] text-muted tabular-nums"
-            />
-            <span>/</span>
-            <UnitDisplay
-              type="energy"
-              value={resolvedTargets.energy_kcal}
-              primaryClassName="text-[11px] text-muted tabular-nums"
-              secondaryClassName="text-[10px] text-muted/80 tabular-nums"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={onOpenLogMacros}
-            aria-label="Quick log macros"
-            className="min-h-12 -my-2 px-3 rounded-xl bg-elevated border border-line-strong text-ink text-[12px] font-semibold inline-flex items-center gap-1 hover:border-accent"
-          >
-            <Plus className="w-3.5 h-3.5 text-accent" />
-            <span>Log</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onOpenLogMacros}
+          aria-label="Quick log macros"
+          className="relative shrink-0 px-3 py-1.5 rounded-lg bg-elevated border border-line-strong text-ink text-xs font-semibold inline-flex items-center gap-1 hover:border-accent before:content-[''] before:absolute before:-inset-y-2 before:-inset-x-1"
+        >
+          <Plus className="w-3.5 h-3.5 text-accent" />
+          <span>Log</span>
+        </button>
+      </div>
+
+      <div className="flex items-baseline justify-between gap-2 whitespace-nowrap">
+        <UnitDisplay
+          type="energy"
+          value={totals.energy_kcal}
+          className="whitespace-nowrap !flex-nowrap"
+          primaryClassName="text-[14px] font-semibold text-ink tabular-nums"
+          secondaryClassName="text-[12px] text-muted tabular-nums"
+        />
+        <span className="text-[11px] text-muted tabular-nums shrink-0 flex items-baseline gap-1">
+          <span>/</span>
+          <UnitDisplay
+            type="energy"
+            value={resolvedTargets.energy_kcal}
+            className="whitespace-nowrap !flex-nowrap"
+            primaryClassName="text-[11px] font-medium text-muted tabular-nums"
+            secondaryClassName="text-[10px] text-muted/80 tabular-nums"
+          />
+        </span>
       </div>
 
       <div className="h-1.5 rounded-full bg-elevated overflow-hidden">
@@ -81,10 +84,10 @@ export function MacroProgressWidget({
         />
       </div>
 
-      <div className="space-y-1.5 pt-0.5">
+      <div className="space-y-1 pt-0.5">
         {bars.map((m) => (
           <div key={m.key} className="space-y-0.5">
-            <div className="flex items-center justify-between text-[12px] tabular-nums">
+            <div className="flex items-center justify-between text-[11px] tabular-nums">
               <span className="text-muted truncate">{m.label}</span>
               <span className="text-ink shrink-0 font-medium">
                 {Math.round(m.val)}
