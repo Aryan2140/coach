@@ -239,7 +239,11 @@ export function ThemePreferencesSection() {
 
       <CollapsibleSection
         title="More Themes"
-        summary={activeTheme !== 'stone' ? activeDef?.name : '5 alternates'}
+        summary={
+          activeTheme !== 'stone'
+            ? activeDef?.name
+            : `${alternateThemes.length} alternates`
+        }
         defaultOpen={activeTheme !== 'stone'}
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
