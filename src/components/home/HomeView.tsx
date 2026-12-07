@@ -322,37 +322,6 @@ export function HomeView() {
       )}
 
       <div className="flex flex-col gap-2 md:grid md:grid-cols-2 md:gap-3">
-        <TodaySplitWidget
-          splits={splits}
-          selectedSplit={selectedSplit}
-          activeExerciseCount={activeSplitExercises.length}
-          sessionMode={sessionMode}
-          onSelectSplitAndOpen={(splitId) => {
-            setActiveSplitOverrideId(splitId);
-          }}
-          onSetSessionMode={setSessionMode}
-          onOpenWorkout={() => handleOpenCoachWorkout(null)}
-          onCreateSplit={openCreateSplit}
-          onImportSplit={() => setShareMode('import')}
-        />
-
-        <MacroProgressWidget
-          totals={totals}
-          resolvedTargets={resolvedTargets}
-          customNutrients={preferences.custom_nutrients ?? []}
-          onOpenLogMacros={openLogMacros}
-        />
-
-        {preferences.nutrition_mode === 'meal_plan' && (
-          <NextMealWidget
-            nextMeal={nextMeal}
-            hasScheduledMealsToday={scheduledMealsToday.length > 0}
-            undoState={undoState}
-            onCompleteMeal={handleCompleteNextMeal}
-            onUndoMeal={handleUndoMeal}
-          />
-        )}
-
         <div
           className={
             preferences.nutrition_mode !== 'meal_plan' ? 'md:col-span-2' : ''
@@ -367,6 +336,37 @@ export function HomeView() {
             onImportSplit={() => setShareMode('import')}
           />
         </div>
+
+        <TodaySplitWidget
+          splits={splits}
+          selectedSplit={selectedSplit}
+          activeExerciseCount={activeSplitExercises.length}
+          sessionMode={sessionMode}
+          onSelectSplitAndOpen={(splitId) => {
+            setActiveSplitOverrideId(splitId);
+          }}
+          onSetSessionMode={setSessionMode}
+          onOpenWorkout={() => handleOpenCoachWorkout(null)}
+          onCreateSplit={openCreateSplit}
+          onImportSplit={() => setShareMode('import')}
+        />
+
+        {preferences.nutrition_mode === 'meal_plan' && (
+          <NextMealWidget
+            nextMeal={nextMeal}
+            hasScheduledMealsToday={scheduledMealsToday.length > 0}
+            undoState={undoState}
+            onCompleteMeal={handleCompleteNextMeal}
+            onUndoMeal={handleUndoMeal}
+          />
+        )}
+
+        <MacroProgressWidget
+          totals={totals}
+          resolvedTargets={resolvedTargets}
+          customNutrients={preferences.custom_nutrients ?? []}
+          onOpenLogMacros={openLogMacros}
+        />
       </div>
 
       <RemainingMacrosCard remaining={remaining} />

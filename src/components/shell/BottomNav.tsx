@@ -93,7 +93,7 @@ export function BottomNav() {
             href="/workout"
             aria-label="Workout"
             aria-current={workoutActive ? 'page' : undefined}
-            className="flex flex-col items-center justify-center -mt-5 min-w-[56px] min-h-[56px]"
+            className="flex flex-col items-center justify-center -mt-2.5 min-w-[64px] min-h-[56px]"
           >
             <motion.div
               whileTap={prefersReducedMotion ? undefined : { scale: 0.92 }}
@@ -103,11 +103,11 @@ export function BottomNav() {
                   : { scale: workoutActive ? 1.04 : 1 }
               }
               transition={{ type: 'spring', stiffness: 420, damping: 24 }}
-              className={`w-14 h-14 rounded-full bg-accent text-on-accent flex items-center justify-center shadow-lg border-4 border-[var(--bg-canvas)] transition-shadow ${
+              className={`w-16 h-16 rounded-full bg-accent text-on-accent flex items-center justify-center shadow-lg border-4 border-[var(--bg-canvas)] transition-shadow ${
                 workoutActive ? 'ring-2 ring-accent/40' : ''
               }`}
             >
-              <Dumbbell className="w-6 h-6" strokeWidth={2.2} />
+              <Dumbbell className="w-7 h-7" strokeWidth={2.2} />
             </motion.div>
             <span
               className={`text-[10px] font-semibold tracking-tight mt-0.5 ${

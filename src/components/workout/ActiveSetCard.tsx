@@ -12,7 +12,7 @@ import type { Exercise, SplitExercise } from '@/types/database';
 
 const SLIDE_VARIANTS = {
   enter: (dir: number) => ({
-    x: dir >= 0 ? 72 : -72,
+    x: dir >= 0 ? -72 : 72,
     opacity: 0,
   }),
   center: {
@@ -20,7 +20,7 @@ const SLIDE_VARIANTS = {
     opacity: 1,
   },
   exit: (dir: number) => ({
-    x: dir >= 0 ? -72 : 72,
+    x: dir >= 0 ? 72 : -72,
     opacity: 0,
   }),
 };

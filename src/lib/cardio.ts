@@ -183,13 +183,13 @@ export function createDefaultCardioTimerState(
 ): CardioTimerState {
   return {
     mode: 'countdown',
-    targetSeconds: 15 * 60,
+    targetSeconds: 30 * 60,
     accumulatedMs: 0,
     startedAtIso: null,
     running: false,
     modality: 'treadmill',
-    inclinePercent: 10,
-    speedKmh: 5.0,
+    inclinePercent: 15,
+    speedKmh: 3.5,
     distanceKm: null,
     resistanceLevel: 5,
     splitId: null,

@@ -441,81 +441,205 @@ export function CardioView() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {meta.hasIncline && (
               <div>
                 <label className="block text-[11px] font-medium text-muted mb-1">
-                  Incline (%)
+                  Average Incline (%)
                 </label>
-                <input
-                  type="number"
-                  step={0.5}
-                  min={0}
-                  max={25}
-                  value={timer.inclinePercent ?? ''}
-                  onChange={(e) =>
-                    setTimer((p) => ({
-                      ...p,
-                      inclinePercent:
-                        e.target.value === ''
-                          ? null
-                          : Math.max(0, Math.min(25, Number(e.target.value))),
-                    }))
-                  }
-                  className="w-full h-12 rounded-xl border border-line bg-elevated px-3 text-[14px] text-ink tabular-nums focus:outline-none focus:border-accent"
-                />
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Decrease incline"
+                    onClick={() =>
+                      setTimer((p) => ({
+                        ...p,
+                        inclinePercent: Math.max(
+                          0,
+                          Math.round(((p.inclinePercent ?? 15) - 0.5) * 10) / 10
+                        ),
+                      }))
+                    }
+                    className="min-h-[48px] min-w-[48px] rounded-xl border border-line bg-elevated text-ink inline-flex items-center justify-center hover:border-line-strong"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <input
+                    type="number"
+                    step={0.5}
+                    min={0}
+                    max={25}
+                    value={timer.inclinePercent ?? ''}
+                    onChange={(e) =>
+                      setTimer((p) => ({
+                        ...p,
+                        inclinePercent:
+                          e.target.value === ''
+                            ? null
+                            : Math.max(0, Math.min(25, Number(e.target.value))),
+                      }))
+                    }
+                    className="w-full h-12 rounded-xl border border-line bg-elevated px-3 text-center text-[14px] text-ink tabular-nums focus:outline-none focus:border-accent"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Increase incline"
+                    onClick={() =>
+                      setTimer((p) => ({
+                        ...p,
+                        inclinePercent: Math.min(
+                          25,
+                          Math.round(((p.inclinePercent ?? 15) + 0.5) * 10) / 10
+                        ),
+                      }))
+                    }
+                    className="min-h-[48px] min-w-[48px] rounded-xl border border-line bg-elevated text-ink inline-flex items-center justify-center hover:border-line-strong"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             )}
 
             {meta.hasSpeed && (
               <div>
                 <label className="block text-[11px] font-medium text-muted mb-1">
-                  Speed ({useImperial ? 'mph' : 'km/h'})
+                  Average Speed ({useImperial ? 'mph' : 'km/h'})
                 </label>
-                <input
-                  type="number"
-                  step={0.5}
-                  min={0.5}
-                  max={40}
-                  value={speedDisplay}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setTimer((p) => ({
-                      ...p,
-                      speedKmh:
-                        val === ''
-                          ? null
-                          : useImperial
-                            ? mphToKmh(Number(val))
-                            : Number(val),
-                    }));
-                  }}
-                  className="w-full h-12 rounded-xl border border-line bg-elevated px-3 text-[14px] text-ink tabular-nums focus:outline-none focus:border-accent"
-                />
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Decrease speed"
+                    onClick={() =>
+                      setTimer((p) => {
+                        const currDisplay =
+                          p.speedKmh == null
+                            ? 3.5
+                            : useImperial
+                              ? kmhToMph(p.speedKmh)
+                              : p.speedKmh;
+                        const nextDisplay = Math.max(
+                          0.5,
+                          Math.round((currDisplay - 0.5) * 10) / 10
+                        );
+                        return {
+                          ...p,
+                          speedKmh: useImperial
+                            ? mphToKmh(nextDisplay)
+                            : nextDisplay,
+                        };
+                      })
+                    }
+                    className="min-h-[48px] min-w-[48px] rounded-xl border border-line bg-elevated text-ink inline-flex items-center justify-center hover:border-line-strong"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <input
+                    type="number"
+                    step={0.5}
+                    min={0.5}
+                    max={40}
+                    value={speedDisplay}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setTimer((p) => ({
+                        ...p,
+                        speedKmh:
+                          val === ''
+                            ? null
+                            : useImperial
+                              ? mphToKmh(Number(val))
+                              : Number(val),
+                      }));
+                    }}
+                    className="w-full h-12 rounded-xl border border-line bg-elevated px-3 text-center text-[14px] text-ink tabular-nums focus:outline-none focus:border-accent"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Increase speed"
+                    onClick={() =>
+                      setTimer((p) => {
+                        const currDisplay =
+                          p.speedKmh == null
+                            ? 3.5
+                            : useImperial
+                              ? kmhToMph(p.speedKmh)
+                              : p.speedKmh;
+                        const nextDisplay = Math.min(
+                          40,
+                          Math.round((currDisplay + 0.5) * 10) / 10
+                        );
+                        return {
+                          ...p,
+                          speedKmh: useImperial
+                            ? mphToKmh(nextDisplay)
+                            : nextDisplay,
+                        };
+                      })
+                    }
+                    className="min-h-[48px] min-w-[48px] rounded-xl border border-line bg-elevated text-ink inline-flex items-center justify-center hover:border-line-strong"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             )}
 
             {meta.hasResistance && (
               <div>
                 <label className="block text-[11px] font-medium text-muted mb-1">
-                  Level / Resistance
+                  Average Level / Resistance
                 </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={20}
-                  value={timer.resistanceLevel ?? ''}
-                  onChange={(e) =>
-                    setTimer((p) => ({
-                      ...p,
-                      resistanceLevel:
-                        e.target.value === ''
-                          ? null
-                          : Math.max(1, Math.min(20, Number(e.target.value))),
-                    }))
-                  }
-                  className="w-full h-12 rounded-xl border border-line bg-elevated px-3 text-[14px] text-ink tabular-nums focus:outline-none focus:border-accent"
-                />
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-label="Decrease resistance"
+                    onClick={() =>
+                      setTimer((p) => ({
+                        ...p,
+                        resistanceLevel: Math.max(
+                          1,
+                          (p.resistanceLevel ?? 5) - 1
+                        ),
+                      }))
+                    }
+                    className="min-h-[48px] min-w-[48px] rounded-xl border border-line bg-elevated text-ink inline-flex items-center justify-center hover:border-line-strong"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={timer.resistanceLevel ?? ''}
+                    onChange={(e) =>
+                      setTimer((p) => ({
+                        ...p,
+                        resistanceLevel:
+                          e.target.value === ''
+                            ? null
+                            : Math.max(1, Math.min(20, Number(e.target.value))),
+                      }))
+                    }
+                    className="w-full h-12 rounded-xl border border-line bg-elevated px-3 text-center text-[14px] text-ink tabular-nums focus:outline-none focus:border-accent"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Increase resistance"
+                    onClick={() =>
+                      setTimer((p) => ({
+                        ...p,
+                        resistanceLevel: Math.min(
+                          20,
+                          (p.resistanceLevel ?? 5) + 1
+                        ),
+                      }))
+                    }
+                    className="min-h-[48px] min-w-[48px] rounded-xl border border-line bg-elevated text-ink inline-flex items-center justify-center hover:border-line-strong"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             )}
 

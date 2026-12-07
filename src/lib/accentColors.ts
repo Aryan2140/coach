@@ -1,18 +1,18 @@
 import type { AccentColor } from '../types/database';
 
 export const ACCENT_OPTIONS: Array<{ id: AccentColor; label: string; cssVar: string }> = [
-  { id: 'cyan', label: 'Primary', cssVar: 'var(--accent-cyan)' },
-  { id: 'lime', label: 'Sage', cssVar: 'var(--accent-lime)' },
-  { id: 'coral', label: 'Coral', cssVar: 'var(--accent-coral)' },
-  { id: 'violet', label: 'Violet', cssVar: 'var(--accent-violet)' },
-  { id: 'amber', label: 'Amber', cssVar: '#d97706' },
-  { id: 'rose', label: 'Rose', cssVar: '#e11d48' },
-  { id: 'emerald', label: 'Emerald', cssVar: '#059669' },
-  { id: 'sky', label: 'Sky', cssVar: '#0284c7' },
-  { id: 'indigo', label: 'Indigo', cssVar: '#4f46e5' },
-  { id: 'orange', label: 'Orange', cssVar: '#ea580c' },
-  { id: 'teal', label: 'Teal', cssVar: '#0d9488' },
-  { id: 'slate', label: 'Slate', cssVar: '#64748b' },
+  { id: 'cyan', label: 'Electric Cyan', cssVar: '#00bcd4' },
+  { id: 'lime', label: 'Neon Lime', cssVar: '#65a30d' },
+  { id: 'coral', label: 'Crimson', cssVar: '#dc2626' },
+  { id: 'violet', label: 'Royal Violet', cssVar: '#7c3aed' },
+  { id: 'amber', label: 'Gold', cssVar: '#eab308' },
+  { id: 'rose', label: 'Hot Magenta', cssVar: '#db2777' },
+  { id: 'emerald', label: 'Emerald', cssVar: '#10b981' },
+  { id: 'sky', label: 'Cobalt Blue', cssVar: '#2563eb' },
+  { id: 'indigo', label: 'Deep Indigo', cssVar: '#4338ca' },
+  { id: 'orange', label: 'Blazing Orange', cssVar: '#f97316' },
+  { id: 'teal', label: 'Turquoise', cssVar: '#14b8a6' },
+  { id: 'slate', label: 'Charcoal', cssVar: '#334155' },
 ];
 
 export function accentColorVar(color: AccentColor | null | undefined): string {
