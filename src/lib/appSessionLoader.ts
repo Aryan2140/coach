@@ -1,5 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppDataSnapshot } from './appDataTypes';
+import {
+  seedDefaultNutritionForUser,
+  seedDefaultSplitsForUser,
+} from './defaultPrograms';
 import { groupSetLogsByExercise, type SetLogWithSession } from './progressionQueries';
 import { getLookbackIsoDate } from './schedule';
 import {
@@ -74,6 +78,8 @@ export function normalizeUserPreferencesRow(
       weekday_profile_ids: {},
       date_profile_ids: {},
     },
+    default_splits_dismissed: Boolean(raw.default_splits_dismissed),
+    default_nutrition_dismissed: Boolean(raw.default_nutrition_dismissed),
     theme: raw.theme ? normalizeThemeId(raw.theme) : DEFAULT_THEME,
     color_mode: isValidColorMode(raw.color_mode) ? raw.color_mode : DEFAULT_COLOR_MODE,
     created_at: raw.created_at ?? '',
@@ -180,19 +186,61 @@ export async function fetchAppSession(
       .order('logged_at', { ascending: false }),
   ]);
 
-  const splitExercises = (splitExercisesRes.data as SplitExercise[]) ?? [];
+  let splits = (splitsRes.data as Split[]) ?? [];
+  let splitExercises = (splitExercisesRes.data as SplitExercise[]) ?? [];
   let exercises: Exercise[] = (exercisesRes.data as Exercise[]) ?? [];
+  let foodItems = (foodRes.data as FoodItem[]) ?? [];
+  let meals = (mealsRes.data as Meal[]) ?? [];
+  let mealIngredients = (mealIngRes.data as MealIngredient[]) ?? [];
+  let mealSchedules = (mealSchedRes.data as MealSchedule[]) ?? [];
+
+  if (splits.length === 0 && !preferences?.default_splits_dismissed) {
+    try {
+      const seeded = await seedDefaultSplitsForUser(supabase, userId, [], exercises);
+      if (seeded.splits.length > 0) {
+        splits = seeded.splits;
+        splitExercises = seeded.splitExercises;
+        if (seeded.createdExercises.length > 0) {
+          exercises = [...exercises, ...seeded.createdExercises];
+        }
+      }
+    } catch {
+      // Non-fatal auto-seed fallback
+    }
+  }
+
+  if (
+    foodItems.length === 0 &&
+    meals.length === 0 &&
+    !preferences?.default_nutrition_dismissed
+  ) {
+    try {
+      const seededNut = await seedDefaultNutritionForUser(supabase, userId, [], []);
+      if (seededNut.createdFoodItems.length > 0 || seededNut.importedMeals.length > 0) {
+        foodItems = seededNut.createdFoodItems;
+        meals = seededNut.importedMeals.map((m) => m.meal);
+        mealIngredients = seededNut.importedMeals.flatMap((m) => m.ingredients);
+        mealSchedules = seededNut.importedMeals.map((m) => m.schedule);
+      }
+    } catch {
+      // Non-fatal auto-seed fallback
+    }
+  }
 
   if (!includeAllExercises) {
     const activeExerciseIds = Array.from(
       new Set(splitExercises.map((se) => se.exercise_id).filter(Boolean))
     );
     if (activeExerciseIds.length > 0) {
-      const { data: activeExData } = await supabase
-        .from('exercises')
-        .select('*')
-        .in('id', activeExerciseIds);
-      exercises = (activeExData as Exercise[]) ?? [];
+      const existingIds = new Set(exercises.map((e) => e.id));
+      const missingIds = activeExerciseIds.filter((id) => !existingIds.has(id));
+      if (missingIds.length > 0) {
+        const { data: activeExData } = await supabase
+          .from('exercises')
+          .select('*')
+          .in('id', missingIds);
+        exercises = [...exercises, ...((activeExData as Exercise[]) ?? [])];
+      }
     }
   }
 
@@ -201,16 +249,16 @@ export async function fetchAppSession(
     preferences,
     data: {
       userId,
-      splits: (splitsRes.data as Split[]) ?? [],
+      splits,
       splitExercises,
       exercises,
       historyByExercise: groupSetLogsByExercise(
         (setLogsRes.data as SetLogWithSession[]) ?? []
       ),
-      foodItems: (foodRes.data as FoodItem[]) ?? [],
-      meals: (mealsRes.data as Meal[]) ?? [],
-      mealIngredients: (mealIngRes.data as MealIngredient[]) ?? [],
-      mealSchedules: (mealSchedRes.data as MealSchedule[]) ?? [],
+      foodItems,
+      meals,
+      mealIngredients,
+      mealSchedules,
       nutritionLogs: (nutritionRes.data as NutritionLog[]) ?? [],
     },
   };

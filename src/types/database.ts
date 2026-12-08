@@ -89,6 +89,8 @@ export interface UserPreferences {
   daily_fat_target_g: number;
   custom_nutrients: CustomNutrientDefinition[];
   macro_schedule?: MacroScheduleConfig;
+  default_splits_dismissed?: boolean;
+  default_nutrition_dismissed?: boolean;
   created_at: string;
   updated_at: string;
 }

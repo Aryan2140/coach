@@ -128,7 +128,13 @@ function applyQueueOpsToHistory(
 interface AppDataContextValue extends AppDataSnapshot {
   // Training
   upsertSplit: (split: Split, splitExercises?: SplitExercise[]) => void;
+  addSplitsBatch: (
+    newSplits: Split[],
+    newSplitExercises: SplitExercise[],
+    newExercises?: Exercise[]
+  ) => void;
   removeSplit: (splitId: string) => void;
+  removeSplitsBatch: (splitIds: string[]) => void;
   addExercises: (exercises: Exercise[]) => void;
   exercisesLoaded: boolean;
   ensureExercisesLoaded: () => Promise<void>;
@@ -148,6 +154,15 @@ interface AppDataContextValue extends AppDataSnapshot {
   removeFoodItem: (itemId: string) => void;
   upsertMeal: (meal: Meal, ingredients: MealIngredient[], schedule: MealSchedule | null) => void;
   removeMeal: (mealId: string) => void;
+  addNutritionBatch: (
+    createdFoods: FoodItem[],
+    importedMeals: Array<{
+      meal: Meal;
+      ingredients: MealIngredient[];
+      schedule: MealSchedule;
+    }>
+  ) => void;
+  removeNutritionBatch: (mealIds: string[], foodIds: string[]) => void;
 }
 
 const AppDataContext = createContext<AppDataContextValue | null>(null);
@@ -432,10 +447,47 @@ export function AppDataProvider({
     }
   }, []);
 
+  const addSplitsBatch = useCallback(
+    (
+      newSplits: Split[],
+      newRows: SplitExercise[],
+      newExercises: Exercise[] = []
+    ) => {
+      if (newSplits.length === 0 && newRows.length === 0 && newExercises.length === 0) {
+        return;
+      }
+      setDirtySlices((prev) => (prev.splits ? prev : { ...prev, splits: true }));
+      if (newSplits.length > 0) {
+        setSplits((prev) => newSplits.reduce((acc, sp) => upsertById(acc, sp), prev));
+      }
+      if (newRows.length > 0) {
+        const splitIdSet = new Set(newSplits.map((s) => s.id));
+        setSplitExercises((prev) => [
+          ...prev.filter((se) => !splitIdSet.has(se.split_id)),
+          ...newRows,
+        ]);
+      }
+      if (newExercises.length > 0) {
+        setExercises((prev) =>
+          newExercises.reduce((acc, ex) => upsertById(acc, ex), prev)
+        );
+      }
+    },
+    []
+  );
+
   const removeSplit = useCallback((splitId: string) => {
     setDirtySlices((prev) => (prev.splits ? prev : { ...prev, splits: true }));
     setSplits((prev) => prev.filter((s) => s.id !== splitId));
     setSplitExercises((prev) => prev.filter((se) => se.split_id !== splitId));
+  }, []);
+
+  const removeSplitsBatch = useCallback((splitIds: string[]) => {
+    if (splitIds.length === 0) return;
+    const idSet = new Set(splitIds);
+    setDirtySlices((prev) => (prev.splits ? prev : { ...prev, splits: true }));
+    setSplits((prev) => prev.filter((s) => !idSet.has(s.id)));
+    setSplitExercises((prev) => prev.filter((se) => !idSet.has(se.split_id)));
   }, []);
 
   const addExercises = useCallback((list: Exercise[]) => {
@@ -499,6 +551,62 @@ export function AppDataProvider({
     setMealSchedules((prev) => prev.filter((s) => s.meal_id !== mealId));
   }, []);
 
+  const addNutritionBatch = useCallback(
+    (
+      createdFoods: FoodItem[],
+      importedMeals: Array<{
+        meal: Meal;
+        ingredients: MealIngredient[];
+        schedule: MealSchedule;
+      }>
+    ) => {
+      if (createdFoods.length === 0 && importedMeals.length === 0) return;
+      setDirtySlices((prev) => (prev.nutrition ? prev : { ...prev, nutrition: true }));
+      if (createdFoods.length > 0) {
+        setFoodItems((prev) =>
+          createdFoods.reduce((acc, f) => upsertById(acc, f, true), prev)
+        );
+      }
+      if (importedMeals.length > 0) {
+        const mealIdSet = new Set(importedMeals.map((m) => m.meal.id));
+        const newMeals = importedMeals.map((m) => m.meal);
+        const newIngs = importedMeals.flatMap((m) => m.ingredients);
+        const newScheds = importedMeals.map((m) => m.schedule);
+        setMeals((prev) => newMeals.reduce((acc, m) => upsertById(acc, m), prev));
+        setMealIngredients((prev) => [
+          ...prev.filter((i) => !mealIdSet.has(i.meal_id)),
+          ...newIngs,
+        ]);
+        setMealSchedules((prev) => [
+          ...prev.filter((s) => !mealIdSet.has(s.meal_id)),
+          ...newScheds,
+        ]);
+      }
+    },
+    []
+  );
+
+  const removeNutritionBatch = useCallback((mealIds: string[], foodIds: string[]) => {
+    if (mealIds.length === 0 && foodIds.length === 0) return;
+    const mealIdSet = new Set(mealIds);
+    const foodIdSet = new Set(foodIds);
+    setDirtySlices((prev) => (prev.nutrition ? prev : { ...prev, nutrition: true }));
+    if (mealIdSet.size > 0) {
+      setMeals((prev) => prev.filter((m) => !mealIdSet.has(m.id)));
+      setMealSchedules((prev) => prev.filter((s) => !mealIdSet.has(s.meal_id)));
+    }
+    if (foodIdSet.size > 0) {
+      setFoodItems((prev) => prev.filter((f) => !foodIdSet.has(f.id)));
+    }
+    if (mealIdSet.size > 0 || foodIdSet.size > 0) {
+      setMealIngredients((prev) =>
+        prev.filter(
+          (i) => !mealIdSet.has(i.meal_id) && !foodIdSet.has(i.food_item_id)
+        )
+      );
+    }
+  }, []);
+
   // Keep user-scoped local cache in sync across in-session mutations so reloads never show stale data
   useEffect(() => {
     if (!userId) return;
@@ -560,7 +668,9 @@ export function AppDataProvider({
       mealSchedules,
       nutritionLogs,
       upsertSplit,
+      addSplitsBatch,
       removeSplit,
+      removeSplitsBatch,
       addExercises,
       exercisesLoaded,
       ensureExercisesLoaded,
@@ -579,6 +689,8 @@ export function AppDataProvider({
       removeFoodItem,
       upsertMeal,
       removeMeal,
+      addNutritionBatch,
+      removeNutritionBatch,
     }),
     [
       userId,
@@ -592,7 +704,9 @@ export function AppDataProvider({
       mealSchedules,
       nutritionLogs,
       upsertSplit,
+      addSplitsBatch,
       removeSplit,
+      removeSplitsBatch,
       addExercises,
       exercisesLoaded,
       ensureExercisesLoaded,
@@ -611,6 +725,8 @@ export function AppDataProvider({
       removeFoodItem,
       upsertMeal,
       removeMeal,
+      addNutritionBatch,
+      removeNutritionBatch,
     ]
   );
 

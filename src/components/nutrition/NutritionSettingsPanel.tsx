@@ -1,20 +1,84 @@
 'use client';
 
-import React from 'react';
-import { Calendar, SlidersHorizontal } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Calendar, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { CustomNutrientsSection } from '@/components/nutrition/CustomNutrientsSection';
 import { MacroInputsGrid } from '@/components/nutrition/MacroInputsGrid';
 import { MacroProfilesSection } from '@/components/nutrition/MacroProfilesSection';
+import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
+import {
+  hasAnyDefaultNutrition,
+  removeDefaultNutritionForUser,
+  seedDefaultNutritionForUser,
+} from '@/lib/defaultPrograms';
 import { displayEnergyFromKcal, kcalFromDisplayEnergy } from '@/lib/macroHelpers';
 import { normalizeMacroSchedule } from '@/lib/nutrition';
+import { createClient } from '@/lib/supabase/client';
 import type { NutritionMode } from '@/types/database';
 
 export function NutritionSettingsPanel() {
   const { preferences, updatePreferences } = usePreferences();
+  const {
+    userId,
+    foodItems,
+    meals,
+    addNutritionBatch,
+    removeNutritionBatch,
+  } = useAppData();
   const schedule = normalizeMacroSchedule(preferences.macro_schedule);
   const customCount = (preferences.custom_nutrients ?? []).length;
+
+  const [confirmDefaultsStep, setConfirmDefaultsStep] = useState(false);
+  const [defaultsBusy, setDefaultsBusy] = useState(false);
+  const [defaultsError, setDefaultsError] = useState<string | null>(null);
+
+  const hasDefaults = hasAnyDefaultNutrition(foodItems, meals);
+
+  useEffect(() => {
+    if (!confirmDefaultsStep) return;
+    const id = window.setTimeout(() => setConfirmDefaultsStep(false), 4500);
+    return () => window.clearTimeout(id);
+  }, [confirmDefaultsStep]);
+
+  const handleToggleDefaults = async () => {
+    if (defaultsBusy || !userId) return;
+    if (!confirmDefaultsStep) {
+      setConfirmDefaultsStep(true);
+      return;
+    }
+
+    setConfirmDefaultsStep(false);
+    setDefaultsBusy(true);
+    setDefaultsError(null);
+    try {
+      const supabase = createClient();
+      if (hasDefaults) {
+        const { removedMealIds, removedFoodIds } =
+          await removeDefaultNutritionForUser(supabase, userId, foodItems, meals);
+        removeNutritionBatch(removedMealIds, removedFoodIds);
+        await updatePreferences({ default_nutrition_dismissed: true });
+      } else {
+        const res = await seedDefaultNutritionForUser(
+          supabase,
+          userId,
+          foodItems,
+          meals
+        );
+        addNutritionBatch(res.createdFoodItems, res.importedMeals);
+        await updatePreferences({ default_nutrition_dismissed: false });
+      }
+    } catch (err) {
+      setDefaultsError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to update default nutrition.'
+      );
+    } finally {
+      setDefaultsBusy(false);
+    }
+  };
 
   const displayEnergyTarget = displayEnergyFromKcal(
     preferences.daily_energy_target_kcal,
@@ -90,6 +154,71 @@ export function NutritionSettingsPanel() {
             liveUpdate={false}
           />
         </div>
+      </section>
+
+      {/* Quick button with double confirmation to remove or re-add default nutrition */}
+      <section className="rounded-2xl bg-surface border border-line p-4 space-y-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold text-ink">
+              Default Nutrition Library
+            </p>
+            <p className="text-[11px] text-muted">
+              {hasDefaults
+                ? '13 starter ingredients & 6 meals active'
+                : 'Re-add the 13 starter ingredients & 6 meals'}
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {confirmDefaultsStep && (
+              <button
+                type="button"
+                onClick={() => setConfirmDefaultsStep(false)}
+                className="min-h-12 px-3 rounded-lg text-[12px] font-medium text-muted hover:text-ink"
+              >
+                Cancel
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={defaultsBusy}
+              onClick={() => void handleToggleDefaults()}
+              className={`min-h-12 px-3.5 rounded-xl border text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 ${
+                confirmDefaultsStep
+                  ? hasDefaults
+                    ? 'border-danger bg-danger text-on-danger'
+                    : 'border-accent bg-accent text-on-accent'
+                  : hasDefaults
+                    ? 'border-line bg-elevated text-muted hover:text-danger hover:border-danger/40'
+                    : 'border-accent/40 bg-accent-soft text-accent hover:border-accent'
+              }`}
+            >
+              {hasDefaults ? (
+                <Trash2 className="w-3.5 h-3.5" />
+              ) : (
+                <RotateCcw className="w-3.5 h-3.5" />
+              )}
+              <span>
+                {defaultsBusy
+                  ? hasDefaults
+                    ? 'Removing…'
+                    : 'Adding…'
+                  : confirmDefaultsStep
+                    ? hasDefaults
+                      ? 'Tap Again to Remove'
+                      : 'Tap Again to Add'
+                    : hasDefaults
+                      ? 'Remove Default Nutrition'
+                      : 'Add Default Nutrition'}
+              </span>
+            </button>
+          </div>
+        </div>
+        {defaultsError && (
+          <div className="rounded-xl bg-danger/10 border border-danger/35 px-3 py-2 text-[12px] text-danger">
+            {defaultsError}
+          </div>
+        )}
       </section>
 
       {/* 2. Progressive Disclosure: Day-Specific Macro Profiles */}

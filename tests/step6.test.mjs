@@ -14,6 +14,13 @@ import {
   startTimer,
 } from '../src/lib/cardio.ts';
 import { parseAndValidateSplitImport } from '../src/lib/splitShare.ts';
+import { parseAndValidateNutritionImport } from '../src/lib/nutritionShare.ts';
+import {
+  DEFAULT_NUTRITION,
+  DEFAULT_SPLITS,
+  hasAnyDefaultNutrition,
+  hasAnyDefaultSplits,
+} from '../src/lib/defaultPrograms.ts';
 
 test('cardio timer: start, pause, elapsed/remaining, adjust, reset', () => {
   const base = createDefaultCardioTimerState({ targetSeconds: 900 });
@@ -180,4 +187,39 @@ test('splitShare: cardio finisher round-trips and remains backward compatible', 
   if (legacyParsed.ok) {
     assert.equal(legacyParsed.payload.cardio, undefined);
   }
+});
+
+test('defaultPrograms: 7 starter splits default to Anytime (unscheduled) and valid share payloads', () => {
+  assert.equal(DEFAULT_SPLITS.length, 7);
+  const expectedNames = [
+    'Sharms',
+    'Legs',
+    'Shoulders/Chest/Back',
+    'Anterior',
+    'Posterior',
+    'Push',
+    'Pull',
+  ];
+  assert.deepEqual(
+    DEFAULT_SPLITS.map((s) => s.name),
+    expectedNames
+  );
+  for (const split of DEFAULT_SPLITS) {
+    assert.equal(split.recurrence_type, 'unscheduled');
+    assert.deepEqual(split.weekdays, []);
+    const parsed = parseAndValidateSplitImport(JSON.stringify(split));
+    assert.equal(parsed.ok, true, `${split.name} failed validation: ${parsed.ok ? '' : parsed.error}`);
+  }
+  assert.equal(hasAnyDefaultSplits([{ name: 'Sharms' }]), true);
+  assert.equal(hasAnyDefaultSplits([{ name: 'Custom Routine' }]), false);
+});
+
+test('defaultPrograms: starter nutrition payload validates cleanly and detects defaults', () => {
+  assert.equal(DEFAULT_NUTRITION.ingredients.length, 13);
+  assert.equal(DEFAULT_NUTRITION.meals.length, 6);
+  const parsed = parseAndValidateNutritionImport(JSON.stringify(DEFAULT_NUTRITION));
+  assert.equal(parsed.ok, true, parsed.ok ? '' : parsed.error);
+  assert.equal(hasAnyDefaultNutrition([], [{ name: 'Breakfast' }]), true);
+  assert.equal(hasAnyDefaultNutrition([{ name: 'Bread' }], []), true);
+  assert.equal(hasAnyDefaultNutrition([{ name: 'Oats' }], [{ name: 'Smoothie' }]), false);
 });

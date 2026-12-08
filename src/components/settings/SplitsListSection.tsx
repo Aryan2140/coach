@@ -1,10 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Edit3, Layers, Plus, Share2, Trash2, Upload } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Edit3, Layers, Plus, RotateCcw, Share2, Trash2, Upload } from 'lucide-react';
+import { useAppData } from '@/components/providers/AppDataProvider';
+import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { OverflowMenu } from '@/components/ui/OverflowMenu';
 import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
 import { accentColorVar } from '@/lib/accentColors';
+import {
+  hasAnyDefaultSplits,
+  removeDefaultSplitsForUser,
+  seedDefaultSplitsForUser,
+} from '@/lib/defaultPrograms';
 import { formatRecurrenceSummary } from '@/lib/schedule';
 import { createClient } from '@/lib/supabase/client';
 import type { Split, SplitExercise } from '@/types/database';
@@ -26,7 +33,59 @@ export function SplitsListSection({
   onExportSplit: (split: Split) => void;
   onDeletedSplit: (splitId: string) => void;
 }) {
+  const { userId, exercises, addSplitsBatch, removeSplitsBatch } = useAppData();
+  const { updatePreferences } = usePreferences();
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDefaultsStep, setConfirmDefaultsStep] = useState(false);
+  const [defaultsBusy, setDefaultsBusy] = useState(false);
+  const [defaultsError, setDefaultsError] = useState<string | null>(null);
+
+  const hasDefaults = hasAnyDefaultSplits(splits);
+
+  useEffect(() => {
+    if (!confirmDefaultsStep) return;
+    const id = window.setTimeout(() => setConfirmDefaultsStep(false), 4500);
+    return () => window.clearTimeout(id);
+  }, [confirmDefaultsStep]);
+
+  const handleToggleDefaults = async () => {
+    if (defaultsBusy || !userId) return;
+    if (!confirmDefaultsStep) {
+      setConfirmDefaultsStep(true);
+      return;
+    }
+
+    setConfirmDefaultsStep(false);
+    setDefaultsBusy(true);
+    setDefaultsError(null);
+    try {
+      const supabase = createClient();
+      if (hasDefaults) {
+        const { removedSplitIds } = await removeDefaultSplitsForUser(
+          supabase,
+          userId,
+          splits
+        );
+        removeSplitsBatch(removedSplitIds);
+        await updatePreferences({ default_splits_dismissed: true });
+      } else {
+        const res = await seedDefaultSplitsForUser(
+          supabase,
+          userId,
+          splits,
+          exercises
+        );
+        addSplitsBatch(res.splits, res.splitExercises, res.createdExercises);
+        await updatePreferences({ default_splits_dismissed: false });
+      }
+    } catch (err) {
+      setDefaultsError(
+        err instanceof Error ? err.message : 'Failed to update default splits.'
+      );
+    } finally {
+      setDefaultsBusy(false);
+    }
+  };
 
   const handleDeleteSplit = async (splitId: string) => {
     const supabase = createClient();
@@ -65,6 +124,70 @@ export function SplitsListSection({
           </button>
         </div>
       </div>
+
+      {/* Quick button with double confirmation to remove or re-add default splits */}
+      <div className="rounded-xl bg-elevated/70 border border-line px-3 py-2.5 flex items-center justify-between gap-2 flex-wrap">
+        <div className="min-w-0">
+          <p className="text-[12px] font-medium text-ink">
+            Default Split Templates
+          </p>
+          <p className="text-[11px] text-muted">
+            {hasDefaults
+              ? '7 Anytime starter splits are active'
+              : 'Re-add the 7 Anytime starter splits'}
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          {confirmDefaultsStep && (
+            <button
+              type="button"
+              onClick={() => setConfirmDefaultsStep(false)}
+              className="min-h-12 px-3 rounded-lg text-[12px] font-medium text-muted hover:text-ink"
+            >
+              Cancel
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={defaultsBusy}
+            onClick={() => void handleToggleDefaults()}
+            className={`min-h-12 px-3.5 rounded-xl border text-[12px] font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-60 ${
+              confirmDefaultsStep
+                ? hasDefaults
+                  ? 'border-danger bg-danger text-on-danger'
+                  : 'border-accent bg-accent text-on-accent'
+                : hasDefaults
+                  ? 'border-line bg-surface text-muted hover:text-danger hover:border-danger/40'
+                  : 'border-accent/40 bg-accent-soft text-accent hover:border-accent'
+            }`}
+          >
+            {hasDefaults ? (
+              <Trash2 className="w-3.5 h-3.5" />
+            ) : (
+              <RotateCcw className="w-3.5 h-3.5" />
+            )}
+            <span>
+              {defaultsBusy
+                ? hasDefaults
+                  ? 'Removing…'
+                  : 'Adding…'
+                : confirmDefaultsStep
+                  ? hasDefaults
+                    ? 'Tap Again to Remove'
+                    : 'Tap Again to Add'
+                  : hasDefaults
+                    ? 'Remove Default Splits'
+                    : 'Add Default Splits'}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {defaultsError && (
+        <div className="rounded-xl bg-danger/10 border border-danger/35 px-3 py-2 text-[12px] text-danger">
+          {defaultsError}
+        </div>
+      )}
 
       {splits.length === 0 ? (
         <SmartEmptyState
