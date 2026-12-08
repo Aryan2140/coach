@@ -15,27 +15,27 @@ export function RemainingMacrosCard({
       data-testid="widget-remaining-macros"
       className="mt-3 rounded-2xl bg-surface border border-line p-4 space-y-3"
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="text-[13px] font-semibold text-ink">
           Remaining Today
         </h2>
         <Link
           href="/nutrition"
-          className="min-h-12 -my-2 px-2 inline-flex items-center text-[12px] font-medium text-accent hover:underline"
+          className="text-[12px] font-medium text-muted hover:text-ink transition-colors"
         >
           Full Log
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div className="rounded-xl bg-elevated border border-line p-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 border-t border-line">
+        <div className="pt-2">
           <div className="text-[11px] font-medium text-muted">Energy</div>
-          <div className="mt-1 tabular-nums">
+          <div className="mt-0.5 tabular-nums">
             {remaining.energy_kcal >= 0 ? (
               <UnitDisplay
                 type="energy"
                 value={remaining.energy_kcal}
-                primaryClassName="text-[15px] font-semibold text-positive tabular-nums"
+                primaryClassName="text-[15px] font-semibold text-ink tabular-nums"
               />
             ) : (
               <span className="text-[14px] font-semibold text-danger tabular-nums">
@@ -50,12 +50,17 @@ export function RemainingMacrosCard({
           { label: 'Carbs', rem: remaining.carbs_g, color: 'var(--tone-ochre)' },
           { label: 'Fat', rem: remaining.fat_g, color: 'var(--tone-terracotta)' },
         ].map((m) => (
-          <div key={m.label} className="rounded-xl bg-elevated border border-line p-3">
-            <div className="text-[11px] font-medium" style={{ color: m.color }}>
-              {m.label}
+          <div key={m.label} className="pt-2">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted">
+              <span
+                aria-hidden="true"
+                className="w-1.5 h-1.5 rounded-full"
+                style={{ backgroundColor: m.color }}
+              />
+              <span>{m.label}</span>
             </div>
             <div
-              className={`text-[15px] font-semibold mt-1 tabular-nums ${
+              className={`text-[15px] font-semibold mt-0.5 tabular-nums ${
                 m.rem >= 0 ? 'text-ink' : 'text-danger'
               }`}
             >
@@ -68,15 +73,15 @@ export function RemainingMacrosCard({
       </div>
 
       {remaining.custom.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-line">
           {remaining.custom.map((c) => (
             <div
               key={c.key}
-              className="rounded-xl bg-elevated border border-line p-2.5 flex items-center justify-between"
+              className="flex items-center justify-between gap-2 text-[12px]"
             >
-              <span className="text-[12px] text-muted truncate">{c.label}</span>
+              <span className="text-muted truncate">{c.label}</span>
               <span
-                className={`text-[12px] font-semibold tabular-nums ${
+                className={`font-semibold tabular-nums shrink-0 ${
                   c.remaining >= 0 ? 'text-ink' : 'text-danger'
                 }`}
               >

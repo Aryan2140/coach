@@ -5,6 +5,7 @@
 [data-theme="stone"][data-color-mode="light"] {
   --bg-canvas: #f6f5f2;
   --bg-surface: #ffffff;
+  --bg-control: #eceae4;
   --bg-elevated: #efece6;
   --bg-nav: rgba(246, 245, 242, 0.92);
   --bg-overlay: rgba(24, 24, 27, 0.42);
@@ -17,6 +18,7 @@
   --text-on-danger: #ffffff;
   --text-on-secondary: #ffffff;
   --accent-cyan: #1f6f5b;
+  --accent-primary: var(--accent-cyan);
   --accent-tint: #e6f2ee;
   --accent-lime: #1f6f5b;
   --accent-coral: #b54a39;
@@ -59,7 +61,8 @@
   :root:not([data-color-mode="light"]):not([data-theme]),
   [data-theme="stone"]:not([data-color-mode="light"]) {
     --bg-canvas: #111214;
-    --bg-surface: #191b1e;
+    --bg-surface: #181a1e;
+    --bg-control: #1a1c20;
     --bg-elevated: #22252a;
     --bg-nav: rgba(17, 18, 20, 0.92);
     --bg-overlay: rgba(0, 0, 0, 0.68);
@@ -72,6 +75,7 @@
     --text-on-danger: #111214;
     --text-on-secondary: #0f1722;
     --accent-cyan: #34a88b;
+    --accent-primary: var(--accent-cyan);
     --accent-tint: #172b27;
     --accent-lime: #34a88b;
     --accent-coral: #dc7260;
@@ -103,7 +107,8 @@
 
 [data-theme="stone"][data-color-mode="dark"] {
   --bg-canvas: #111214;
-  --bg-surface: #191b1e;
+  --bg-surface: #181a1e;
+  --bg-control: #1a1c20;
   --bg-elevated: #22252a;
   --bg-nav: rgba(17, 18, 20, 0.92);
   --bg-overlay: rgba(0, 0, 0, 0.68);
@@ -116,6 +121,7 @@
   --text-on-danger: #111214;
   --text-on-secondary: #0f1722;
   --accent-cyan: #34a88b;
+  --accent-primary: var(--accent-cyan);
   --accent-tint: #172b27;
   --accent-lime: #34a88b;
   --accent-coral: #dc7260;
@@ -674,15 +680,22 @@
   color-scheme: dark;
 }
 
+[data-theme]:not([data-theme="stone"]) {
+  --bg-control: var(--bg-elevated);
+  --accent-primary: var(--accent-cyan);
+}
+
 @theme inline {
   --color-canvas: var(--bg-canvas);
   --color-background: var(--bg-canvas);
   --color-surface: var(--bg-surface);
+  --color-control: var(--bg-control);
   --color-elevated: var(--bg-elevated);
   --color-ink: var(--text-primary);
   --color-foreground: var(--text-primary);
   --color-muted: var(--text-muted);
   --color-on-accent: var(--text-on-accent);
+  --color-accent-fg: var(--text-on-accent);
   --color-on-positive: var(--text-on-positive);
   --color-on-danger: var(--text-on-danger);
   --color-on-secondary: var(--text-on-secondary);
@@ -691,6 +704,7 @@
   --color-border-subtle: var(--border-subtle);
   --color-accent: var(--accent-cyan);
   --color-accent-tint: var(--accent-tint);
+  --color-accent-soft: var(--accent-tint);
   --color-positive: var(--accent-lime);
   --color-danger: var(--accent-coral);
   --color-secondary: var(--accent-violet);

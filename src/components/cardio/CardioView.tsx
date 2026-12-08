@@ -388,27 +388,36 @@ export function CardioView() {
         : timer.distanceKm;
 
   return (
-    <AppShell title="Cardio" compactHeader>
-      <div className="space-y-4 pb-6">
+    <AppShell title="Cardio">
+      <div className="space-y-3 pb-4">
         {statusMsg && (
-          <div className="rounded-xl border border-accent/30 bg-accent-soft px-3.5 py-2.5 text-[13px] text-ink">
+          <div
+            role="status"
+            aria-live="polite"
+            className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink"
+          >
             {statusMsg}
           </div>
         )}
 
         {/* Timer Card */}
-        <section className="rounded-2xl border border-line bg-surface p-4 space-y-4">
+        <section className="rounded-2xl border border-line bg-surface p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <div className="inline-flex rounded-xl bg-elevated p-1 border border-line">
+            <div
+              role="group"
+              aria-label="Timer mode"
+              className="inline-flex h-10 rounded-xl bg-control p-0.5 border border-line"
+            >
               {(['countdown', 'stopwatch'] as CardioTimerMode[]).map((m) => (
                 <button
                   key={m}
                   type="button"
+                  aria-pressed={timer.mode === m}
                   onClick={() => handleModeChange(m)}
-                  className={`min-h-[40px] px-3 rounded-lg text-[12px] font-semibold capitalize transition-colors ${
+                  className={`h-full px-3 rounded-[10px] text-[12px] capitalize transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     timer.mode === m
-                      ? 'bg-surface text-ink shadow-sm'
-                      : 'text-muted hover:text-ink'
+                      ? 'bg-surface border border-line-strong text-ink font-semibold'
+                      : 'border border-transparent text-muted font-medium hover:text-ink'
                   }`}
                 >
                   {m}
@@ -417,29 +426,34 @@ export function CardioView() {
             </div>
 
             <div className="text-right">
-              <span className="text-[11px] text-muted block">Est. Energy</span>
+              <span className="text-[11px] text-muted block leading-tight">
+                Est. Energy
+              </span>
               <span className="text-[14px] font-semibold text-ink tabular-nums">
                 <UnitDisplay value={estimatedKcal} type="energy" />
               </span>
             </div>
           </div>
 
-          <div className="text-center py-2">
+          <div className="text-center py-0.5">
             {timer.mode === 'countdown' && !timer.running && editingDuration ? (
               <div
                 ref={editorContainerRef}
                 className="inline-flex flex-wrap items-end justify-center gap-2"
               >
                 <div className="flex flex-col items-center">
-                  <label className="text-[10px] font-medium uppercase tracking-wider text-muted mb-1">
+                  <label
+                    htmlFor="cardio-hours"
+                    className="text-[11px] font-medium text-muted mb-1"
+                  >
                     Hours
                   </label>
                   <input
+                    id="cardio-hours"
                     type="number"
                     inputMode="numeric"
                     min={0}
                     max={23}
-                    aria-label="Hours"
                     value={hoursDraft}
                     onChange={(e) => setHoursDraft(e.target.value)}
                     onKeyDown={(e) => {
@@ -450,21 +464,24 @@ export function CardioView() {
                         setEditingDuration(false);
                       }
                     }}
-                    className="w-16 h-12 rounded-xl border border-line bg-elevated px-2 text-center text-[20px] font-bold text-ink tabular-nums focus:outline-none focus:border-accent"
+                    className="w-16 h-11 rounded-xl border border-line bg-control px-2 text-center text-[18px] font-semibold text-ink tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   />
                 </div>
-                <span className="pb-2.5 text-[20px] font-bold text-muted">:</span>
+                <span className="pb-2 text-[18px] font-semibold text-muted">:</span>
                 <div className="flex flex-col items-center">
-                  <label className="text-[10px] font-medium uppercase tracking-wider text-muted mb-1">
-                    Minutes
+                  <label
+                    htmlFor="cardio-minutes"
+                    className="text-[11px] font-medium text-muted mb-1"
+                  >
+                    Min
                   </label>
                   <input
+                    id="cardio-minutes"
                     type="number"
                     inputMode="numeric"
                     min={0}
                     max={59}
                     autoFocus
-                    aria-label="Minutes"
                     value={minutesDraft}
                     onChange={(e) => setMinutesDraft(e.target.value)}
                     onKeyDown={(e) => {
@@ -475,20 +492,23 @@ export function CardioView() {
                         setEditingDuration(false);
                       }
                     }}
-                    className="w-16 h-12 rounded-xl border border-accent bg-elevated px-2 text-center text-[20px] font-bold text-ink tabular-nums focus:outline-none"
+                    className="w-16 h-11 rounded-xl border border-line-strong bg-control px-2 text-center text-[18px] font-semibold text-ink tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   />
                 </div>
-                <span className="pb-2.5 text-[20px] font-bold text-muted">:</span>
+                <span className="pb-2 text-[18px] font-semibold text-muted">:</span>
                 <div className="flex flex-col items-center">
-                  <label className="text-[10px] font-medium uppercase tracking-wider text-muted mb-1">
-                    Seconds
+                  <label
+                    htmlFor="cardio-seconds"
+                    className="text-[11px] font-medium text-muted mb-1"
+                  >
+                    Sec
                   </label>
                   <input
+                    id="cardio-seconds"
                     type="number"
                     inputMode="numeric"
                     min={0}
                     max={59}
-                    aria-label="Seconds"
                     value={secondsDraft}
                     onChange={(e) => setSecondsDraft(e.target.value)}
                     onKeyDown={(e) => {
@@ -499,13 +519,13 @@ export function CardioView() {
                         setEditingDuration(false);
                       }
                     }}
-                    className="w-16 h-12 rounded-xl border border-line bg-elevated px-2 text-center text-[20px] font-bold text-ink tabular-nums focus:outline-none focus:border-accent"
+                    className="w-16 h-11 rounded-xl border border-line bg-control px-2 text-center text-[18px] font-semibold text-ink tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={commitDurationDraft}
-                  className="h-12 px-4 rounded-xl bg-accent text-on-accent text-[13px] font-semibold hover:brightness-105"
+                  className="h-11 px-4 rounded-xl bg-ink text-canvas text-[13px] font-semibold hover:opacity-90 transition-opacity touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   Set
                 </button>
@@ -521,20 +541,20 @@ export function CardioView() {
                   setSecondsDraft(String(total % 60));
                   setEditingDuration(true);
                 }}
-                className="inline-flex items-center justify-center rounded-xl px-4 py-1 hover:bg-elevated/70 transition-colors min-h-[48px]"
+                className="inline-flex items-center justify-center rounded-xl px-4 py-1 hover:bg-control/70 transition-colors min-h-[48px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
-                <span className="text-[52px] leading-none font-bold tracking-tight text-ink tabular-nums">
+                <span className="text-[48px] leading-none font-semibold tracking-tight text-ink tabular-nums">
                   {formatDurationClock(displaySeconds)}
                 </span>
               </button>
             ) : (
-              <div className="text-[52px] leading-none font-bold tracking-tight text-ink tabular-nums">
+              <div className="text-[48px] leading-none font-semibold tracking-tight text-ink tabular-nums py-1">
                 {formatDurationClock(displaySeconds)}
               </div>
             )}
           </div>
 
-          <div className="flex items-center justify-center gap-2.5">
+          <div className="flex items-center justify-center gap-2">
             {timer.mode === 'countdown' && (
               <button
                 type="button"
@@ -543,9 +563,9 @@ export function CardioView() {
                 onPointerUp={stopStepHold}
                 onPointerLeave={stopStepHold}
                 onPointerCancel={stopStepHold}
-                className="min-h-[48px] min-w-[48px] px-3 rounded-xl border border-line bg-elevated text-ink text-[13px] font-semibold inline-flex items-center justify-center gap-1 hover:border-line-strong select-none touch-manipulation"
+                className="h-10 min-w-[60px] px-3 rounded-xl border border-line bg-control text-ink text-[12px] font-semibold inline-flex items-center justify-center gap-1 hover:border-line-strong transition-colors select-none touch-manipulation tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
-                <Minus className="w-4 h-4" />
+                <Minus className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
                 <span>5m</span>
               </button>
             )}
@@ -553,16 +573,16 @@ export function CardioView() {
             <button
               type="button"
               onClick={handleToggleRun}
-              className="min-h-[48px] px-6 rounded-xl bg-accent text-on-accent text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition-all"
+              className="h-10 min-w-[116px] px-5 rounded-xl bg-ink text-canvas text-[13px] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-transform touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
             >
               {timer.running ? (
                 <>
-                  <Pause className="w-4 h-4" />
+                  <Pause className="w-4 h-4" aria-hidden="true" />
                   <span>Pause</span>
                 </>
               ) : (
                 <>
-                  <Play className="w-4 h-4" />
+                  <Play className="w-4 h-4" aria-hidden="true" />
                   <span>{elapsedSeconds > 0 ? 'Resume' : 'Start'}</span>
                 </>
               )}
@@ -576,13 +596,13 @@ export function CardioView() {
                   : 'Reset timer'
               }
               onClick={handleReset}
-              className={`min-h-[48px] min-w-[48px] rounded-xl border inline-flex items-center justify-center gap-1.5 transition-colors ${
+              className={`h-10 min-w-[40px] rounded-xl border inline-flex items-center justify-center gap-1.5 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 confirmReset && timer.running
                   ? 'px-3 border-danger bg-danger/10 text-danger text-[12px] font-semibold'
-                  : 'border-line bg-elevated text-muted hover:text-ink'
+                  : 'w-10 border-line bg-control text-muted hover:text-ink hover:border-line-strong'
               }`}
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
               {confirmReset && timer.running && <span>Reset?</span>}
             </button>
 
@@ -594,9 +614,9 @@ export function CardioView() {
                 onPointerUp={stopStepHold}
                 onPointerLeave={stopStepHold}
                 onPointerCancel={stopStepHold}
-                className="min-h-[48px] min-w-[48px] px-3 rounded-xl border border-line bg-elevated text-ink text-[13px] font-semibold inline-flex items-center justify-center gap-1 hover:border-line-strong select-none touch-manipulation"
+                className="h-10 min-w-[60px] px-3 rounded-xl border border-line bg-control text-ink text-[12px] font-semibold inline-flex items-center justify-center gap-1 hover:border-line-strong transition-colors select-none touch-manipulation tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
                 <span>5m</span>
               </button>
             )}
@@ -604,42 +624,48 @@ export function CardioView() {
         </section>
 
         {/* Modality & Parameters */}
-        <section className="rounded-2xl border border-line bg-surface p-4 space-y-3.5">
-          <div>
-            <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted mb-2">
-              Modality
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {CARDIO_MODALITIES.map((m) => {
-                const selected = timer.modality === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() =>
-                      setTimer((p) => ({
-                        ...p,
-                        modality: m.id as CardioModality,
-                      }))
-                    }
-                    className={`min-h-[48px] px-2.5 rounded-xl text-[12px] font-semibold border transition-colors ${
-                      selected
-                        ? 'bg-accent-soft border-accent text-accent'
-                        : 'bg-elevated border-line text-muted hover:text-ink'
-                    }`}
-                  >
-                    {m.shortLabel}
-                  </button>
-                );
-              })}
-            </div>
+        <section className="rounded-2xl border border-line bg-surface p-4 space-y-3">
+          {/* Sleek horizontal scrollable modality pill bar */}
+          <div
+            role="radiogroup"
+            aria-label="Cardio modality"
+            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5"
+          >
+            {CARDIO_MODALITIES.map((m) => {
+              const selected = timer.modality === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() =>
+                    setTimer((p) => ({
+                      ...p,
+                      modality: m.id as CardioModality,
+                    }))
+                  }
+                  className={`h-9 px-3.5 rounded-full text-[12px] border shrink-0 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                    selected
+                      ? 'bg-ink text-canvas border-ink font-semibold'
+                      : 'bg-control border-line text-muted font-medium hover:text-ink hover:border-line-strong'
+                  }`}
+                >
+                  {m.shortLabel}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Compact 44px parameter rows */}
+          <div className="divide-y divide-line border-t border-line">
             {meta.hasIncline && (
-              <div>
-                <label className="block text-[11px] font-medium text-muted mb-1">
-                  Average Incline (%)
+              <div className="h-11 flex items-center justify-between gap-3">
+                <label
+                  htmlFor="cardio-incline"
+                  className="text-[13px] font-medium text-muted shrink-0"
+                >
+                  Incline (%)
                 </label>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -654,12 +680,14 @@ export function CardioView() {
                         ),
                       }))
                     }
-                    className="min-h-[48px] min-w-[48px] rounded-xl border border-line bg-elevated text-ink inline-flex items-center justify-center hover:border-line-strong"
+                    className="w-9 h-9 rounded-lg border border-line bg-control text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
-                    <Minus className="w-4 h-4" />
+                    <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                   <input
+                    id="cardio-incline"
                     type="number"
+                    inputMode="decimal"
                     step={0.5}
                     min={0}
                     max={25}
@@ -673,7 +701,7 @@ export function CardioView() {
                             : Math.max(0, Math.min(25, Number(e.target.value))),
                       }))
                     }
-                    className="w-full h-12 rounded-xl border border-line bg-elevated px-3 text-center text-[14px] text-ink tabular-nums focus:outline-none focus:border-accent"
+                    className="w-20 h-9 rounded-lg border border-line bg-control px-2 text-center text-[13px] font-semibold text-ink tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   />
                   <button
                     type="button"
@@ -687,18 +715,21 @@ export function CardioView() {
                         ),
                       }))
                     }
-                    className="min-h-[48px] min-w-[48px] rounded-xl border border-line bg-elevated text-ink inline-flex items-center justify-center hover:border-line-strong"
+                    className="w-9 h-9 rounded-lg border border-line bg-control text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
-                    <Plus className="w-4 h-4" />
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
               </div>
             )}
 
             {meta.hasSpeed && (
-              <div>
-                <label className="block text-[11px] font-medium text-muted mb-1">
-                  Average Speed ({useImperial ? 'mph' : 'km/h'})
+              <div className="h-11 flex items-center justify-between gap-3">
+                <label
+                  htmlFor="cardio-speed"
+                  className="text-[13px] font-medium text-muted shrink-0"
+                >
+                  Speed ({useImperial ? 'mph' : 'km/h'})
                 </label>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -724,12 +755,14 @@ export function CardioView() {
                         };
                       })
                     }
-                    className="min-h-[48px] min-w-[48px] rounded-xl border border-line bg-elevated text-ink inline-flex items-center justify-center hover:border-line-strong"
+                    className="w-9 h-9 rounded-lg border border-line bg-control text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
-                    <Minus className="w-4 h-4" />
+                    <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                   <input
+                    id="cardio-speed"
                     type="number"
+                    inputMode="decimal"
                     step={0.5}
                     min={0.5}
                     max={40}
@@ -746,7 +779,7 @@ export function CardioView() {
                               : Number(val),
                       }));
                     }}
-                    className="w-full h-12 rounded-xl border border-line bg-elevated px-3 text-center text-[14px] text-ink tabular-nums focus:outline-none focus:border-accent"
+                    className="w-20 h-9 rounded-lg border border-line bg-control px-2 text-center text-[13px] font-semibold text-ink tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   />
                   <button
                     type="button"
@@ -771,18 +804,21 @@ export function CardioView() {
                         };
                       })
                     }
-                    className="min-h-[48px] min-w-[48px] rounded-xl border border-line bg-elevated text-ink inline-flex items-center justify-center hover:border-line-strong"
+                    className="w-9 h-9 rounded-lg border border-line bg-control text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
-                    <Plus className="w-4 h-4" />
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
               </div>
             )}
 
             {meta.hasResistance && (
-              <div>
-                <label className="block text-[11px] font-medium text-muted mb-1">
-                  Average Level / Resistance
+              <div className="h-11 flex items-center justify-between gap-3">
+                <label
+                  htmlFor="cardio-resistance"
+                  className="text-[13px] font-medium text-muted shrink-0"
+                >
+                  Level / Resistance
                 </label>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -797,12 +833,14 @@ export function CardioView() {
                         ),
                       }))
                     }
-                    className="min-h-[48px] min-w-[48px] rounded-xl border border-line bg-elevated text-ink inline-flex items-center justify-center hover:border-line-strong"
+                    className="w-9 h-9 rounded-lg border border-line bg-control text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
-                    <Minus className="w-4 h-4" />
+                    <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                   <input
+                    id="cardio-resistance"
                     type="number"
+                    inputMode="numeric"
                     min={1}
                     max={20}
                     value={timer.resistanceLevel ?? ''}
@@ -815,7 +853,7 @@ export function CardioView() {
                             : Math.max(1, Math.min(20, Number(e.target.value))),
                       }))
                     }
-                    className="w-full h-12 rounded-xl border border-line bg-elevated px-3 text-center text-[14px] text-ink tabular-nums focus:outline-none focus:border-accent"
+                    className="w-20 h-9 rounded-lg border border-line bg-control px-2 text-center text-[13px] font-semibold text-ink tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   />
                   <button
                     type="button"
@@ -829,24 +867,29 @@ export function CardioView() {
                         ),
                       }))
                     }
-                    className="min-h-[48px] min-w-[48px] rounded-xl border border-line bg-elevated text-ink inline-flex items-center justify-center hover:border-line-strong"
+                    className="w-9 h-9 rounded-lg border border-line bg-control text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
-                    <Plus className="w-4 h-4" />
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 </div>
               </div>
             )}
 
             {meta.hasDistance && (
-              <div>
-                <label className="block text-[11px] font-medium text-muted mb-1">
+              <div className="h-11 flex items-center justify-between gap-3">
+                <label
+                  htmlFor="cardio-distance"
+                  className="text-[13px] font-medium text-muted shrink-0"
+                >
                   Distance ({useImperial ? 'mi' : 'km'})
                 </label>
                 <input
+                  id="cardio-distance"
                   type="number"
+                  inputMode="decimal"
                   step={0.1}
                   min={0}
-                  placeholder="Optional"
+                  placeholder="Optional…"
                   value={distanceDisplay}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -860,35 +903,40 @@ export function CardioView() {
                             : Number(val),
                     }));
                   }}
-                  className="w-full h-12 rounded-xl border border-line bg-elevated px-3 text-[14px] text-ink tabular-nums focus:outline-none focus:border-accent"
+                  className="w-[152px] h-9 rounded-lg border border-line bg-control px-3 text-right text-[13px] font-medium text-ink tabular-nums placeholder:text-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 />
               </div>
             )}
-          </div>
 
-          <div>
-            <label className="block text-[11px] font-medium text-muted mb-1">
-              Notes (optional)
-            </label>
-            <input
-              type="text"
-              maxLength={200}
-              value={timer.notes}
-              onChange={(e) =>
-                setTimer((p) => ({ ...p, notes: e.target.value }))
-              }
-              placeholder="e.g. Zone 2 steady state"
-              className="w-full h-12 rounded-xl border border-line bg-elevated px-3 text-[14px] text-ink focus:outline-none focus:border-accent"
-            />
+            <div className="h-11 flex items-center justify-between gap-3">
+              <label
+                htmlFor="cardio-notes"
+                className="text-[13px] font-medium text-muted shrink-0"
+              >
+                Notes
+              </label>
+              <input
+                id="cardio-notes"
+                type="text"
+                maxLength={200}
+                autoComplete="off"
+                value={timer.notes}
+                onChange={(e) =>
+                  setTimer((p) => ({ ...p, notes: e.target.value }))
+                }
+                placeholder="Zone 2 steady state…"
+                className="flex-1 max-w-[220px] h-9 rounded-lg border border-line bg-control px-3 text-right text-[13px] text-ink placeholder:text-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              />
+            </div>
           </div>
 
           <button
             type="button"
             disabled={saving}
             onClick={handleCompleteAndLog}
-            className="w-full min-h-[48px] rounded-xl bg-accent text-on-accent text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.99] transition-all disabled:opacity-60"
+            className="w-full h-12 rounded-xl bg-accent text-on-accent text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.99] transition-transform touch-manipulation disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           >
-            <Check className="w-4 h-4" />
+            <Check className="w-4 h-4" aria-hidden="true" />
             <span>{saving ? 'Logging…' : 'Complete & Log Cardio'}</span>
           </button>
         </section>
@@ -906,20 +954,17 @@ export function CardioView() {
               No cardio sessions logged yet.
             </p>
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-line border-t border-line">
               {logs.map((log) => {
                 const modMeta = getModalityMeta(log.modality);
                 const mins = Math.round(log.duration_seconds / 60);
                 const isEditing = editingLogId === log.id;
 
                 return (
-                  <div
-                    key={log.id}
-                    className="rounded-xl border border-line bg-elevated p-3 space-y-2"
-                  >
+                  <div key={log.id} className="py-2.5 first:pt-2.5 last:pb-0 space-y-2">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-[13px] font-semibold text-ink">
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold text-ink truncate">
                           {modMeta.label} ·{' '}
                           <span className="tabular-nums">{mins} min</span>
                         </p>
@@ -947,13 +992,13 @@ export function CardioView() {
                             : ''}
                         </p>
                         {log.notes && (
-                          <p className="text-[12px] text-muted mt-0.5">
+                          <p className="text-[12px] text-muted mt-0.5 break-words">
                             {log.notes}
                           </p>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
                           aria-label="Edit session"
@@ -966,25 +1011,26 @@ export function CardioView() {
                               setEditNotes(log.notes ?? '');
                             }
                           }}
-                          className="min-h-[40px] min-w-[40px] rounded-lg text-muted hover:text-ink inline-flex items-center justify-center"
+                          className="w-9 h-9 rounded-lg text-muted hover:text-ink hover:bg-control inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         >
-                          <Pencil className="w-4 h-4" />
+                          <Pencil className="w-4 h-4" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
                           aria-label="Delete session"
                           onClick={() => handleDeleteLog(log.id)}
-                          className="min-h-[40px] min-w-[40px] rounded-lg text-muted hover:text-danger inline-flex items-center justify-center"
+                          className="w-9 h-9 rounded-lg text-muted hover:text-danger hover:bg-control inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
                         </button>
                       </div>
                     </div>
 
                     {isEditing && (
-                      <div className="pt-2 border-t border-line flex flex-wrap items-center gap-2">
+                      <div className="pt-2 flex flex-wrap items-center gap-2">
                         <input
                           type="number"
+                          aria-label="Session duration in minutes"
                           min={1}
                           max={240}
                           value={editMinutes}
@@ -993,19 +1039,20 @@ export function CardioView() {
                               Math.max(1, Number(e.target.value) || 1)
                             )
                           }
-                          className="w-20 h-10 rounded-lg border border-line bg-surface px-2.5 text-[13px] text-ink tabular-nums"
+                          className="w-20 h-10 rounded-lg border border-line bg-control px-2.5 text-[13px] text-ink tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         />
                         <input
                           type="text"
+                          aria-label="Edit session notes"
                           value={editNotes}
                           onChange={(e) => setEditNotes(e.target.value)}
-                          placeholder="Notes"
-                          className="flex-1 min-w-[120px] h-10 rounded-lg border border-line bg-surface px-2.5 text-[13px] text-ink"
+                          placeholder="Notes…"
+                          className="flex-1 min-w-[120px] h-10 rounded-lg border border-line bg-control px-2.5 text-[13px] text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                         />
                         <button
                           type="button"
                           onClick={() => handleSaveEdit(log)}
-                          className="h-10 px-3 rounded-lg bg-accent text-on-accent text-[12px] font-semibold"
+                          className="h-10 px-3.5 rounded-lg bg-ink text-canvas text-[12px] font-semibold hover:opacity-90 transition-opacity touch-manipulation"
                         >
                           Save
                         </button>

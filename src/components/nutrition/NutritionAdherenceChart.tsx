@@ -97,7 +97,7 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
     <section className="rounded-2xl bg-surface border border-line p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-[13px] font-semibold text-ink">
+          <h2 className="text-[14px] font-semibold text-ink">
             Adherence
           </h2>
           <div className="text-[12px] text-muted mt-0.5 tabular-nums">
@@ -110,7 +110,7 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
         <div
           role="group"
           aria-label="Date range"
-          className="inline-flex rounded-xl bg-elevated border border-line p-0.5"
+          className="inline-flex h-10 rounded-xl bg-control border border-line p-0.5"
         >
           {([7, 14, 30] as const).map((d) => (
             <button
@@ -121,8 +121,10 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
                 setDays(d);
                 setSelectedIndex(null);
               }}
-              className={`min-h-12 min-w-12 px-2.5 rounded-lg text-[12px] font-medium tabular-nums ${
-                days === d ? 'bg-surface text-accent font-semibold border border-line-strong' : 'text-muted'
+              className={`h-full min-w-[38px] px-2.5 rounded-[10px] text-[12px] tabular-nums transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                days === d
+                  ? 'bg-surface border border-line-strong text-ink font-semibold'
+                  : 'border border-transparent text-muted font-medium hover:text-ink'
               }`}
             >
               {d}d
@@ -132,7 +134,7 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
       </div>
 
       {/* Metric Selector */}
-      <div className="grid grid-cols-4 gap-1.5">
+      <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-control border border-line">
         {(
           [
             { id: 'energy', label: 'Energy' },
@@ -146,10 +148,10 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
             type="button"
             aria-pressed={metric === m.id}
             onClick={() => setMetric(m.id)}
-            className={`min-h-12 rounded-xl border text-[12px] font-medium transition-colors ${
+            className={`h-9 rounded-[10px] text-[12px] transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               metric === m.id
-                ? 'bg-surface border-line-strong text-ink font-semibold'
-                : 'bg-elevated/60 border-line text-muted'
+                ? 'bg-surface border border-line-strong text-ink font-semibold'
+                : 'border border-transparent text-muted font-medium hover:text-ink'
             }`}
           >
             {m.label}
@@ -159,7 +161,7 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
 
       {/* Selected Day Readout */}
       {activePoint && (
-        <div className="flex items-center justify-between rounded-xl bg-elevated border border-line px-3 py-2.5 text-[12px] tabular-nums">
+        <div className="flex items-center justify-between rounded-xl bg-control border border-line px-3 py-2 text-[12px] tabular-nums">
           <span className="text-muted">{activePoint.date}</span>
           <div className="flex items-center gap-2">
             {metric === 'energy' ? (
@@ -172,10 +174,10 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
             <span
               className={`text-[11px] font-medium px-2 py-0.5 rounded-md ${
                 getMetricPct(activePoint) >= 90 && getMetricPct(activePoint) <= 110
-                  ? 'bg-accent-tint text-positive'
+                  ? 'bg-accent-tint text-accent'
                   : getMetricPct(activePoint) > 110
                   ? 'bg-danger/15 text-danger'
-                  : 'bg-elevated text-accent border border-line'
+                  : 'bg-surface text-muted border border-line'
               }`}
             >
               {getMetricPct(activePoint)}%

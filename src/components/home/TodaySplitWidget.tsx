@@ -31,12 +31,13 @@ export function TodaySplitWidget({
   return (
     <section
       data-testid="widget-today-split"
-      className="rounded-2xl bg-surface border border-line p-3 space-y-1.5 flex flex-col justify-between"
+      className="rounded-2xl bg-surface border border-line p-4 space-y-2.5 flex flex-col justify-between"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span
-            className="w-2.5 h-2.5 rounded-full shrink-0"
+            aria-hidden="true"
+            className="w-2 h-2 rounded-full shrink-0"
             style={{
               backgroundColor: selectedSplit
                 ? accentColorVar(selectedSplit.accent_color)
@@ -58,19 +59,19 @@ export function TodaySplitWidget({
       {splits.length === 0 ? (
         <SmartEmptyState
           compact
-          icon={<Dumbbell className="w-4 h-4" />}
+          icon={<Dumbbell className="w-4 h-4" aria-hidden="true" />}
           title="No split scheduled today"
           actions={[
             {
               label: 'Create Split',
-              variant: 'primary',
-              icon: <Plus className="w-4 h-4" />,
+              variant: 'outline',
+              icon: <Plus className="w-4 h-4" aria-hidden="true" />,
               onClick: onCreateSplit,
             },
             {
               label: 'Import Split',
               variant: 'outline',
-              icon: <Upload className="w-4 h-4 text-accent" />,
+              icon: <Upload className="w-4 h-4 text-muted" aria-hidden="true" />,
               onClick: onImportSplit,
             },
           ]}
@@ -89,7 +90,7 @@ export function TodaySplitWidget({
                   if (!e.target.value) return;
                   onSelectSplitAndOpen(e.target.value);
                 }}
-                className="h-8 max-w-[130px] px-2 rounded-lg bg-elevated border border-line text-[11px] font-medium text-muted hover:text-ink focus:outline-none focus:border-accent shrink-0"
+                className="h-8 max-w-[132px] px-2 rounded-lg bg-control border border-line text-[11px] font-medium text-muted hover:text-ink hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent shrink-0 transition-colors"
               >
                 {splits.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -105,7 +106,7 @@ export function TodaySplitWidget({
               <div
                 role="group"
                 aria-label="Session length"
-                className="inline-flex rounded-xl bg-elevated border border-line p-0.5 gap-0.5 shrink-0"
+                className="inline-flex h-10 rounded-xl bg-control border border-line p-0.5 gap-0.5 shrink-0"
               >
                 {(['regular', 'short'] as const).map((m) => (
                   <button
@@ -113,10 +114,10 @@ export function TodaySplitWidget({
                     type="button"
                     aria-pressed={sessionMode === m}
                     onClick={() => onSetSessionMode(m)}
-                    className={`min-h-12 min-w-[60px] px-2.5 rounded-lg text-[12px] font-medium transition-colors ${
+                    className={`h-full min-w-[56px] px-2.5 rounded-[10px] text-[12px] transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                       sessionMode === m
-                        ? 'bg-accent text-on-accent font-semibold'
-                        : 'text-muted hover:text-ink'
+                        ? 'bg-surface border border-line-strong text-ink font-semibold'
+                        : 'border border-transparent text-muted font-medium hover:text-ink'
                     }`}
                   >
                     {m === 'regular' ? 'Regular' : 'Short'}
@@ -128,10 +129,10 @@ export function TodaySplitWidget({
             <button
               type="button"
               onClick={onOpenWorkout}
-              className="flex-1 h-12 px-4 rounded-xl bg-elevated border border-line-strong text-ink text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 hover:border-accent/45"
+              className="flex-1 h-10 px-3.5 rounded-xl bg-control border border-line text-ink text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <span>Open Workout</span>
-              <ArrowRight className="w-4 h-4 text-accent" />
+              <span className="truncate">Open Workout</span>
+              <ArrowRight className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
             </button>
           </div>
         </>
@@ -147,7 +148,7 @@ export function TodaySplitWidget({
               if (!e.target.value) return;
               onSelectSplitAndOpen(e.target.value);
             }}
-            className="h-12 px-3 rounded-xl bg-elevated border border-line-strong text-[13px] font-medium text-accent focus:outline-none"
+            className="h-10 px-3 rounded-xl bg-control border border-line text-[13px] font-medium text-ink hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <option value="" disabled>
               Start split…

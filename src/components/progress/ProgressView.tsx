@@ -170,17 +170,32 @@ export function ProgressView() {
     return `${Math.round(val * 10) / 10} ${massUnit}`;
   };
 
+  const formatMassTick = (kg: number) => {
+    const val = massUnit === 'lbs' ? kgToLbs(kg) : kg;
+    return `${Math.round(val)}`;
+  };
+
+  const formatCompactMetric = (val: number, kind: 'energy' | 'protein') => {
+    if (kind === 'protein') return `${Math.round(val)}g`;
+    const disp = displayEnergyFromKcal(val, energyUnit);
+    if (disp >= 1000) {
+      return `${(disp / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+    }
+    return `${Math.round(disp)}`;
+  };
+
   /* ---------------------------------------------------------------- */
   /* Chart 1 Geometry: Strength Progression (e1RM + Top Weight)       */
+  /* Only plotted when >= 2 sessions exist; 1 session uses baseline   */
   /* ---------------------------------------------------------------- */
   const strengthSvg = useMemo(() => {
-    if (strengthSeries.length === 0) return null;
+    if (strengthSeries.length < 2) return null;
     const w = 340;
-    const h = 148;
-    const padL = 8;
-    const padR = 8;
-    const padT = 14;
-    const padB = 22;
+    const h = 168;
+    const padL = 44;
+    const padR = 12;
+    const padT = 16;
+    const padB = 26;
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
 
@@ -188,13 +203,12 @@ export function ProgressView() {
     const rawMin = Math.min(...vals);
     const rawMax = Math.max(...vals);
     const span = Math.max(5, rawMax - rawMin);
-    const minY = Math.max(0, rawMin - span * 0.12);
-    const maxY = rawMax + span * 0.12;
+    const minY = Math.max(0, rawMin - span * 0.14);
+    const maxY = rawMax + span * 0.14;
+    const midY = (minY + maxY) / 2;
 
     const xAt = (i: number) =>
-      strengthSeries.length === 1
-        ? padL + plotW / 2
-        : padL + (i / (strengthSeries.length - 1)) * plotW;
+      padL + (i / (strengthSeries.length - 1)) * plotW;
     const yAt = (v: number) =>
       padT + plotH - ((v - minY) / Math.max(1, maxY - minY)) * plotH;
 
@@ -205,6 +219,17 @@ export function ProgressView() {
       .map((p, i) => `${i === 0 ? 'M' : 'L'} ${xAt(i).toFixed(1)} ${yAt(p.topWeightKg).toFixed(1)}`)
       .join(' ');
 
+    const firstX = xAt(0);
+    const lastX = xAt(strengthSeries.length - 1);
+    const baselineY = padT + plotH;
+    const areaPath = `${e1rmPath} L ${lastX.toFixed(1)} ${baselineY.toFixed(1)} L ${firstX.toFixed(1)} ${baselineY.toFixed(1)} Z`;
+
+    const yTicks = [
+      { val: maxY, y: yAt(maxY) },
+      { val: midY, y: yAt(midY) },
+      { val: minY, y: yAt(minY) },
+    ];
+
     const points = strengthSeries.map((p, i) => ({
       ...p,
       x: xAt(i),
@@ -212,7 +237,24 @@ export function ProgressView() {
       yWeight: yAt(p.topWeightKg),
     }));
 
-    return { w, h, padB, e1rmPath, weightPath, points };
+    const midIdx =
+      strengthSeries.length >= 4 ? Math.floor((strengthSeries.length - 1) / 2) : null;
+
+    return {
+      w,
+      h,
+      padL,
+      padR,
+      padT,
+      padB,
+      plotH,
+      e1rmPath,
+      weightPath,
+      areaPath,
+      yTicks,
+      points,
+      midIdx,
+    };
   }, [strengthSeries]);
 
   const latestStrength = strengthSeries[strengthSeries.length - 1] ?? null;
@@ -224,15 +266,16 @@ export function ProgressView() {
 
   /* ---------------------------------------------------------------- */
   /* Chart 2 Geometry: Nutrition vs Strength Correlation              */
+  /* Only plotted when >= 2 weeks exist; 1 week uses baseline summary */
   /* ---------------------------------------------------------------- */
   const correlationSvg = useMemo(() => {
-    if (weeklyCorrelation.length === 0) return null;
+    if (weeklyCorrelation.length < 2) return null;
     const w = 340;
-    const h = 148;
-    const padL = 8;
-    const padR = 8;
-    const padT = 14;
-    const padB = 22;
+    const h = 168;
+    const padL = 42;
+    const padR = 30;
+    const padT = 16;
+    const padB = 26;
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
 
@@ -244,11 +287,12 @@ export function ProgressView() {
     const strengthVals = weeklyCorrelation
       .map((wk) => wk.strengthIndex)
       .filter((v): v is number => v !== null);
+    const hasStrengthSeries = strengthVals.length >= 2;
     const minStr = strengthVals.length ? Math.min(96, ...strengthVals) - 2 : 95;
     const maxStr = strengthVals.length ? Math.max(104, ...strengthVals) + 2 : 105;
 
     const slotW = plotW / weeklyCorrelation.length;
-    const barW = Math.max(6, Math.min(20, slotW * 0.56));
+    const barW = Math.max(8, Math.min(22, slotW * 0.54));
 
     const items = weeklyCorrelation.map((wk, i) => {
       const cx = padL + slotW * i + slotW / 2;
@@ -264,11 +308,46 @@ export function ProgressView() {
     });
 
     const strengthPoints = items.filter((it) => it.yStr !== null);
-    const strengthPath = strengthPoints
-      .map((it, idx) => `${idx === 0 ? 'M' : 'L'} ${it.cx.toFixed(1)} ${it.yStr!.toFixed(1)}`)
-      .join(' ');
+    const strengthPath =
+      strengthPoints.length >= 2
+        ? strengthPoints
+            .map((it, idx) => `${idx === 0 ? 'M' : 'L'} ${it.cx.toFixed(1)} ${it.yStr!.toFixed(1)}`)
+            .join(' ')
+        : '';
 
-    return { w, h, padT, padB, plotH, items, strengthPath };
+    const leftTicks = [
+      { val: maxBar, y: padT },
+      { val: maxBar / 2, y: padT + plotH / 2 },
+      { val: 0, y: padT + plotH },
+    ];
+
+    const rightTicks = hasStrengthSeries
+      ? [
+          { val: Math.round(maxStr), y: padT },
+          { val: Math.round((minStr + maxStr) / 2), y: padT + plotH / 2 },
+          { val: Math.round(minStr), y: padT + plotH },
+        ]
+      : [];
+
+    const midIdx =
+      weeklyCorrelation.length >= 4
+        ? Math.floor((weeklyCorrelation.length - 1) / 2)
+        : null;
+
+    return {
+      w,
+      h,
+      padL,
+      padR,
+      padT,
+      padB,
+      plotH,
+      items,
+      strengthPath,
+      leftTicks,
+      rightTicks,
+      midIdx,
+    };
   }, [correlationMetric, weeklyCorrelation]);
 
   const maxMuscleSets = Math.max(1, ...weeklyMuscleSets.map((m) => m.sets));
@@ -282,18 +361,18 @@ export function ProgressView() {
         <Link
           href="/settings"
           aria-label="Settings"
-          className="w-9 h-9 min-w-9 min-h-9 rounded-xl bg-surface border border-line flex items-center justify-center text-muted hover:text-ink hover:border-line-strong transition-colors"
+          className="w-9 h-9 min-w-9 min-h-9 rounded-xl bg-control border border-line flex items-center justify-center text-muted hover:text-ink hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <Settings className="w-4 h-4" />
+          <Settings className="w-4 h-4" aria-hidden="true" />
         </Link>
       }
     >
-      <div className="space-y-4">
+      <div className="space-y-3">
         {/* Global Timeframe Selector */}
         <div
           role="tablist"
           aria-label="Progress timeframe"
-          className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-surface border border-line"
+          className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-control border border-line"
         >
           {TIMEFRAMES.map((tf) => {
             const active = timeframe === tf;
@@ -304,10 +383,10 @@ export function ProgressView() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setTimeframe(tf)}
-                className={`min-h-10 rounded-xl text-[12px] font-semibold tabular-nums transition-colors ${
+                className={`h-10 rounded-[10px] text-[12px] tabular-nums transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   active
-                    ? 'bg-canvas border border-line-strong text-ink'
-                    : 'text-muted hover:text-ink'
+                    ? 'bg-surface border border-line-strong text-ink font-semibold'
+                    : 'border border-transparent text-muted font-medium hover:text-ink'
                 }`}
               >
                 {tf}
@@ -320,17 +399,17 @@ export function ProgressView() {
         <section className="rounded-2xl bg-surface border border-line p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <TrendingUp className="w-4 h-4 text-accent shrink-0" />
-              <h2 className="text-[13px] font-semibold text-ink truncate">
+              <TrendingUp className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+              <h2 className="text-[14px] font-semibold text-ink truncate">
                 Strength Progression
               </h2>
             </div>
             {e1rmDeltaKg !== null && (
               <span
-                className={`text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-full border ${
+                className={`text-[11px] font-semibold tabular-nums px-2 py-0.5 rounded-full border shrink-0 ${
                   e1rmDeltaKg >= 0
-                    ? 'bg-accent-soft border-accent/30 text-accent'
-                    : 'bg-elevated border-line text-muted'
+                    ? 'bg-accent-tint border-accent/30 text-accent'
+                    : 'bg-control border-line text-muted'
                 }`}
               >
                 {e1rmDeltaKg >= 0 ? '+' : ''}
@@ -343,7 +422,7 @@ export function ProgressView() {
             aria-label="Select exercise"
             value={effectiveExerciseId}
             onChange={(e) => setSelectedExerciseId(e.target.value)}
-            className="w-full h-11 rounded-xl border border-line bg-elevated px-3 text-[13px] font-medium text-ink focus:outline-none focus:border-accent"
+            className="w-full h-10 rounded-xl border border-line bg-control px-3 text-[13px] font-medium text-ink hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             {exercisesWithHistory.length === 0 ? (
               <option value="">No exercises yet</option>
@@ -358,74 +437,110 @@ export function ProgressView() {
 
           {latestStrength ? (
             <>
-              <div className="grid grid-cols-2 gap-2 tabular-nums">
-                <div className="rounded-xl bg-elevated border border-line px-3 py-2">
-                  <div className="text-[10px] uppercase tracking-wider text-muted font-semibold">
+              <div className="grid grid-cols-2 gap-3 pt-1 border-t border-line tabular-nums">
+                <div className="pt-2">
+                  <div className="text-[11px] font-medium text-muted">
                     Latest Epley e1RM
                   </div>
-                  <div className="text-[16px] font-semibold text-ink mt-0.5">
+                  <div className="text-[17px] font-semibold text-ink mt-0.5">
                     {formatMass(latestStrength.e1rmKg)}
                   </div>
                 </div>
-                <div className="rounded-xl bg-elevated border border-line px-3 py-2">
-                  <div className="text-[10px] uppercase tracking-wider text-muted font-semibold">
+                <div className="pt-2">
+                  <div className="text-[11px] font-medium text-muted">
                     Top Working Set
                   </div>
-                  <div className="text-[16px] font-semibold text-ink mt-0.5">
-                    {formatMass(latestStrength.topWeightKg)} x {latestStrength.bestRepsAtTop}
+                  <div className="text-[17px] font-semibold text-ink mt-0.5">
+                    {formatMass(latestStrength.topWeightKg)} × {latestStrength.bestRepsAtTop}
                   </div>
                 </div>
               </div>
 
-              {strengthSvg && (
-                <div className="space-y-1.5">
+              {strengthSeries.length < 2 ? (
+                <div
+                  data-testid="strength-baseline-state"
+                  className="rounded-xl bg-control border border-line px-3.5 py-3 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[12px]">
+                    <span className="font-medium text-ink">
+                      Baseline recorded
+                    </span>
+                    <span className="text-muted tabular-nums">
+                      {formatShortDate(latestStrength.dateIso)}
+                    </span>
+                  </div>
+                  <p className="text-[12px] text-muted tabular-nums">
+                    {formatMass(latestStrength.topWeightKg)} × {latestStrength.bestRepsAtTop} ·{' '}
+                    e1RM {formatMass(latestStrength.e1rmKg)}
+                  </p>
+                  <p className="text-[12px] text-muted">
+                    Log 1 more session to plot trend line
+                  </p>
+                </div>
+              ) : strengthSvg ? (
+                <div className="space-y-2 pt-1">
                   <svg
                     viewBox={`0 0 ${strengthSvg.w} ${strengthSvg.h}`}
-                    className="w-full h-[148px] overflow-visible"
+                    className="w-full h-[168px] overflow-visible"
                     role="img"
                     aria-label="Strength progression chart"
                   >
-                    {/* Subtle horizontal guide lines */}
-                    {[0.25, 0.5, 0.75].map((pct) => {
-                      const y = 14 + (strengthSvg.h - 36) * pct;
-                      return (
+                    <defs>
+                      <linearGradient id="e1rmAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="var(--accent-cyan)" stopOpacity="0.16" />
+                        <stop offset="100%" stopColor="var(--accent-cyan)" stopOpacity="0" />
+                      </linearGradient>
+                    </defs>
+
+                    {/* Horizontal guide lines + Y-axis scale labels */}
+                    {strengthSvg.yTicks.map((tick, idx) => (
+                      <g key={idx}>
                         <line
-                          key={pct}
-                          x1={8}
-                          x2={strengthSvg.w - 8}
-                          y1={y}
-                          y2={y}
+                          x1={strengthSvg.padL}
+                          x2={strengthSvg.w - strengthSvg.padR}
+                          y1={tick.y}
+                          y2={tick.y}
                           stroke="var(--border-subtle)"
                           strokeWidth="1"
-                          strokeDasharray="3 3"
+                          strokeDasharray={idx === 2 ? undefined : '3 3'}
                         />
-                      );
-                    })}
+                        <text
+                          x={strengthSvg.padL - 8}
+                          y={tick.y + 3.5}
+                          textAnchor="end"
+                          fontSize="10"
+                          fill="var(--text-muted)"
+                          style={{ fontVariantNumeric: 'tabular-nums' }}
+                        >
+                          {formatMassTick(tick.val)}
+                          {idx === 0 ? ` ${massUnit}` : ''}
+                        </text>
+                      </g>
+                    ))}
+
+                    {/* Translucent area under e1RM line */}
+                    <path d={strengthSvg.areaPath} fill="url(#e1rmAreaGrad)" />
 
                     {/* Top working weight line (muted slate) */}
-                    {strengthSvg.points.length > 1 && (
-                      <path
-                        d={strengthSvg.weightPath}
-                        fill="none"
-                        stroke="var(--tone-slate)"
-                        strokeWidth="1.75"
-                        strokeDasharray="4 3"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    )}
+                    <path
+                      d={strengthSvg.weightPath}
+                      fill="none"
+                      stroke="var(--tone-slate)"
+                      strokeWidth="1.75"
+                      strokeDasharray="4 3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
 
-                    {/* Epley e1RM line (primary accent) */}
-                    {strengthSvg.points.length > 1 && (
-                      <path
-                        d={strengthSvg.e1rmPath}
-                        fill="none"
-                        stroke="var(--accent-primary)"
-                        strokeWidth="2.25"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    )}
+                    {/* Epley e1RM line (primary emerald) */}
+                    <path
+                      d={strengthSvg.e1rmPath}
+                      fill="none"
+                      stroke="var(--accent-cyan)"
+                      strokeWidth="2.25"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
 
                     {/* Session dots + Load-up / Plateau markers */}
                     {strengthSvg.points.map((pt) => (
@@ -441,7 +556,7 @@ export function ProgressView() {
                             cx={pt.x}
                             cy={pt.yE1rm}
                             r={4.5}
-                            fill="var(--accent-primary)"
+                            fill="var(--accent-cyan)"
                             stroke="var(--bg-surface)"
                             strokeWidth="1.5"
                           />
@@ -461,37 +576,49 @@ export function ProgressView() {
                             cx={pt.x}
                             cy={pt.yE1rm}
                             r={3}
-                            fill="var(--accent-primary)"
+                            fill="var(--accent-cyan)"
                           />
                         )}
                       </g>
                     ))}
 
-                    {/* First & last date labels */}
+                    {/* X-axis date labels */}
                     <text
-                      x={8}
+                      x={strengthSvg.padL}
                       y={strengthSvg.h - 4}
                       fontSize="10"
                       fill="var(--text-muted)"
+                      style={{ fontVariantNumeric: 'tabular-nums' }}
                     >
                       {formatShortDate(strengthSeries[0].dateIso)}
                     </text>
-                    {strengthSeries.length > 1 && (
+                    {strengthSvg.midIdx !== null && (
                       <text
-                        x={strengthSvg.w - 8}
+                        x={strengthSvg.points[strengthSvg.midIdx].x}
                         y={strengthSvg.h - 4}
-                        textAnchor="end"
+                        textAnchor="middle"
                         fontSize="10"
                         fill="var(--text-muted)"
+                        style={{ fontVariantNumeric: 'tabular-nums' }}
                       >
-                        {formatShortDate(
-                          strengthSeries[strengthSeries.length - 1].dateIso
-                        )}
+                        {formatShortDate(strengthSeries[strengthSvg.midIdx].dateIso)}
                       </text>
                     )}
+                    <text
+                      x={strengthSvg.w - strengthSvg.padR}
+                      y={strengthSvg.h - 4}
+                      textAnchor="end"
+                      fontSize="10"
+                      fill="var(--text-muted)"
+                      style={{ fontVariantNumeric: 'tabular-nums' }}
+                    >
+                      {formatShortDate(
+                        strengthSeries[strengthSeries.length - 1].dateIso
+                      )}
+                    </text>
                   </svg>
 
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted">
+                  <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-muted pt-1 border-t border-line">
                     <span className="inline-flex items-center gap-1.5">
                       <span className="w-2.5 h-0.5 bg-accent inline-block rounded" />
                       e1RM
@@ -502,7 +629,7 @@ export function ProgressView() {
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-accent inline-block" />
-                      Load increase
+                      Load jump
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-[2px] bg-[var(--tone-ochre)] inline-block" />
@@ -510,10 +637,10 @@ export function ProgressView() {
                     </span>
                   </div>
                 </div>
-              )}
+              ) : null}
             </>
           ) : (
-            <p className="text-[12px] text-muted py-4 text-center">
+            <p className="text-[12px] text-muted py-3">
               Log working sets for this exercise to see e1RM and load trends.
             </p>
           )}
@@ -522,19 +649,24 @@ export function ProgressView() {
         {/* Core View 2: Nutrition vs Strength Correlation */}
         <section className="rounded-2xl bg-surface border border-line p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[13px] font-semibold text-ink">
+            <h2 className="text-[14px] font-semibold text-ink">
               Nutrition vs Strength
             </h2>
-            <div className="flex items-center gap-1 p-0.5 rounded-xl bg-elevated border border-line">
+            <div
+              role="group"
+              aria-label="Correlation metric"
+              className="inline-flex h-8 items-center gap-0.5 p-0.5 rounded-lg bg-control border border-line"
+            >
               {(['energy', 'protein'] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
+                  aria-pressed={correlationMetric === m}
                   onClick={() => setCorrelationMetric(m)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
+                  className={`h-full px-2.5 rounded-md text-[11px] transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     correlationMetric === m
-                      ? 'bg-surface text-ink border border-line'
-                      : 'text-muted hover:text-ink'
+                      ? 'bg-surface border border-line-strong text-ink font-semibold'
+                      : 'border border-transparent text-muted font-medium hover:text-ink'
                   }`}
                 >
                   {m === 'energy' ? energyUnit : 'Protein'}
@@ -543,14 +675,111 @@ export function ProgressView() {
             </div>
           </div>
 
-          {correlationSvg && weeklyCorrelation.length > 0 ? (
+          {weeklyCorrelation.length === 0 ? (
+            <p className="text-[12px] text-muted py-3">
+              Log workouts and daily nutrition to compare intake against strength trends.
+            </p>
+          ) : weeklyCorrelation.length < 2 ? (
+            (() => {
+              const onlyWeek = weeklyCorrelation[0];
+              return (
+                <div
+                  data-testid="correlation-baseline-state"
+                  className="rounded-xl bg-control border border-line px-3.5 py-3 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[12px]">
+                    <span className="font-medium text-ink">
+                      Baseline week
+                    </span>
+                    <span className="text-muted tabular-nums">
+                      Wk {onlyWeek.label}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 tabular-nums">
+                    <div>
+                      <div className="text-[11px] text-muted">
+                        Avg {correlationMetric === 'energy' ? energyUnit : 'protein'}/day
+                      </div>
+                      <div className="text-[14px] font-semibold text-ink mt-0.5">
+                        {correlationMetric === 'energy'
+                          ? onlyWeek.avgKcal > 0
+                            ? `${displayEnergyFromKcal(onlyWeek.avgKcal, energyUnit)} ${energyUnit}`
+                            : 'No fuel logs'
+                          : onlyWeek.avgProteinG > 0
+                            ? `${onlyWeek.avgProteinG}g`
+                            : 'No fuel logs'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[11px] text-muted">
+                        Strength index
+                      </div>
+                      <div className="text-[14px] font-semibold text-ink mt-0.5">
+                        {onlyWeek.strengthIndex !== null ? onlyWeek.strengthIndex : '—'}
+                        {onlyWeek.workoutSessions > 0 && (
+                          <span className="text-[11px] font-normal text-muted ml-1.5">
+                            ({onlyWeek.workoutSessions}{' '}
+                            {onlyWeek.workoutSessions === 1 ? 'session' : 'sessions'})
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <p className="text-[12px] text-muted">
+                    Log 1 more session to plot trend line
+                  </p>
+                </div>
+              );
+            })()
+          ) : correlationSvg ? (
             <div className="space-y-2">
               <svg
                 viewBox={`0 0 ${correlationSvg.w} ${correlationSvg.h}`}
-                className="w-full h-[148px] overflow-visible"
+                className="w-full h-[168px] overflow-visible"
                 role="img"
                 aria-label="Weekly nutrition and strength correlation chart"
               >
+                {/* Horizontal guide lines + left Y-axis (nutrition) + right Y-axis (strength index) */}
+                {correlationSvg.leftTicks.map((tick, idx) => (
+                  <g key={idx}>
+                    <line
+                      x1={correlationSvg.padL}
+                      x2={correlationSvg.w - correlationSvg.padR}
+                      y1={tick.y}
+                      y2={tick.y}
+                      stroke="var(--border-subtle)"
+                      strokeWidth="1"
+                      strokeDasharray={idx === 2 ? undefined : '3 3'}
+                    />
+                    <text
+                      x={correlationSvg.padL - 8}
+                      y={tick.y + 3.5}
+                      textAnchor="end"
+                      fontSize="10"
+                      fill="var(--text-muted)"
+                      style={{ fontVariantNumeric: 'tabular-nums' }}
+                    >
+                      {tick.val === 0
+                        ? '0'
+                        : formatCompactMetric(tick.val, correlationMetric)}
+                    </text>
+                  </g>
+                ))}
+
+                {correlationSvg.rightTicks.map((tick, idx) => (
+                  <text
+                    key={`r-${idx}`}
+                    x={correlationSvg.w - correlationSvg.padR + 6}
+                    y={tick.y + 3.5}
+                    textAnchor="start"
+                    fontSize="10"
+                    fill="var(--text-muted)"
+                    style={{ fontVariantNumeric: 'tabular-nums' }}
+                  >
+                    {tick.val}
+                  </text>
+                ))}
+
                 {/* Bars for weekly average energy or protein */}
                 {correlationSvg.items.map((it) => (
                   <g key={it.weekStartIso}>
@@ -566,7 +795,7 @@ export function ProgressView() {
                             ? 'var(--tone-sage)'
                             : 'var(--tone-slate)'
                         }
-                        opacity={0.45}
+                        opacity={0.42}
                       />
                     )}
                   </g>
@@ -577,7 +806,7 @@ export function ProgressView() {
                   <path
                     d={correlationSvg.strengthPath}
                     fill="none"
-                    stroke="var(--accent-primary)"
+                    stroke="var(--accent-cyan)"
                     strokeWidth="2.25"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -590,41 +819,56 @@ export function ProgressView() {
                       key={`pt-${it.weekStartIso}`}
                       cx={it.cx}
                       cy={it.yStr}
-                      r={3}
-                      fill="var(--accent-primary)"
+                      r={3.25}
+                      fill="var(--accent-cyan)"
+                      stroke="var(--bg-surface)"
+                      strokeWidth="1.25"
                     />
                   ) : null
                 )}
 
+                {/* X-axis week labels */}
                 <text
-                  x={8}
+                  x={correlationSvg.padL}
                   y={correlationSvg.h - 4}
                   fontSize="10"
                   fill="var(--text-muted)"
+                  style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
                   Wk {weeklyCorrelation[0].label}
                 </text>
-                {weeklyCorrelation.length > 1 && (
+                {correlationSvg.midIdx !== null && (
                   <text
-                    x={correlationSvg.w - 8}
+                    x={correlationSvg.items[correlationSvg.midIdx].cx}
                     y={correlationSvg.h - 4}
-                    textAnchor="end"
+                    textAnchor="middle"
                     fontSize="10"
                     fill="var(--text-muted)"
+                    style={{ fontVariantNumeric: 'tabular-nums' }}
                   >
-                    Wk {weeklyCorrelation[weeklyCorrelation.length - 1].label}
+                    Wk {weeklyCorrelation[correlationSvg.midIdx].label}
                   </text>
                 )}
+                <text
+                  x={correlationSvg.w - correlationSvg.padR}
+                  y={correlationSvg.h - 4}
+                  textAnchor="end"
+                  fontSize="10"
+                  fill="var(--text-muted)"
+                  style={{ fontVariantNumeric: 'tabular-nums' }}
+                >
+                  Wk {weeklyCorrelation[weeklyCorrelation.length - 1].label}
+                </text>
               </svg>
 
               {/* Latest week summary row */}
               {(() => {
                 const latest = weeklyCorrelation[weeklyCorrelation.length - 1];
                 return (
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted tabular-nums">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line text-[11px] text-muted tabular-nums">
                     <span>
                       Latest wk:{' '}
-                      <strong className="text-ink">
+                      <strong className="text-ink font-semibold">
                         {latest.avgKcal > 0
                           ? `${displayEnergyFromKcal(latest.avgKcal, energyUnit)} ${energyUnit}/d`
                           : 'No fuel logs'}
@@ -633,48 +877,44 @@ export function ProgressView() {
                     </span>
                     <span>
                       Strength index:{' '}
-                      <strong className="text-ink">
-                        {latest.strengthIndex !== null ? latest.strengthIndex : 'n/a'}
+                      <strong className="text-ink font-semibold">
+                        {latest.strengthIndex !== null ? latest.strengthIndex : '—'}
                       </strong>
                     </span>
                   </div>
                 );
               })()}
             </div>
-          ) : (
-            <p className="text-[12px] text-muted py-4 text-center">
-              Log workouts and daily nutrition to compare intake against strength trends.
-            </p>
-          )}
+          ) : null}
         </section>
 
         {/* Core View 3: Weekly Hard Sets by Muscle Group */}
         <section className="rounded-2xl bg-surface border border-line p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-accent shrink-0" />
-              <h2 className="text-[13px] font-semibold text-ink">
+              <BarChart3 className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+              <h2 className="text-[14px] font-semibold text-ink">
                 Weekly Hard Sets
               </h2>
             </div>
-            <span className="text-[11px] font-medium text-muted tabular-nums">
+            <span className="text-[12px] font-medium text-muted tabular-nums">
               {totalWeeklySets} sets this week
             </span>
           </div>
 
           {weeklyMuscleSets.length > 0 ? (
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 pt-1 border-t border-line">
               {weeklyMuscleSets.map((item) => {
                 const pct = Math.max(8, Math.round((item.sets / maxMuscleSets) * 100));
                 return (
-                  <div key={item.muscle} className="space-y-1">
+                  <div key={item.muscle} className="space-y-1 pt-1 first:pt-2">
                     <div className="flex items-center justify-between text-[12px] tabular-nums">
                       <span className="font-medium text-ink">{item.muscle}</span>
                       <span className="text-muted font-semibold">{item.sets}</span>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-elevated overflow-hidden">
+                    <div className="h-1.5 w-full rounded-full bg-control overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-accent transition-all"
+                        className="h-full rounded-full bg-accent transition-[width] duration-300"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -683,7 +923,7 @@ export function ProgressView() {
               })}
             </div>
           ) : (
-            <p className="text-[12px] text-muted py-3 text-center">
+            <p className="text-[12px] text-muted py-2">
               No working sets logged yet this week.
             </p>
           )}
@@ -693,52 +933,74 @@ export function ProgressView() {
         <section className="rounded-2xl bg-surface border border-line overflow-hidden">
           <button
             type="button"
+            aria-expanded={showCardio}
             onClick={() => setShowCardio((v) => !v)}
-            className="w-full min-h-12 px-4 py-3 flex items-center justify-between text-left hover:bg-elevated/50 transition-colors"
+            className="w-full h-12 px-4 flex items-center justify-between text-left hover:bg-control/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
           >
             <span className="inline-flex items-center gap-2">
-              <Activity className="w-4 h-4 text-accent shrink-0" />
-              <span className="text-[13px] font-semibold text-ink">
+              <Activity className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+              <span className="text-[14px] font-semibold text-ink">
                 Cardio Trends
               </span>
             </span>
-            <span className="inline-flex items-center gap-2 text-[11px] text-muted tabular-nums">
+            <span className="inline-flex items-center gap-2 text-[12px] text-muted tabular-nums">
               <span>{cardioTrends.totalMinutes} min</span>
               {showCardio ? (
-                <ChevronUp className="w-4 h-4" />
+                <ChevronUp className="w-4 h-4" aria-hidden="true" />
               ) : (
-                <ChevronDown className="w-4 h-4" />
+                <ChevronDown className="w-4 h-4" aria-hidden="true" />
               )}
             </span>
           </button>
 
           {showCardio && (
-            <div className="px-4 pb-4 pt-1 border-t border-line space-y-3">
-              <div className="grid grid-cols-2 gap-2 tabular-nums">
-                <div className="rounded-xl bg-elevated border border-line px-3 py-2">
-                  <div className="text-[10px] uppercase tracking-wider text-muted font-semibold">
+            <div className="px-4 pb-4 pt-3 border-t border-line space-y-3">
+              <div className="grid grid-cols-2 gap-3 tabular-nums">
+                <div>
+                  <div className="text-[11px] font-medium text-muted">
                     Total Duration ({timeframe})
                   </div>
-                  <div className="text-[15px] font-semibold text-ink mt-0.5">
+                  <div className="text-[16px] font-semibold text-ink mt-0.5">
                     {cardioTrends.totalMinutes} min
                   </div>
                 </div>
-                <div className="rounded-xl bg-elevated border border-line px-3 py-2">
-                  <div className="text-[10px] uppercase tracking-wider text-muted font-semibold">
+                <div>
+                  <div className="text-[11px] font-medium text-muted">
                     Active Energy
                   </div>
-                  <div className="text-[15px] font-semibold text-ink mt-0.5">
+                  <div className="text-[16px] font-semibold text-ink mt-0.5">
                     {displayEnergyFromKcal(cardioTrends.totalKcal, energyUnit)} {energyUnit}
                   </div>
                 </div>
               </div>
 
-              {cardioTrends.weekly.length > 0 ? (
-                <div className="space-y-1.5">
-                  <div className="text-[11px] font-medium text-muted">
-                    Weekly minutes
+              {cardioTrends.weekly.length === 0 ? (
+                <p className="text-[12px] text-muted py-1">
+                  No cardio sessions logged in this timeframe.
+                </p>
+              ) : cardioTrends.weekly.length < 2 ? (
+                <div className="rounded-xl bg-control border border-line px-3.5 py-2.5 space-y-1">
+                  <div className="flex items-center justify-between text-[12px] tabular-nums">
+                    <span className="font-medium text-ink">
+                      Wk {cardioTrends.weekly[0].label}
+                    </span>
+                    <span className="font-semibold text-ink">
+                      {cardioTrends.weekly[0].minutes} min
+                    </span>
                   </div>
-                  <div className="flex items-end gap-1.5 h-20 pt-2">
+                  <p className="text-[12px] text-muted">
+                    Log 1 more session to plot trend line
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-1.5 pt-2 border-t border-line">
+                  <div className="flex items-center justify-between text-[11px] font-medium text-muted tabular-nums">
+                    <span>Weekly minutes</span>
+                    <span>
+                      Peak {Math.max(...cardioTrends.weekly.map((w) => w.minutes))} min
+                    </span>
+                  </div>
+                  <div className="flex items-end gap-1.5 h-24 pt-2">
                     {(() => {
                       const maxMin = Math.max(
                         1,
@@ -746,7 +1008,7 @@ export function ProgressView() {
                       );
                       return cardioTrends.weekly.slice(-10).map((wk) => {
                         const hPct = Math.max(
-                          10,
+                          12,
                           Math.round((wk.minutes / maxMin) * 100)
                         );
                         return (
@@ -755,11 +1017,11 @@ export function ProgressView() {
                             className="flex-1 flex flex-col items-center gap-1 h-full justify-end"
                           >
                             <div
-                              className="w-full max-w-[20px] rounded-t-md bg-accent/75"
+                              className="w-full max-w-[22px] rounded-t-md bg-accent/80"
                               style={{ height: `${hPct}%` }}
                               title={`Wk ${wk.label}: ${wk.minutes} min`}
                             />
-                            <span className="text-[9px] text-muted tabular-nums">
+                            <span className="text-[10px] text-muted tabular-nums">
                               {wk.label}
                             </span>
                           </div>
@@ -768,22 +1030,18 @@ export function ProgressView() {
                     })()}
                   </div>
                 </div>
-              ) : (
-                <p className="text-[12px] text-muted text-center py-2">
-                  No cardio sessions logged in this timeframe.
-                </p>
               )}
 
               {cardioTrends.treadmillPoints.length > 0 && (
-                <div className="space-y-1.5 pt-1 border-t border-line">
+                <div className="space-y-2 pt-2 border-t border-line">
                   <div className="text-[11px] font-medium text-muted">
                     Recent treadmill incline & speed
                   </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 tabular-nums">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 tabular-nums">
                     {cardioTrends.treadmillPoints.slice(-6).map((pt, idx) => (
                       <div
                         key={`${pt.dateIso}-${idx}`}
-                        className="rounded-lg bg-elevated border border-line px-2.5 py-1.5 text-[11px]"
+                        className="rounded-lg bg-control border border-line px-2.5 py-1.5 text-[11px]"
                       >
                         <div className="text-muted">{formatShortDate(pt.dateIso)}</div>
                         <div className="font-semibold text-ink">
@@ -805,16 +1063,17 @@ export function ProgressView() {
         <section className="rounded-2xl bg-surface border border-line overflow-hidden">
           <button
             type="button"
+            aria-expanded={showConsistency}
             onClick={() => setShowConsistency((v) => !v)}
-            className="w-full min-h-12 px-4 py-3 flex items-center justify-between text-left hover:bg-elevated/50 transition-colors"
+            className="w-full h-12 px-4 flex items-center justify-between text-left hover:bg-control/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
           >
             <span className="inline-flex items-center gap-2">
-              <CalendarDays className="w-4 h-4 text-accent shrink-0" />
-              <span className="text-[13px] font-semibold text-ink">
+              <CalendarDays className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+              <span className="text-[14px] font-semibold text-ink">
                 4-Week Consistency
               </span>
             </span>
-            <span className="inline-flex items-center gap-2 text-[11px] text-muted tabular-nums">
+            <span className="inline-flex items-center gap-2 text-[12px] text-muted tabular-nums">
               <span>
                 {
                   consistencyDays.filter(
@@ -824,15 +1083,15 @@ export function ProgressView() {
                 /28 active
               </span>
               {showConsistency ? (
-                <ChevronUp className="w-4 h-4" />
+                <ChevronUp className="w-4 h-4" aria-hidden="true" />
               ) : (
-                <ChevronDown className="w-4 h-4" />
+                <ChevronDown className="w-4 h-4" aria-hidden="true" />
               )}
             </span>
           </button>
 
           {showConsistency && (
-            <div className="px-4 pb-4 pt-2 border-t border-line space-y-3">
+            <div className="px-4 pb-4 pt-3 border-t border-line space-y-3">
               <div className="grid grid-cols-7 gap-1.5">
                 {consistencyDays.map((day) => {
                   const score =
@@ -851,7 +1110,7 @@ export function ProgressView() {
                         .join(', ') || 'Rest'}`}
                       className={`aspect-square rounded-lg border flex flex-col items-center justify-center gap-0.5 ${
                         score === 0
-                          ? 'bg-elevated border-line'
+                          ? 'bg-control border-line'
                           : 'bg-surface border-line-strong'
                       }`}
                     >
@@ -869,7 +1128,7 @@ export function ProgressView() {
                           <span className="w-1 h-1 rounded-full bg-line-strong" />
                         )}
                       </div>
-                      <span className="text-[9px] text-muted tabular-nums">
+                      <span className="text-[10px] text-muted tabular-nums">
                         {day.dateIso.slice(8)}
                       </span>
                     </div>

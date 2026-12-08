@@ -306,19 +306,18 @@ export function HomeView() {
           ? `${dateLabel} · ${isOffline ? 'Offline' : 'Syncing'} (${pendingWorkoutSyncCount})`
           : dateLabel
       }
-      compactHeader
       rightSlot={
         <Link
           href="/settings"
           aria-label="Settings"
-          className="w-9 h-9 min-w-9 min-h-9 rounded-xl bg-surface border border-line flex items-center justify-center text-muted hover:text-ink hover:border-line-strong transition-colors"
+          className="w-9 h-9 min-w-9 min-h-9 rounded-xl bg-control border border-line flex items-center justify-center text-muted hover:text-ink hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <Settings className="w-4 h-4" />
+          <Settings className="w-4 h-4" aria-hidden="true" />
         </Link>
       }
     >
       {activePhase && (
-        <div className="mb-1.5 flex items-center">
+        <div className="mb-2.5 flex items-center">
           <button
             type="button"
             onClick={() => {
@@ -328,13 +327,13 @@ export function HomeView() {
                 setPhaseQuickOpen(true);
               }
             }}
-            className={`h-8 max-w-full px-2.5 rounded-full bg-surface border text-[11px] font-medium inline-flex items-center gap-1.5 tabular-nums transition-colors truncate ${
+            className={`h-8 max-w-full px-3 rounded-full bg-control border text-[11px] font-medium inline-flex items-center gap-1.5 tabular-nums transition-colors truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               phaseProgress?.isEnded
                 ? 'border-accent/50 text-ink'
                 : 'border-line hover:border-line-strong text-ink'
             }`}
           >
-            <Calendar className="w-3 h-3 text-accent shrink-0" />
+            <Calendar className="w-3 h-3 text-muted shrink-0" aria-hidden="true" />
             <span className="truncate">
               {formatPhasePillText(activePhase, phaseTodayIso)}
             </span>
@@ -345,15 +344,15 @@ export function HomeView() {
       {cardioTimer && (
         <Link
           href="/cardio"
-          className="mb-2.5 flex items-center justify-between rounded-xl border border-accent/35 bg-accent-soft px-3.5 py-2 text-[12px] font-medium text-ink hover:border-accent transition-colors"
+          className="mb-2.5 flex items-center justify-between rounded-xl border border-line bg-surface px-3.5 py-2 text-[12px] font-medium text-ink hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <span className="inline-flex items-center gap-2">
-            <Activity className="w-4 h-4 text-accent" />
-            <span>
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <Activity className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+            <span className="truncate">
               {getModalityMeta(cardioTimer.modality).shortLabel} running
             </span>
           </span>
-          <span className="font-semibold text-accent tabular-nums">
+          <span className="font-semibold text-accent tabular-nums shrink-0">
             {formatDurationClock(
               cardioTimer.mode === 'countdown'
                 ? Math.ceil(computeRemainingMs(cardioTimer, cardioNowMs) / 1000)
@@ -364,12 +363,15 @@ export function HomeView() {
       )}
 
       {actionError && (
-        <div className="mb-2.5 rounded-xl bg-danger/10 border border-danger/35 px-3 py-2 text-[12px] text-danger">
+        <div
+          role="alert"
+          className="mb-2.5 rounded-xl bg-danger/10 border border-danger/35 px-3 py-2 text-[12px] text-danger"
+        >
           {actionError}
         </div>
       )}
 
-      <div className="flex flex-col gap-2 md:grid md:grid-cols-2 md:gap-3">
+      <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-3">
         <div
           className={
             preferences.nutrition_mode !== 'meal_plan' ? 'md:col-span-2' : ''

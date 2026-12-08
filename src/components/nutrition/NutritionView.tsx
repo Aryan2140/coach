@@ -311,93 +311,98 @@ export function NutritionView() {
       title="Nutrition"
       subtitle={preferences.nutrition_mode === 'meal_plan' ? 'Meal Plan' : 'Macros'}
       rightSlot={
-        <div className="flex items-center gap-1.5">
+        <Link
+          href="/settings?section=nutrition"
+          aria-label="Nutrition Settings"
+          className="w-9 h-9 min-w-9 min-h-9 rounded-xl bg-control border border-line flex items-center justify-center text-muted hover:text-ink hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <Settings className="w-4 h-4" aria-hidden="true" />
+        </Link>
+      }
+    >
+      <div className="space-y-3">
+        {actionError && (
+          <div
+            role="alert"
+            className="rounded-xl bg-danger/10 border border-danger/35 px-3 py-2 text-[12px] text-danger"
+          >
+            {actionError}
+          </div>
+        )}
+
+        {/* Unified Sub-Header Action Row: Phase + Targets + Import/Export */}
+        <div className="flex items-center gap-2">
+          {activePhase ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (phaseProgress?.isEnded) {
+                  setEndPhaseOpen(true);
+                } else {
+                  setPhaseQuickOpen(true);
+                }
+              }}
+              className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-control border border-line hover:border-line-strong text-[12px] font-medium text-ink inline-flex items-center gap-1.5 tabular-nums transition-colors truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <Calendar className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {formatPhasePillText(activePhase, phaseTodayIso)}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setPhaseSetupOpen(true)}
+              className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-control border border-line hover:border-line-strong text-[12px] font-medium text-ink inline-flex items-center gap-1.5 transition-colors truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <Calendar className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
+              <span className="truncate">Set Nutrition Phase</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Macro Targets"
+            className="h-10 px-3 rounded-xl bg-control border border-line hover:border-line-strong text-ink text-[12px] font-medium inline-flex items-center gap-1.5 shrink-0 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
+            <span>Targets</span>
+          </button>
+
           <OverflowMenu
-            ariaLabel="Nutrition JSON import and export"
+            ariaLabel="Nutrition options"
+            buttonClassName="w-10 h-10 min-w-10 min-h-10 rounded-xl bg-control border border-line flex items-center justify-center text-muted hover:text-ink hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             items={[
+              ...(activePhase
+                ? [
+                    {
+                      id: 'new-phase',
+                      label: 'New Nutrition Phase',
+                      icon: <Calendar className="w-3.5 h-3.5 text-muted" />,
+                      onSelect: () => setPhaseSetupOpen(true),
+                    },
+                  ]
+                : []),
               {
                 id: 'import',
                 label: 'Import JSON / AI',
-                icon: <Share2 className="w-3.5 h-3.5 text-positive" />,
+                icon: <Share2 className="w-3.5 h-3.5 text-muted" />,
                 onSelect: () => setShareState({ open: true, tab: 'import' }),
               },
               {
                 id: 'export',
                 label: 'Export Library',
-                icon: <Share2 className="w-3.5 h-3.5 text-accent" />,
+                icon: <Share2 className="w-3.5 h-3.5 text-muted" />,
                 onSelect: () => setShareState({ open: true, tab: 'export' }),
               },
             ]}
           />
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Macro Targets"
-            className="min-h-12 px-3 rounded-xl bg-surface border border-line text-ink text-[12px] font-medium inline-flex items-center gap-1.5 hover:border-line-strong transition-transform active:scale-95"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-accent" />
-            <span>Targets</span>
-          </button>
-          <Link
-            href="/settings?section=nutrition"
-            aria-label="Nutrition Settings"
-            className="w-12 h-12 min-w-12 min-h-12 rounded-xl bg-surface border border-line flex items-center justify-center text-muted hover:text-ink transition-colors"
-          >
-            <Settings className="w-4 h-4" />
-          </Link>
-        </div>
-      }
-    >
-      <div className="space-y-4">
-        {actionError && (
-          <div className="rounded-xl bg-danger/10 border border-danger/35 px-3 py-2 text-[12px] text-danger">
-            {actionError}
-          </div>
-        )}
-
-        {/* Active Nutrition Phase Strip */}
-        <div className="flex items-center justify-between gap-2">
-          {activePhase ? (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  if (phaseProgress?.isEnded) {
-                    setEndPhaseOpen(true);
-                  } else {
-                    setPhaseQuickOpen(true);
-                  }
-                }}
-                className="min-h-10 max-w-full px-3 py-1.5 rounded-full bg-surface border border-line hover:border-line-strong text-[12px] font-medium text-ink inline-flex items-center gap-1.5 tabular-nums transition-colors truncate"
-              >
-                <Calendar className="w-3.5 h-3.5 text-accent shrink-0" />
-                <span className="truncate">
-                  {formatPhasePillText(activePhase, phaseTodayIso)}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPhaseSetupOpen(true)}
-                className="min-h-10 px-3 rounded-full bg-surface border border-line hover:border-line-strong text-[12px] font-medium text-muted hover:text-ink shrink-0 transition-colors"
-              >
-                New Plan
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setPhaseSetupOpen(true)}
-              className="min-h-10 px-3.5 py-1.5 rounded-full bg-surface border border-line hover:border-line-strong text-[12px] font-medium text-ink inline-flex items-center gap-1.5 transition-colors"
-            >
-              <Calendar className="w-3.5 h-3.5 text-accent shrink-0" />
-              <span>Set Nutrition Phase</span>
-            </button>
-          )}
         </div>
 
         {/* End-of-Phase Prompt Banner */}
         {activePhase && phaseProgress?.isEnded && !endPromptDismissed && (
-          <div className="rounded-2xl bg-surface border border-accent/40 p-3.5 flex items-center justify-between gap-3">
+          <div className="rounded-2xl bg-surface border border-line p-4 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[13px] font-semibold text-ink truncate">
                 {activePhase.name} complete
@@ -410,14 +415,14 @@ export function NutritionView() {
               <button
                 type="button"
                 onClick={() => setEndPromptDismissed(true)}
-                className="min-h-10 px-2.5 rounded-xl text-[12px] font-medium text-muted hover:text-ink"
+                className="h-9 px-2.5 rounded-xl text-[12px] font-medium text-muted hover:text-ink transition-colors"
               >
                 Later
               </button>
               <button
                 type="button"
                 onClick={() => setEndPhaseOpen(true)}
-                className="min-h-10 px-3 rounded-xl bg-accent text-accent-fg text-[12px] font-semibold"
+                className="h-9 px-3 rounded-xl bg-control border border-line hover:border-line-strong text-ink text-[12px] font-semibold transition-colors"
               >
                 Next Step
               </button>
@@ -427,7 +432,7 @@ export function NutritionView() {
 
         {/* Stall & Fuel Feedback Banner */}
         {stallFeedback && !stallDismissed && (
-          <div className="rounded-2xl bg-surface border border-line-strong p-3.5 flex items-center justify-between gap-3">
+          <div className="rounded-2xl bg-surface border border-line p-4 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[13px] font-semibold text-ink tabular-nums">
                 {stallFeedback.headline}
@@ -440,7 +445,7 @@ export function NutritionView() {
               <button
                 type="button"
                 onClick={() => setStallDismissed(true)}
-                className="min-h-10 px-2.5 rounded-xl text-[12px] font-medium text-muted hover:text-ink"
+                className="h-9 px-2.5 rounded-xl text-[12px] font-medium text-muted hover:text-ink transition-colors"
               >
                 Dismiss
               </button>
@@ -448,9 +453,9 @@ export function NutritionView() {
                 type="button"
                 disabled={applyingStall}
                 onClick={() => void handleApplyStallFeedback()}
-                className="min-h-10 px-3 rounded-xl bg-accent text-accent-fg text-[12px] font-semibold disabled:opacity-60"
+                className="h-9 px-3 rounded-xl bg-control border border-line hover:border-line-strong text-ink text-[12px] font-semibold transition-colors disabled:opacity-60"
               >
-                {applyingStall ? 'Applying...' : 'Apply'}
+                {applyingStall ? 'Applying…' : 'Apply'}
               </button>
             </div>
           </div>
@@ -466,7 +471,11 @@ export function NutritionView() {
 
         {preferences.nutrition_mode === 'meal_plan' ? (
           <>
-            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-surface border border-line">
+            <div
+              role="tablist"
+              aria-label="Nutrition sections"
+              className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-control border border-line"
+            >
               {(
                 [
                   { id: 'today', label: 'Today', icon: Clock },
@@ -480,15 +489,17 @@ export function NutritionView() {
                   <button
                     key={t.id}
                     type="button"
+                    role="tab"
+                    aria-selected={active}
                     onClick={() => setSubTab(t.id)}
-                    className={`min-h-12 rounded-xl text-[13px] font-medium flex items-center justify-center gap-1.5 transition-all active:scale-95 ${
+                    className={`h-10 rounded-[10px] text-[12px] flex items-center justify-center gap-1.5 transition-colors touch-manipulation tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                       active
-                        ? 'bg-canvas border border-line-strong text-positive font-semibold'
-                        : 'text-muted'
+                        ? 'bg-surface border border-line-strong text-ink font-semibold'
+                        : 'border border-transparent text-muted font-medium hover:text-ink'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{t.label}</span>
+                    <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span className="truncate">{t.label}</span>
                   </button>
                 );
               })}

@@ -14,20 +14,25 @@ export function TodayNutritionLogsCard({
 }) {
   return (
     <section className="rounded-2xl bg-surface border border-line p-4 space-y-2.5">
-      <span className="block text-[13px] font-semibold text-muted">
-        Logged Today ({todayLogs.length})
-      </span>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-[14px] font-semibold text-ink">
+          Logged Today
+        </h2>
+        <span className="text-[12px] text-muted tabular-nums">
+          {todayLogs.length}
+        </span>
+      </div>
 
       {todayLogs.length === 0 ? (
-        <div className="rounded-xl bg-canvas border border-dashed border-line-strong p-3.5 text-[12px] text-muted text-center">
+        <p className="text-[12px] text-muted py-2">
           No entries logged today.
-        </div>
+        </p>
       ) : (
-        <div className="space-y-2">
+        <div className="divide-y divide-line border-t border-line">
           {todayLogs.map((item) => (
             <div
               key={item.id}
-              className="rounded-xl bg-canvas border border-line px-3.5 py-2.5 flex items-center justify-between gap-3"
+              className="py-2.5 first:pt-2.5 last:pb-0 flex items-center justify-between gap-3"
             >
               <div className="min-w-0">
                 <div className="text-[13px] font-medium text-ink truncate">
@@ -35,7 +40,7 @@ export function TodayNutritionLogsCard({
                 </div>
                 <div className="text-[12px] text-muted tabular-nums">
                   P {Math.round(item.protein_g)}g · C {Math.round(item.carbs_g)}g · F{' '}
-                  {Math.round(item.fat_g)}g{item.is_estimated ? ' · EST' : ''}
+                  {Math.round(item.fat_g)}g{item.is_estimated ? ' · Est' : ''}
                 </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -48,9 +53,9 @@ export function TodayNutritionLogsCard({
                   type="button"
                   onClick={() => onEditLog(item)}
                   aria-label={`Edit ${item.label}`}
-                  className="w-12 h-12 rounded-xl bg-surface border border-line flex items-center justify-center text-muted hover:text-accent transition-transform active:scale-95"
+                  className="w-9 h-9 rounded-lg bg-control border border-line flex items-center justify-center text-muted hover:text-ink hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
-                  <Edit3 className="w-3.5 h-3.5" />
+                  <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </div>
             </div>

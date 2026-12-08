@@ -23,116 +23,111 @@ export function DailyIntakeSummary({
 }) {
   const energyPct = computeMacroPercent(totals.energy_kcal, resolvedTargets.energy_kcal);
   const bars = buildMacroProgressBars(totals, resolvedTargets, customNutrients);
-  const coreBars = bars.slice(0, 3);
-  const customBars = bars.slice(3);
 
   return (
     <section className="rounded-2xl bg-surface border border-line p-4 space-y-3">
+      {/* Top Row: Title + Active Profile Pill on left, 36px + Log secondary button on right */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Flame className="w-4 h-4 text-danger shrink-0" />
-          <span className="text-[13px] font-semibold text-muted">
+          <Flame className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+          <h2 className="text-[14px] font-semibold text-ink shrink-0">
             Today&apos;s Intake
-          </span>
+          </h2>
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label={`Edit macro profile: ${resolvedTargets.profileName ?? 'Default'}`}
+            className="inline-flex items-center gap-1.5 h-6 px-2 rounded-md bg-control border border-line hover:border-line-strong text-[11px] font-medium text-muted hover:text-ink transition-colors truncate max-w-[132px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {resolvedTargets.profileName && (
+              <span
+                aria-hidden="true"
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{
+                  backgroundColor: accentColorVar(resolvedTargets.profileColor),
+                }}
+              />
+            )}
+            <span className="truncate">
+              {resolvedTargets.profileName ?? 'Default'}
+            </span>
+          </button>
         </div>
-        <span className="text-[12px] font-medium text-positive shrink-0 tabular-nums">
-          Target{' '}
-          <UnitDisplay
-            type="energy"
-            value={resolvedTargets.energy_kcal}
-            className="text-[12px]"
-          />
-        </span>
-      </div>
-
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          className="min-h-12 px-3.5 rounded-xl bg-canvas border border-line text-[12px] font-medium hover:border-line-strong transition-transform active:scale-95"
-          style={{
-            color: resolvedTargets.profileName
-              ? accentColorVar(resolvedTargets.profileColor)
-              : 'var(--text-muted)',
-          }}
-        >
-          {resolvedTargets.profileName ?? 'Default Targets'} · Edit
-        </button>
 
         <button
           type="button"
           onClick={onOpenQuickLog}
-          className="min-h-12 px-3.5 rounded-xl bg-danger/15 border border-danger/40 text-danger text-[13px] font-medium inline-flex items-center gap-1.5 transition-transform active:scale-95"
+          aria-label="Quick log macros"
+          className="h-9 px-3 rounded-xl bg-control border border-line hover:border-line-strong text-ink text-[12px] font-semibold inline-flex items-center gap-1 shrink-0 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
           <span>Log</span>
         </button>
       </div>
 
-      <div className="flex items-baseline justify-between">
-        <UnitDisplay
-          type="energy"
-          value={totals.energy_kcal}
-          primaryClassName="text-2xl font-semibold text-ink tabular-nums"
-          secondaryClassName="text-sm text-muted tabular-nums"
-        />
-        <span className="text-[13px] font-medium text-muted tabular-nums">{energyPct}%</span>
-      </div>
+      {/* Energy Progress */}
+      <div className="space-y-2">
+        <div className="flex items-baseline justify-between gap-2">
+          <UnitDisplay
+            type="energy"
+            value={totals.energy_kcal}
+            primaryClassName="text-[24px] font-semibold leading-none text-ink tabular-nums"
+            secondaryClassName="text-[13px] text-muted tabular-nums"
+          />
+          <div className="flex items-baseline gap-1.5 text-[12px] text-muted tabular-nums shrink-0">
+            <span>/</span>
+            <UnitDisplay
+              type="energy"
+              value={resolvedTargets.energy_kcal}
+              primaryClassName="text-[12px] font-medium text-muted tabular-nums"
+              secondaryClassName="hidden"
+            />
+            <span className="text-ink font-semibold">· {energyPct}%</span>
+          </div>
+        </div>
 
-      <div className="h-1.5 rounded-full bg-canvas overflow-hidden border border-line">
-        <div
-          className="h-full rounded-full transition-all duration-300"
-          style={{ width: `${energyPct}%`, backgroundColor: 'var(--tone-sage)' }}
-        />
-      </div>
-
-      <div className="grid grid-cols-3 gap-2">
-        {coreBars.map((m) => (
+        <div className="h-1.5 rounded-full bg-control overflow-hidden">
           <div
-            key={m.key}
-            className="rounded-xl bg-canvas border border-line p-2.5 space-y-1.5"
-          >
-            <div className="flex items-center justify-between text-[11px] font-medium">
-              <span style={{ color: m.color }}>{m.label}</span>
-              <span className="text-muted tabular-nums">{m.pct}%</span>
+            className="h-full rounded-full transition-[width] duration-300"
+            style={{ width: `${energyPct}%`, backgroundColor: 'var(--tone-sage)' }}
+          />
+        </div>
+      </div>
+
+      {/* Clean Flat Macro Grid (Protein, Carbs, Fat, Fibre / Custom) */}
+      <div
+        className={`grid gap-x-4 gap-y-3 pt-3 border-t border-line ${
+          bars.length === 3 ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'
+        }`}
+      >
+        {bars.map((m) => (
+          <div key={m.key} className="space-y-1.5 min-w-0">
+            <div className="flex items-center justify-between gap-1 text-[12px]">
+              <span className="inline-flex items-center gap-1.5 text-muted font-medium truncate">
+                <span
+                  aria-hidden="true"
+                  className="w-1.5 h-1.5 rounded-full shrink-0"
+                  style={{ backgroundColor: m.color }}
+                />
+                <span className="truncate">{m.label}</span>
+              </span>
+              <span className="text-ink font-semibold tabular-nums shrink-0">
+                {Math.round(m.val)}
+                <span className="text-muted font-normal">
+                  /{Math.round(m.target)}
+                  {m.unit}
+                </span>
+              </span>
             </div>
-            <div className="text-[13px] font-semibold text-ink tabular-nums">
-              {Math.round(m.val)}/{Math.round(m.target)}g
-            </div>
-            <div className="h-1 rounded-full bg-surface overflow-hidden">
+            <div className="h-1.5 rounded-full bg-control overflow-hidden">
               <div
-                className="h-full rounded-full transition-all"
+                className="h-full rounded-full transition-[width] duration-300"
                 style={{ width: `${m.pct}%`, backgroundColor: m.color }}
               />
             </div>
           </div>
         ))}
       </div>
-
-      {customBars.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-0.5">
-          {customBars.map((def) => (
-            <div
-              key={def.key}
-              className="rounded-xl bg-canvas border border-line px-2.5 py-2 space-y-1"
-            >
-              <div className="flex items-center justify-between text-[11px] font-medium">
-                <span className="text-muted truncate">{def.label}</span>
-                <span className="text-ink tabular-nums">
-                  {Math.round(def.val)}/{Math.round(def.target)}
-                  {def.unit}
-                </span>
-              </div>
-              <div className="h-1 rounded-full bg-surface overflow-hidden">
-                <div
-                  className="h-full rounded-full"
-                  style={{ width: `${def.pct}%`, backgroundColor: def.color }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
     </section>
   );
 }
