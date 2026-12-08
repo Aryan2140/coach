@@ -462,3 +462,211 @@ export function buildAdherenceSeries(
 
   return points;
 }
+
+export interface TodayLogMacroSnapshot {
+  id: string;
+  label: string;
+  energy_kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  micros: Record<string, number>;
+}
+
+export interface TodayLogAdjustment {
+  before: TodayLogMacroSnapshot;
+  after: TodayLogMacroSnapshot;
+  updatedLog: NutritionLog;
+}
+
+function applyDeltaToMicros(
+  base: Record<string, number> | null | undefined,
+  prevMicros: Record<string, number> | null | undefined,
+  nextMicros: Record<string, number> | null | undefined,
+  scale: number
+): Record<string, number> {
+  const result: Record<string, number> = {};
+  const keys = new Set([
+    ...Object.keys(base ?? {}),
+    ...Object.keys(prevMicros ?? {}),
+    ...Object.keys(nextMicros ?? {}),
+  ]);
+  for (const k of keys) {
+    const baseVal = Number(base?.[k]) || 0;
+    const delta = ((Number(nextMicros?.[k]) || 0) - (Number(prevMicros?.[k]) || 0)) * scale;
+    const nextVal = Math.max(0, round2(baseVal + delta));
+    if (nextVal > 0) {
+      result[k] = nextVal;
+    }
+  }
+  return result;
+}
+
+function snapshotsDiffer(a: TodayLogMacroSnapshot, b: TodayLogMacroSnapshot): boolean {
+  if (
+    Math.abs(a.energy_kcal - b.energy_kcal) > 0.005 ||
+    Math.abs(a.protein_g - b.protein_g) > 0.005 ||
+    Math.abs(a.carbs_g - b.carbs_g) > 0.005 ||
+    Math.abs(a.fat_g - b.fat_g) > 0.005
+  ) {
+    return true;
+  }
+  const keys = new Set([...Object.keys(a.micros), ...Object.keys(b.micros)]);
+  for (const k of keys) {
+    if (Math.abs((a.micros[k] ?? 0) - (b.micros[k] ?? 0)) > 0.005) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function computeTodayLogAdjustmentsForFoodEdit(input: {
+  prevFood: FoodItem;
+  nextFood: FoodItem;
+  todayLogs: NutritionLog[];
+  mealIngredients: MealIngredient[];
+}): TodayLogAdjustment[] {
+  const { prevFood, nextFood, todayLogs, mealIngredients } = input;
+  const dKcal = (Number(nextFood.energy_kcal) || 0) - (Number(prevFood.energy_kcal) || 0);
+  const dProtein = (Number(nextFood.protein_g) || 0) - (Number(prevFood.protein_g) || 0);
+  const dCarbs = (Number(nextFood.carbs_g) || 0) - (Number(prevFood.carbs_g) || 0);
+  const dFat = (Number(nextFood.fat_g) || 0) - (Number(prevFood.fat_g) || 0);
+
+  const qtyByMealId = new Map<string, number>();
+  for (const mi of mealIngredients) {
+    if (mi.food_item_id !== nextFood.id) continue;
+    qtyByMealId.set(
+      mi.meal_id,
+      (qtyByMealId.get(mi.meal_id) ?? 0) + (Number(mi.quantity) || 1)
+    );
+  }
+
+  const adjustments: TodayLogAdjustment[] = [];
+  for (const log of todayLogs) {
+    const servings = Number(log.servings) || 1;
+    let affectedQty = 0;
+    if (log.food_item_id === nextFood.id) {
+      affectedQty = servings;
+    } else if (log.meal_id && qtyByMealId.has(log.meal_id)) {
+      affectedQty = (qtyByMealId.get(log.meal_id) ?? 0) * servings;
+    }
+    if (affectedQty <= 0) continue;
+
+    const before: TodayLogMacroSnapshot = {
+      id: log.id,
+      label: log.label,
+      energy_kcal: round2(Number(log.energy_kcal) || 0),
+      protein_g: round2(Number(log.protein_g) || 0),
+      carbs_g: round2(Number(log.carbs_g) || 0),
+      fat_g: round2(Number(log.fat_g) || 0),
+      micros: { ...(log.micros ?? {}) },
+    };
+
+    const nextEnergy = Math.max(0, round2(before.energy_kcal + dKcal * affectedQty));
+    const nextProtein = Math.max(0, round2(before.protein_g + dProtein * affectedQty));
+    const nextCarbs = Math.max(0, round2(before.carbs_g + dCarbs * affectedQty));
+    const nextFat = Math.max(0, round2(before.fat_g + dFat * affectedQty));
+    const nextMicros = applyDeltaToMicros(
+      before.micros,
+      prevFood.micros,
+      nextFood.micros,
+      affectedQty
+    );
+
+    const after: TodayLogMacroSnapshot = {
+      id: log.id,
+      label: log.label,
+      energy_kcal: nextEnergy,
+      protein_g: nextProtein,
+      carbs_g: nextCarbs,
+      fat_g: nextFat,
+      micros: nextMicros,
+    };
+
+    if (!snapshotsDiffer(before, after)) continue;
+
+    adjustments.push({
+      before,
+      after,
+      updatedLog: {
+        ...log,
+        energy_kcal: after.energy_kcal,
+        protein_g: after.protein_g,
+        carbs_g: after.carbs_g,
+        fat_g: after.fat_g,
+        micros: after.micros,
+      },
+    });
+  }
+
+  return adjustments;
+}
+
+export function computeTodayLogAdjustmentsForMealEdit(input: {
+  mealId: string;
+  nextMealName: string;
+  prevTotals: MacroTotals;
+  nextTotals: MacroTotals;
+  todayLogs: NutritionLog[];
+}): TodayLogAdjustment[] {
+  const { mealId, nextMealName, prevTotals, nextTotals, todayLogs } = input;
+  const dKcal = nextTotals.energy_kcal - prevTotals.energy_kcal;
+  const dProtein = nextTotals.protein_g - prevTotals.protein_g;
+  const dCarbs = nextTotals.carbs_g - prevTotals.carbs_g;
+  const dFat = nextTotals.fat_g - prevTotals.fat_g;
+
+  const adjustments: TodayLogAdjustment[] = [];
+  for (const log of todayLogs) {
+    if (log.meal_id !== mealId) continue;
+    const servings = Number(log.servings) || 1;
+
+    const before: TodayLogMacroSnapshot = {
+      id: log.id,
+      label: log.label,
+      energy_kcal: round2(Number(log.energy_kcal) || 0),
+      protein_g: round2(Number(log.protein_g) || 0),
+      carbs_g: round2(Number(log.carbs_g) || 0),
+      fat_g: round2(Number(log.fat_g) || 0),
+      micros: { ...(log.micros ?? {}) },
+    };
+
+    const nextEnergy = Math.max(0, round2(before.energy_kcal + dKcal * servings));
+    const nextProtein = Math.max(0, round2(before.protein_g + dProtein * servings));
+    const nextCarbs = Math.max(0, round2(before.carbs_g + dCarbs * servings));
+    const nextFat = Math.max(0, round2(before.fat_g + dFat * servings));
+    const nextMicros = applyDeltaToMicros(
+      before.micros,
+      prevTotals.micros,
+      nextTotals.micros,
+      servings
+    );
+
+    const after: TodayLogMacroSnapshot = {
+      id: log.id,
+      label: nextMealName.trim() || log.label,
+      energy_kcal: nextEnergy,
+      protein_g: nextProtein,
+      carbs_g: nextCarbs,
+      fat_g: nextFat,
+      micros: nextMicros,
+    };
+
+    if (!snapshotsDiffer(before, after)) continue;
+
+    adjustments.push({
+      before,
+      after,
+      updatedLog: {
+        ...log,
+        label: after.label,
+        energy_kcal: after.energy_kcal,
+        protein_g: after.protein_g,
+        carbs_g: after.carbs_g,
+        fat_g: after.fat_g,
+        micros: after.micros,
+      },
+    });
+  }
+
+  return adjustments;
+}

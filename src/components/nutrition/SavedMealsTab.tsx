@@ -43,7 +43,7 @@ export function SavedMealsTab({
     <section className="rounded-2xl bg-surface border border-line p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[13px] font-semibold text-muted">
-          Saved Meals ({mealsWithMeta.length})
+          Saved Meals
         </span>
         <div className="flex items-center gap-2">
           <OverflowMenu

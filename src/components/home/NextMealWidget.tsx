@@ -32,7 +32,7 @@ export function NextMealWidget({
 }) {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const dragX = useMotionValue(0);
-  const bgOpacity = useTransform(dragX, [0, 180], [0.15, 0.85]);
+  const bgOpacity = useTransform(dragX, [0, 140], [0.15, 0.9]);
 
   return (
     <section
@@ -87,7 +87,7 @@ export function NextMealWidget({
             style={{ x: dragX }}
             onDragEnd={(_, info) => {
               const width = cardRef.current?.offsetWidth ?? 300;
-              if (info.offset.x >= width * 0.85) {
+              if (info.offset.x >= width * 0.70) {
                 animate(dragX, 0, { type: 'spring', stiffness: 450, damping: 34 });
                 onCompleteMeal(nextMeal);
               } else {

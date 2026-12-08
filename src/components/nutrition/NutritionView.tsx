@@ -3,9 +3,10 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
+  Apple,
   Calendar,
   Clock,
-  Package,
+  RotateCcw,
   Settings,
   Share2,
   SlidersHorizontal,
@@ -34,12 +35,16 @@ import { useQuickActions } from '@/components/providers/QuickActionProvider';
 import { AppShell } from '@/components/shell/AppShell';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { OverflowMenu } from '@/components/ui/OverflowMenu';
+import { UnitDisplay } from '@/components/ui/UnitDisplay';
 import {
   aggregateDailyNutrition,
   computeMealTotals,
+  computeTodayLogAdjustmentsForFoodEdit,
+  computeTodayLogAdjustmentsForMealEdit,
   getResolvedMacroTargets,
   getScheduledMealsForDate,
   type ScheduledMealItem,
+  type TodayLogAdjustment,
 } from '@/lib/nutrition';
 import {
   detectStalledExercises,
@@ -51,6 +56,7 @@ import {
   deleteMeal,
   deleteNutritionLog,
   logScheduledMeal,
+  updateNutritionLog,
 } from '@/lib/nutritionMutations';
 import { getTodayIsoDate } from '@/lib/schedule';
 import { createClient } from '@/lib/supabase/client';
@@ -96,6 +102,11 @@ export function NutritionView() {
   const [endPromptDismissed, setEndPromptDismissed] = useState(false);
   const [stallDismissed, setStallDismissed] = useState(false);
   const [applyingStall, setApplyingStall] = useState(false);
+  const [pendingMacroSync, setPendingMacroSync] = useState<{
+    sourceName: string;
+    adjustments: TodayLogAdjustment[];
+    reverting: boolean;
+  } | null>(null);
   const [shareState, setShareState] = useState<{
     open: boolean;
     tab: 'import' | 'export' | 'ai';
@@ -306,6 +317,78 @@ export function NutritionView() {
     }
   };
 
+  const applyTodayAdjustments = async (
+    sourceName: string,
+    adjustments: TodayLogAdjustment[]
+  ) => {
+    if (adjustments.length === 0) return;
+
+    for (const adj of adjustments) {
+      upsertNutritionLog(adj.updatedLog);
+    }
+    setPendingMacroSync({ sourceName, adjustments, reverting: false });
+
+    try {
+      const supabase = createClient();
+      await Promise.all(
+        adjustments.map((adj) =>
+          updateNutritionLog(supabase, userId, adj.updatedLog.id, {
+            label: adj.after.label,
+            energy_kcal: adj.after.energy_kcal,
+            protein_g: adj.after.protein_g,
+            carbs_g: adj.after.carbs_g,
+            fat_g: adj.after.fat_g,
+            micros: adj.after.micros,
+          })
+        )
+      );
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Failed to sync updated macros.'
+      );
+    }
+  };
+
+  const handleRevertTodayAdjustments = async () => {
+    if (!pendingMacroSync || pendingMacroSync.reverting) return;
+    const { adjustments } = pendingMacroSync;
+    setPendingMacroSync((prev) => (prev ? { ...prev, reverting: true } : null));
+
+    for (const adj of adjustments) {
+      upsertNutritionLog({
+        ...adj.updatedLog,
+        label: adj.before.label,
+        energy_kcal: adj.before.energy_kcal,
+        protein_g: adj.before.protein_g,
+        carbs_g: adj.before.carbs_g,
+        fat_g: adj.before.fat_g,
+        micros: adj.before.micros,
+      });
+    }
+
+    try {
+      const supabase = createClient();
+      await Promise.all(
+        adjustments.map((adj) =>
+          updateNutritionLog(supabase, userId, adj.updatedLog.id, {
+            label: adj.before.label,
+            energy_kcal: adj.before.energy_kcal,
+            protein_g: adj.before.protein_g,
+            carbs_g: adj.before.carbs_g,
+            fat_g: adj.before.fat_g,
+            micros: adj.before.micros,
+          })
+        )
+      );
+      setPendingMacroSync(null);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Failed to revert to old macros.'
+      );
+      setPendingMacroSync((prev) => (prev ? { ...prev, reverting: false } : null));
+    }
+  };
+
   return (
     <AppShell
       title="Nutrition"
@@ -479,8 +562,8 @@ export function NutritionView() {
               {(
                 [
                   { id: 'today', label: 'Today', icon: Clock },
-                  { id: 'meals', label: `Meals (${meals.length})`, icon: Utensils },
-                  { id: 'ingredients', label: `Items (${foodItems.length})`, icon: Package },
+                  { id: 'meals', label: 'Meals', icon: Utensils },
+                  { id: 'ingredients', label: 'Ingredients', icon: Apple },
                 ] as const
               ).map((t) => {
                 const Icon = t.icon;
@@ -581,9 +664,20 @@ export function NutritionView() {
             setEditingFood(null);
           }}
           onSaved={(saved) => {
+            const prevFood = editingFood ?? foodById.get(saved.id) ?? null;
             upsertFoodItem(saved);
             setFoodModalOpen(false);
             setEditingFood(null);
+
+            if (prevFood) {
+              const adjustments = computeTodayLogAdjustmentsForFoodEdit({
+                prevFood,
+                nextFood: saved,
+                todayLogs,
+                mealIngredients,
+              });
+              void applyTodayAdjustments(saved.name, adjustments);
+            }
           }}
         />
       )}
@@ -610,12 +704,118 @@ export function NutritionView() {
             setFoodModalOpen(true);
           }}
           onSaved={({ meal, ingredients, schedule }) => {
+            const prevMeta = editingMeal
+              ? allMealsWithMeta.find((m) => m.meal.id === editingMeal.id)
+              : null;
+            const nextResolved = ingredients
+              .map((i) => ({
+                quantity: Number(i.quantity) || 1,
+                foodItem: foodById.get(i.food_item_id)!,
+              }))
+              .filter((r) => Boolean(r.foodItem));
+            const nextTotals = computeMealTotals(nextResolved);
+
             upsertMeal(meal, ingredients, schedule);
             setMealModalOpen(false);
             setEditingMeal(null);
+
+            if (prevMeta) {
+              const adjustments = computeTodayLogAdjustmentsForMealEdit({
+                mealId: meal.id,
+                nextMealName: meal.name,
+                prevTotals: prevMeta.totals,
+                nextTotals,
+                todayLogs,
+              });
+              void applyTodayAdjustments(meal.name, adjustments);
+            }
           }}
         />
       )}
+
+      <ModalSheet
+        isOpen={Boolean(pendingMacroSync)}
+        onClose={() => setPendingMacroSync(null)}
+        title="Today's Macros Adjusted"
+        subtitle={
+          pendingMacroSync
+            ? `${pendingMacroSync.sourceName} is already logged today`
+            : undefined
+        }
+        icon={<RotateCcw className="w-4 h-4 text-accent shrink-0" />}
+        closeLabel="Keep adjusted macros"
+      >
+        {pendingMacroSync && (
+          <div className="space-y-4">
+            <p className="text-[13px] text-muted">
+              Updated today&apos;s logged totals to match your saved changes. Want to keep the new totals or revert back to what was already logged?
+            </p>
+
+            <div className="space-y-2">
+              {pendingMacroSync.adjustments.map((adj) => (
+                <div
+                  key={adj.before.id}
+                  className="rounded-xl bg-control border border-line p-3 space-y-1.5 tabular-nums"
+                >
+                  <div className="text-[13px] font-semibold text-ink truncate">
+                    {adj.after.label}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[12px] text-muted">
+                    <span>Old logged</span>
+                    <span>
+                      <UnitDisplay
+                        type="energy"
+                        value={adj.before.energy_kcal}
+                        primaryClassName="font-medium text-muted tabular-nums"
+                        secondaryClassName="hidden"
+                      />{' '}
+                      · P {Math.round(adj.before.protein_g)}g · C{' '}
+                      {Math.round(adj.before.carbs_g)}g · F{' '}
+                      {Math.round(adj.before.fat_g)}g
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[12px] text-ink">
+                    <span className="text-accent font-medium">Adjusted</span>
+                    <span className="font-semibold">
+                      <UnitDisplay
+                        type="energy"
+                        value={adj.after.energy_kcal}
+                        primaryClassName="font-semibold text-ink tabular-nums"
+                        secondaryClassName="hidden"
+                      />{' '}
+                      · P {Math.round(adj.after.protein_g)}g · C{' '}
+                      {Math.round(adj.after.carbs_g)}g · F{' '}
+                      {Math.round(adj.after.fat_g)}g
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={pendingMacroSync.reverting}
+                onClick={() => void handleRevertTodayAdjustments()}
+                className="h-12 px-3 rounded-xl bg-control border border-line hover:border-line-strong text-ink text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-60"
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>
+                  {pendingMacroSync.reverting ? 'Reverting…' : 'Keep Old Macros'}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={pendingMacroSync.reverting}
+                onClick={() => setPendingMacroSync(null)}
+                className="h-12 px-3 rounded-xl bg-accent text-on-accent text-[13px] font-semibold hover:brightness-105 transition-transform active:scale-[0.98] disabled:opacity-60"
+              >
+                Keep Adjusted
+              </button>
+            </div>
+          </div>
+        )}
+      </ModalSheet>
 
       {editingLog && (
         <EditNutritionLogModal

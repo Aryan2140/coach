@@ -57,6 +57,10 @@ import { getLocalDayOfWeek, isSplitScheduledOnDate } from '../src/lib/schedule.t
 import { normalizeThemeId } from '../src/lib/themes.ts';
 import { isMigrationSchemaError, normalizeUserPreferencesRow } from '../src/lib/appSessionLoader.ts';
 import { computeMacroPercent } from '../src/lib/macroHelpers.ts';
+import {
+  computeTodayLogAdjustmentsForFoodEdit,
+  computeTodayLogAdjustmentsForMealEdit,
+} from '../src/lib/nutrition.ts';
 
 test('auth-helpers validates and normalizes usernames strictly', () => {
   assert.equal(USERNAME_MIN_LENGTH, 3);
@@ -599,4 +603,91 @@ test('themes and session migration fallbacks handle missing color_mode or stone_
   assert.equal(computeMacroPercent(250, 200), 100);
   assert.equal(computeMacroPercent(250, 200, false), 125);
 });
+
+test('nutrition: ingredient and meal edits adjust today logs and preserve exact revert snapshots', () => {
+  const prevFood = {
+    id: 'food-oats',
+    user_id: 'u1',
+    name: 'Oats',
+    brand: null,
+    serving_size: 100,
+    serving_unit: 'g',
+    energy_kcal: 380,
+    protein_g: 13,
+    carbs_g: 66,
+    fat_g: 7,
+    micros: { fibre: 10 },
+    is_archived: false,
+    created_at: '',
+    updated_at: '',
+  };
+  const nextFood = {
+    ...prevFood,
+    energy_kcal: 400,
+    protein_g: 15,
+    carbs_g: 68,
+    fat_g: 8,
+    micros: { fibre: 12 },
+  };
+  const mealIngredients = [
+    {
+      id: 'mi-1',
+      user_id: 'u1',
+      meal_id: 'meal-breakfast',
+      food_item_id: 'food-oats',
+      quantity: 1.5,
+      sort_order: 0,
+      created_at: '',
+    },
+  ];
+  const todayLogs = [
+    {
+      id: 'log-1',
+      user_id: 'u1',
+      logged_date: '2026-12-08',
+      logged_at: '2026-12-08T08:00:00Z',
+      entry_type: 'meal_log',
+      meal_id: 'meal-breakfast',
+      food_item_id: null,
+      label: 'Morning Oats',
+      servings: 1,
+      energy_kcal: 600,
+      protein_g: 30,
+      carbs_g: 99,
+      fat_g: 12,
+      micros: { fibre: 15 },
+      is_estimated: false,
+      notes: null,
+      created_at: '',
+    },
+  ];
+
+  const foodAdjustments = computeTodayLogAdjustmentsForFoodEdit({
+    prevFood,
+    nextFood,
+    todayLogs,
+    mealIngredients,
+  });
+  assert.equal(foodAdjustments.length, 1);
+  assert.equal(foodAdjustments[0].before.energy_kcal, 600);
+  assert.equal(foodAdjustments[0].after.energy_kcal, 630);
+  assert.equal(foodAdjustments[0].after.protein_g, 33);
+  assert.equal(foodAdjustments[0].after.carbs_g, 102);
+  assert.equal(foodAdjustments[0].after.fat_g, 13.5);
+  assert.equal(foodAdjustments[0].after.micros.fibre, 18);
+
+  const mealAdjustments = computeTodayLogAdjustmentsForMealEdit({
+    mealId: 'meal-breakfast',
+    nextMealName: 'Morning Oats Bowl',
+    prevTotals: { energy_kcal: 600, protein_g: 30, carbs_g: 99, fat_g: 12, micros: { fibre: 15 } },
+    nextTotals: { energy_kcal: 550, protein_g: 28, carbs_g: 90, fat_g: 10, micros: { fibre: 13 } },
+    todayLogs,
+  });
+  assert.equal(mealAdjustments.length, 1);
+  assert.equal(mealAdjustments[0].before.label, 'Morning Oats');
+  assert.equal(mealAdjustments[0].after.label, 'Morning Oats Bowl');
+  assert.equal(mealAdjustments[0].after.energy_kcal, 550);
+  assert.equal(mealAdjustments[0].after.protein_g, 28);
+});
+
 

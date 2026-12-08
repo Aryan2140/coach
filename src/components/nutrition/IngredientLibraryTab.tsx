@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Edit3, Package, Plus, Search, Share2, Trash2 } from 'lucide-react';
+import { Apple, Edit3, Plus, Search, Share2, Trash2 } from 'lucide-react';
 import { OverflowMenu } from '@/components/ui/OverflowMenu';
 import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
@@ -35,8 +35,8 @@ export function IngredientLibraryTab({
   return (
     <section className="rounded-2xl bg-surface border border-line p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] font-semibold text-ink tabular-nums">
-          Ingredients ({foodItems.length})
+        <span className="text-[13px] font-semibold text-ink">
+          Ingredients
         </span>
         <div className="flex items-center gap-2">
           <OverflowMenu
@@ -53,10 +53,10 @@ export function IngredientLibraryTab({
           <button
             type="button"
             onClick={onNewIngredient}
-            className="h-12 px-3.5 rounded-xl bg-accent text-on-accent text-[13px] font-semibold inline-flex items-center gap-1.5"
+            className="h-10 px-3.5 rounded-xl bg-accent text-on-accent text-[13px] font-semibold inline-flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
-            <span>Add Item</span>
+            <span>Add Ingredient</span>
           </button>
         </div>
       </div>
@@ -69,8 +69,8 @@ export function IngredientLibraryTab({
             aria-label="Search ingredients"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search saved food items…"
-            className="w-full h-12 pl-10 pr-3 rounded-xl bg-elevated border border-line text-[13px] text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent"
+            placeholder="Search saved ingredients…"
+            className="w-full h-11 pl-10 pr-3 rounded-xl bg-elevated border border-line text-[13px] text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent"
           />
         </div>
       )}
@@ -78,11 +78,11 @@ export function IngredientLibraryTab({
       {foodItems.length === 0 ? (
         <SmartEmptyState
           compact
-          icon={<Package className="w-4 h-4" />}
-          title="No items yet"
+          icon={<Apple className="w-4 h-4" />}
+          title="No ingredients yet"
           actions={[
             {
-              label: 'Add Item',
+              label: 'Add Ingredient',
               variant: 'primary',
               icon: <Plus className="w-4 h-4" />,
               onClick: onNewIngredient,

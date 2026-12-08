@@ -20,11 +20,11 @@ interface NavTab {
 
 const LEFT_TABS: NavTab[] = [
   { href: '/', label: 'Home', icon: Home },
-  { href: '/cardio', label: 'Cardio', icon: Activity, isCardio: true },
+  { href: '/nutrition', label: 'Nutrition', icon: Utensils },
 ];
 
 const RIGHT_TABS: NavTab[] = [
-  { href: '/nutrition', label: 'Nutrition', icon: Utensils },
+  { href: '/cardio', label: 'Cardio', icon: Activity, isCardio: true },
   { href: '/progress', label: 'Progress', icon: LineChart },
 ];
 
@@ -228,7 +228,7 @@ export function BottomNav() {
             href="/workout"
             aria-label="Workout"
             aria-current={workoutActive ? 'page' : undefined}
-            className="relative flex flex-col items-center justify-center -mt-2.5 min-w-[64px] min-h-[56px]"
+            className="relative flex flex-col items-center justify-center -mt-2 min-w-[64px] min-h-[56px]"
           >
             <motion.div
               whileTap={
@@ -278,13 +278,6 @@ export function BottomNav() {
                 />
               </div>
             </motion.div>
-            <span
-              className={`text-[10px] font-semibold tracking-tight mt-0.5 ${
-                workoutActive ? 'text-accent' : 'text-muted'
-              }`}
-            >
-              Workout
-            </span>
           </Link>
         </div>
 

@@ -308,8 +308,8 @@ export function HomeView() {
       }
       rightSlot={
         <Link
-          href="/settings"
-          aria-label="Settings"
+          href="/settings?section=themes"
+          aria-label="Theme Settings"
           className="w-9 h-9 min-w-9 min-h-9 rounded-xl bg-control border border-line flex items-center justify-center text-muted hover:text-ink hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <Settings className="w-4 h-4" aria-hidden="true" />

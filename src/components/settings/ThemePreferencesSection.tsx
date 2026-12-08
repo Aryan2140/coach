@@ -35,9 +35,15 @@ function ThemeCard({
       : p.displayStyle === 'mono'
       ? 'var(--font-plex-mono), monospace'
       : p.displayStyle === 'serif'
-      ? 'var(--font-newsreader), serif'
+      ? theme.id === 'linen' || theme.id === 'espresso'
+        ? 'var(--font-lora), serif'
+        : 'var(--font-newsreader), serif'
       : theme.id === 'chalk'
       ? 'var(--font-space-grotesk), sans-serif'
+      : theme.id === 'matcha' || theme.id === 'lavender'
+      ? 'var(--font-plus-jakarta), sans-serif'
+      : theme.id === 'honey' || theme.id === 'sunrise'
+      ? 'var(--font-outfit), sans-serif'
       : 'var(--font-inter), sans-serif';
 
   return (

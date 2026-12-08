@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { PackagePlus } from 'lucide-react';
+import { Apple } from 'lucide-react';
 import { MacroInputsGrid } from '@/components/nutrition/MacroInputsGrid';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
@@ -99,7 +99,7 @@ export function FoodItemModal({
       isOpen={isOpen}
       onClose={onClose}
       title={editingItem ? 'Edit Ingredient' : 'New Ingredient'}
-      icon={<PackagePlus className="w-4 h-4 text-accent shrink-0" />}
+      icon={<Apple className="w-4 h-4 text-accent shrink-0" />}
     >
       <form onSubmit={handleSubmit} className="space-y-3">
         {error && (
