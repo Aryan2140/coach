@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Check, Flame, Layers, Palette, Scale, User } from 'lucide-react';
 import { NutritionSettingsPanel } from '@/components/nutrition/NutritionSettingsPanel';
 import { useAppData } from '@/components/providers/AppDataProvider';
@@ -15,8 +16,16 @@ import { SplitBuilderModal } from '@/components/workout/SplitBuilderModal';
 import type { Split } from '@/types/database';
 
 type SettingsTab = 'units' | 'themes' | 'nutrition' | 'splits' | 'account';
+const VALID_SETTINGS_TABS = new Set<SettingsTab>([
+  'units',
+  'themes',
+  'nutrition',
+  'splits',
+  'account',
+]);
 
 export function SettingsView() {
+  const searchParams = useSearchParams();
   const { isSaving, saveError } = usePreferences();
   const {
     splits,
@@ -27,7 +36,22 @@ export function SettingsView() {
     addExercises,
   } = useAppData();
 
-  const [activeTab, setActiveTab] = useState<SettingsTab>('units');
+  const sectionParam = searchParams.get('section') as SettingsTab | null;
+  const initialTab: SettingsTab =
+    sectionParam && VALID_SETTINGS_TABS.has(sectionParam)
+      ? sectionParam
+      : 'units';
+
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  const [lastSectionParam, setLastSectionParam] = useState<string | null>(
+    sectionParam
+  );
+  if (sectionParam !== lastSectionParam) {
+    setLastSectionParam(sectionParam);
+    if (sectionParam && VALID_SETTINGS_TABS.has(sectionParam)) {
+      setActiveTab(sectionParam);
+    }
+  }
   const [builderOpen, setBuilderOpen] = useState(false);
   const [editingSplit, setEditingSplit] = useState<Split | null>(null);
   const [shareState, setShareState] = useState<{

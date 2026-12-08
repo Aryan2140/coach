@@ -310,3 +310,46 @@ export interface NutritionLog {
   notes: string | null;
   created_at: string;
 }
+
+export type NutritionPhaseType =
+  | 'lean_bulk'
+  | 'recomp'
+  | 'cut'
+  | 'mini_cut'
+  | 'maintenance'
+  | 'maintenance_ramp'
+  | 'custom';
+
+export type NutritionPhaseStatus = 'active' | 'paused' | 'completed';
+
+export interface QueuedNextPhase {
+  name: string;
+  phase_type: NutritionPhaseType;
+  duration_weeks: number;
+  target_kcal: number;
+  target_protein_g: number;
+  target_carbs_g: number;
+  target_fat_g: number;
+}
+
+export interface NutritionPhase {
+  id: string;
+  user_id: string;
+  name: string;
+  phase_type: NutritionPhaseType;
+  start_date: string;
+  duration_weeks: number;
+  end_date: string;
+  status: NutritionPhaseStatus;
+  paused_at: string | null;
+  target_kcal: number;
+  target_protein_g: number;
+  target_carbs_g: number;
+  target_fat_g: number;
+  ramp_step_kcal: number | null;
+  ramp_target_kcal: number | null;
+  queued_next_phase: QueuedNextPhase | null;
+  is_template?: boolean;
+  created_at: string;
+}
+

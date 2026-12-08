@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Activity, SlidersHorizontal } from 'lucide-react';
+import { Activity, Calendar, SlidersHorizontal } from 'lucide-react';
 import {
   computeElapsedMs,
   computeRemainingMs,
@@ -17,6 +17,11 @@ import { MacroProgressWidget } from '@/components/home/MacroProgressWidget';
 import { NextMealWidget } from '@/components/home/NextMealWidget';
 import { RemainingMacrosCard } from '@/components/home/RemainingMacrosCard';
 import { TodaySplitWidget } from '@/components/home/TodaySplitWidget';
+import {
+  EndOfPhaseModal,
+  PhaseQuickActionSheet,
+  PhaseSetupModal,
+} from '@/components/nutrition/NutritionPhaseModals';
 import {
   useAppData,
   useWorkoutSession,
@@ -32,6 +37,7 @@ import {
   getScheduledMealsForDate,
   type ScheduledMealItem,
 } from '@/lib/nutrition';
+import { formatPhasePillText } from '@/lib/nutritionCoach';
 import {
   deleteNutritionLog,
   logScheduledMeal,
@@ -39,6 +45,7 @@ import {
 import { generateDailyPriorityGoal } from '@/lib/progressionEngine';
 import { getTodayIsoDate, isSplitScheduledOnDate } from '@/lib/schedule';
 import { createClient } from '@/lib/supabase/client';
+import { useNutritionPhase } from '@/lib/useNutritionPhase';
 import { useUndoToast } from '@/lib/useUndoToast';
 import {
   getActiveSplitQueue,
@@ -80,6 +87,22 @@ export function HomeView() {
 
   const [shareMode, setShareMode] = useState<'import' | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [phaseQuickOpen, setPhaseQuickOpen] = useState(false);
+  const [phaseSetupOpen, setPhaseSetupOpen] = useState(false);
+  const [endPhaseOpen, setEndPhaseOpen] = useState(false);
+
+  const {
+    activePhase,
+    templates: phaseTemplates,
+    progress: phaseProgress,
+    busy: phaseBusy,
+    todayIso: phaseTodayIso,
+    startPhase,
+    togglePausePhase,
+    extendPhaseWeeks,
+    updatePhaseTargets,
+    startQueuedPhase,
+  } = useNutritionPhase(userId);
 
   const todayIso = getTodayIsoDate();
 
@@ -294,6 +317,31 @@ export function HomeView() {
         </Link>
       }
     >
+      {activePhase && (
+        <div className="mb-2 flex items-center">
+          <button
+            type="button"
+            onClick={() => {
+              if (phaseProgress?.isEnded) {
+                setEndPhaseOpen(true);
+              } else {
+                setPhaseQuickOpen(true);
+              }
+            }}
+            className={`min-h-[36px] max-w-full px-3 py-1 rounded-full bg-surface border text-[12px] font-medium inline-flex items-center gap-1.5 tabular-nums transition-colors truncate ${
+              phaseProgress?.isEnded
+                ? 'border-accent/50 text-ink'
+                : 'border-line hover:border-line-strong text-ink'
+            }`}
+          >
+            <Calendar className="w-3.5 h-3.5 text-accent shrink-0" />
+            <span className="truncate">
+              {formatPhasePillText(activePhase, phaseTodayIso)}
+            </span>
+          </button>
+        </div>
+      )}
+
       {cardioTimer && (
         <Link
           href="/cardio"
@@ -387,6 +435,59 @@ export function HomeView() {
           }
           upsertSplit(split, rows);
           setActiveSplitOverrideId(split.id);
+        }}
+      />
+
+      <PhaseQuickActionSheet
+        isOpen={phaseQuickOpen}
+        onClose={() => setPhaseQuickOpen(false)}
+        phase={activePhase}
+        todayIso={phaseTodayIso}
+        busy={phaseBusy}
+        onTogglePause={togglePausePhase}
+        onAdjustWeeks={extendPhaseWeeks}
+        onUpdateTargets={updatePhaseTargets}
+        onSwitchPhase={() => {
+          setPhaseQuickOpen(false);
+          setPhaseSetupOpen(true);
+        }}
+        onOpenEndFlow={() => {
+          setPhaseQuickOpen(false);
+          setEndPhaseOpen(true);
+        }}
+      />
+
+      <EndOfPhaseModal
+        isOpen={endPhaseOpen}
+        onClose={() => setEndPhaseOpen(false)}
+        phase={activePhase}
+        busy={phaseBusy}
+        onExtendWeeks={async (weeks) => {
+          await extendPhaseWeeks(weeks);
+          setEndPhaseOpen(false);
+        }}
+        onSwitchToSetup={() => {
+          setEndPhaseOpen(false);
+          setPhaseSetupOpen(true);
+        }}
+        onStartRamp={async (input) => {
+          await startPhase(input);
+          setEndPhaseOpen(false);
+        }}
+        onStartQueued={async () => {
+          await startQueuedPhase();
+          setEndPhaseOpen(false);
+        }}
+      />
+
+      <PhaseSetupModal
+        isOpen={phaseSetupOpen}
+        onClose={() => setPhaseSetupOpen(false)}
+        templates={phaseTemplates}
+        busy={phaseBusy}
+        onSave={async (input) => {
+          await startPhase(input);
+          setPhaseSetupOpen(false);
         }}
       />
     </AppShell>

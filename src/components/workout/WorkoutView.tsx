@@ -1,14 +1,16 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Dumbbell, Plus, Share2 } from 'lucide-react';
+import { Dumbbell, Plus, Settings, Share2 } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
 import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
 import { useAppData, useWorkoutSession } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { useQuickActions } from '@/components/providers/QuickActionProvider';
 import { isCardioFinisherActive } from '@/lib/cardio';
+import { selectBestInRangePreFill } from '@/lib/progressionQueries';
 import { ActiveSetCard } from '@/components/workout/ActiveSetCard';
 import { ExerciseInfoModal } from '@/components/workout/ExerciseInfoModal';
 import { ExerciseLibraryModal } from '@/components/workout/ExerciseLibraryModal';
@@ -168,8 +170,19 @@ export function WorkoutView() {
     ? currentTarget.targetRepsPerSet[safeSetIdx] ?? currentSplitExercise?.rep_min ?? 8
     : currentSplitExercise?.rep_min ?? 8;
 
-  const targetWeightForThisSet =
-    currentTarget?.targetWeightKg ?? currentTarget?.previousWeightKg ?? null;
+  const preFill = useMemo(() => {
+    if (!currentSplitExercise) {
+      return { weightKg: 0, reps: 8, source: 'empty_default' as const };
+    }
+    const completedHistory = (
+      historyByExercise[currentSplitExercise.exercise_id] ?? []
+    ).filter((sess) => sess.workoutLogId !== activeWorkoutLogId);
+    return selectBestInRangePreFill(completedHistory, {
+      repMin: currentSplitExercise.rep_min,
+      repMax: currentSplitExercise.rep_max,
+      weightStepKg: Number(currentSplitExercise.weight_step_kg),
+    });
+  }, [activeWorkoutLogId, currentSplitExercise, historyByExercise]);
 
   const slotOverride = slotOverrides[currentSlotKey];
   const currentRecorded = loggedSlots[currentSlotKey];
@@ -182,9 +195,11 @@ export function WorkoutView() {
     slotOverride?.weightKg ??
     currentRecorded?.weightKg ??
     prevSetRecorded?.weightKg ??
-    targetWeightForThisSet ??
-    20;
-  const reps = slotOverride?.reps ?? currentRecorded?.reps ?? targetRepsForThisSet;
+    preFill.weightKg;
+  const reps =
+    slotOverride?.reps ??
+    currentRecorded?.reps ??
+    (safeSetIdx === 0 ? preFill.reps : targetRepsForThisSet);
   const isEstimated = slotOverride?.isEstimated ?? currentRecorded?.isEstimated ?? false;
 
   const setWeightKg = (nextWeight: number) => {
@@ -431,43 +446,41 @@ export function WorkoutView() {
       subtitle={headerSubtitle}
       lockViewport
       rightSlot={
-        activeSplit?.short_enabled ? (
-          <div
-            role="group"
-            aria-label="Session length mode"
-            className="inline-flex rounded-xl bg-surface border border-line p-1 gap-0.5"
+        <div className="flex items-center gap-1.5">
+          {activeSplit?.short_enabled && (
+            <div
+              role="group"
+              aria-label="Session length mode"
+              className="inline-flex rounded-xl bg-surface border border-line p-1 gap-0.5"
+            >
+              {(['regular', 'short'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={sessionMode === m}
+                  onClick={() => {
+                    setSessionMode(m);
+                    setSetIdx(0);
+                  }}
+                  className={`min-h-[40px] min-w-[54px] px-2 rounded-lg text-[12px] font-medium transition-colors ${
+                    sessionMode === m
+                      ? 'bg-accent text-on-accent font-semibold'
+                      : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  {m === 'regular' ? 'Regular' : 'Short'}
+                </button>
+              ))}
+            </div>
+          )}
+          <Link
+            href="/settings?section=splits"
+            aria-label="Split Settings"
+            className="w-12 h-12 min-w-12 min-h-12 rounded-xl bg-surface border border-line flex items-center justify-center text-muted hover:text-ink transition-colors"
           >
-            {(['regular', 'short'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={sessionMode === m}
-                onClick={() => {
-                  setSessionMode(m);
-                  setSetIdx(0);
-                }}
-                className={`min-h-[40px] min-w-[60px] px-2.5 rounded-lg text-[12px] font-medium transition-colors ${
-                  sessionMode === m
-                    ? 'bg-accent text-on-accent font-semibold'
-                    : 'text-muted hover:text-ink'
-                }`}
-              >
-                {m === 'regular' ? 'Regular' : 'Short'}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setEditingSplit(activeSplit);
-              setBuilderOpen(true);
-            }}
-            className="min-h-12 px-3.5 rounded-xl bg-surface border border-line text-[12px] font-medium text-ink hover:border-line-strong"
-          >
-            Splits
-          </button>
-        )
+            <Settings className="w-4 h-4" />
+          </Link>
+        </div>
       }
     >
       {!activeSplit || activeQueue.length === 0 ? (

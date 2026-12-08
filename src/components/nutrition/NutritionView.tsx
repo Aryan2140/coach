@@ -1,7 +1,16 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Clock, Package, Share2, SlidersHorizontal, Utensils } from 'lucide-react';
+import Link from 'next/link';
+import {
+  Calendar,
+  Clock,
+  Package,
+  Settings,
+  Share2,
+  SlidersHorizontal,
+  Utensils,
+} from 'lucide-react';
 import { DailyIntakeSummary } from '@/components/nutrition/DailyIntakeSummary';
 import { DailyMealExecution } from '@/components/nutrition/DailyMealExecution';
 import { EditNutritionLogModal } from '@/components/nutrition/EditNutritionLogModal';
@@ -9,6 +18,11 @@ import { FoodItemModal } from '@/components/nutrition/FoodItemModal';
 import { IngredientLibraryTab } from '@/components/nutrition/IngredientLibraryTab';
 import { MealBuilderModal } from '@/components/nutrition/MealBuilderModal';
 import { NutritionAdherenceChart } from '@/components/nutrition/NutritionAdherenceChart';
+import {
+  EndOfPhaseModal,
+  PhaseQuickActionSheet,
+  PhaseSetupModal,
+} from '@/components/nutrition/NutritionPhaseModals';
 import { NutritionSettingsPanel } from '@/components/nutrition/NutritionSettingsPanel';
 import { NutritionShareModal } from '@/components/nutrition/NutritionShareModal';
 import { OverallMacroQuickLogger } from '@/components/nutrition/OverallMacroQuickLogger';
@@ -27,6 +41,7 @@ import {
   getScheduledMealsForDate,
   type ScheduledMealItem,
 } from '@/lib/nutrition';
+import { formatPhasePillText } from '@/lib/nutritionCoach';
 import {
   deleteFoodItem,
   deleteMeal,
@@ -35,6 +50,7 @@ import {
 } from '@/lib/nutritionMutations';
 import { getTodayIsoDate } from '@/lib/schedule';
 import { createClient } from '@/lib/supabase/client';
+import { useNutritionPhase } from '@/lib/useNutritionPhase';
 import { useUndoToast } from '@/lib/useUndoToast';
 import type { FoodItem, Meal, NutritionLog } from '@/types/database';
 
@@ -67,11 +83,28 @@ export function NutritionView() {
   const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
   const [editingLog, setEditingLog] = useState<NutritionLog | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [phaseSetupOpen, setPhaseSetupOpen] = useState(false);
+  const [phaseQuickOpen, setPhaseQuickOpen] = useState(false);
+  const [endPhaseOpen, setEndPhaseOpen] = useState(false);
+  const [endPromptDismissed, setEndPromptDismissed] = useState(false);
   const [shareState, setShareState] = useState<{
     open: boolean;
     tab: 'import' | 'export' | 'ai';
     singleMealId?: string;
   }>({ open: false, tab: 'import' });
+
+  const {
+    activePhase,
+    templates: phaseTemplates,
+    progress: phaseProgress,
+    busy: phaseBusy,
+    todayIso: phaseTodayIso,
+    startPhase,
+    togglePausePhase,
+    extendPhaseWeeks,
+    updatePhaseTargets,
+    startQueuedPhase,
+  } = useNutritionPhase(userId);
 
   const { undoState, showUndo, clearUndo } = useUndoToast();
   const todayStr = getTodayIsoDate();
@@ -217,12 +250,19 @@ export function NutritionView() {
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
-            aria-label="Nutrition Settings"
-            className="min-h-12 px-3.5 rounded-xl bg-surface border border-line text-ink text-[12px] font-medium inline-flex items-center gap-1.5 hover:border-line-strong transition-transform active:scale-95"
+            aria-label="Macro Targets"
+            className="min-h-12 px-3 rounded-xl bg-surface border border-line text-ink text-[12px] font-medium inline-flex items-center gap-1.5 hover:border-line-strong transition-transform active:scale-95"
           >
             <SlidersHorizontal className="w-3.5 h-3.5 text-accent" />
             <span>Targets</span>
           </button>
+          <Link
+            href="/settings?section=nutrition"
+            aria-label="Nutrition Settings"
+            className="w-12 h-12 min-w-12 min-h-12 rounded-xl bg-surface border border-line flex items-center justify-center text-muted hover:text-ink transition-colors"
+          >
+            <Settings className="w-4 h-4" />
+          </Link>
         </div>
       }
     >
@@ -230,6 +270,76 @@ export function NutritionView() {
         {actionError && (
           <div className="rounded-xl bg-danger/10 border border-danger/35 px-3 py-2 text-[12px] text-danger">
             {actionError}
+          </div>
+        )}
+
+        {/* Active Nutrition Phase Strip */}
+        <div className="flex items-center justify-between gap-2">
+          {activePhase ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  if (phaseProgress?.isEnded) {
+                    setEndPhaseOpen(true);
+                  } else {
+                    setPhaseQuickOpen(true);
+                  }
+                }}
+                className="min-h-10 max-w-full px-3 py-1.5 rounded-full bg-surface border border-line hover:border-line-strong text-[12px] font-medium text-ink inline-flex items-center gap-1.5 tabular-nums transition-colors truncate"
+              >
+                <Calendar className="w-3.5 h-3.5 text-accent shrink-0" />
+                <span className="truncate">
+                  {formatPhasePillText(activePhase, phaseTodayIso)}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPhaseSetupOpen(true)}
+                className="min-h-10 px-3 rounded-full bg-surface border border-line hover:border-line-strong text-[12px] font-medium text-muted hover:text-ink shrink-0 transition-colors"
+              >
+                New Plan
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setPhaseSetupOpen(true)}
+              className="min-h-10 px-3.5 py-1.5 rounded-full bg-surface border border-line hover:border-line-strong text-[12px] font-medium text-ink inline-flex items-center gap-1.5 transition-colors"
+            >
+              <Calendar className="w-3.5 h-3.5 text-accent shrink-0" />
+              <span>Set Nutrition Phase</span>
+            </button>
+          )}
+        </div>
+
+        {/* End-of-Phase Prompt Banner */}
+        {activePhase && phaseProgress?.isEnded && !endPromptDismissed && (
+          <div className="rounded-2xl bg-surface border border-accent/40 p-3.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold text-ink truncate">
+                {activePhase.name} complete
+              </p>
+              <p className="text-[12px] text-muted">
+                Continue this phase, switch plans, or ramp to maintenance.
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setEndPromptDismissed(true)}
+                className="min-h-10 px-2.5 rounded-xl text-[12px] font-medium text-muted hover:text-ink"
+              >
+                Later
+              </button>
+              <button
+                type="button"
+                onClick={() => setEndPhaseOpen(true)}
+                className="min-h-10 px-3 rounded-xl bg-accent text-accent-fg text-[12px] font-semibold"
+              >
+                Next Step
+              </button>
+            </div>
           </div>
         )}
 
@@ -419,6 +529,62 @@ export function NutritionView() {
           onClose={() => setShareState({ open: false, tab: 'import' })}
         />
       )}
+
+      <PhaseSetupModal
+        isOpen={phaseSetupOpen}
+        onClose={() => setPhaseSetupOpen(false)}
+        templates={phaseTemplates}
+        busy={phaseBusy}
+        onSave={async (input) => {
+          await startPhase(input);
+          setPhaseSetupOpen(false);
+          setEndPromptDismissed(false);
+        }}
+      />
+
+      <PhaseQuickActionSheet
+        isOpen={phaseQuickOpen}
+        onClose={() => setPhaseQuickOpen(false)}
+        phase={activePhase}
+        todayIso={phaseTodayIso}
+        busy={phaseBusy}
+        onTogglePause={togglePausePhase}
+        onAdjustWeeks={extendPhaseWeeks}
+        onUpdateTargets={updatePhaseTargets}
+        onSwitchPhase={() => {
+          setPhaseQuickOpen(false);
+          setPhaseSetupOpen(true);
+        }}
+        onOpenEndFlow={() => {
+          setPhaseQuickOpen(false);
+          setEndPhaseOpen(true);
+        }}
+      />
+
+      <EndOfPhaseModal
+        isOpen={endPhaseOpen}
+        onClose={() => setEndPhaseOpen(false)}
+        phase={activePhase}
+        busy={phaseBusy}
+        onExtendWeeks={async (weeks) => {
+          await extendPhaseWeeks(weeks);
+          setEndPhaseOpen(false);
+        }}
+        onSwitchToSetup={() => {
+          setEndPhaseOpen(false);
+          setPhaseSetupOpen(true);
+        }}
+        onStartRamp={async (input) => {
+          await startPhase(input);
+          setEndPhaseOpen(false);
+          setEndPromptDismissed(false);
+        }}
+        onStartQueued={async () => {
+          await startQueuedPhase();
+          setEndPhaseOpen(false);
+          setEndPromptDismissed(false);
+        }}
+      />
     </AppShell>
   );
 }
