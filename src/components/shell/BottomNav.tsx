@@ -39,51 +39,96 @@ function BarbellIcon({
     <motion.svg
       viewBox="0 0 24 24"
       fill="none"
-      stroke="currentColor"
-      strokeWidth={2.1}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="w-7 h-7"
+      className="w-6 h-6"
+      initial={false}
       animate={
         reducedMotion
-          ? undefined
-          : { rotate: active ? [-10, 0] : 0 }
+          ? { rotate: -45 }
+          : { rotate: active ? [-55, -45] : -45 }
       }
       transition={{ type: 'spring', stiffness: 460, damping: 28 }}
     >
-      {/* Center bar */}
-      <line x1="6.5" y1="12" x2="17.5" y2="12" />
-      {/* Inner collars */}
-      <line x1="6.5" y1="8.5" x2="6.5" y2="15.5" />
-      <line x1="17.5" y1="8.5" x2="17.5" y2="15.5" />
-      {/* Left outer plate (snaps inward on active) */}
-      <motion.rect
-        x="2.5"
-        y="7.5"
-        width="2.5"
-        height="9"
-        rx="1"
+      {/* Centre Handle Shaft */}
+      <rect
+        x="6.5"
+        y="10.75"
+        width="11"
+        height="2.5"
+        rx="1.25"
+        fill="currentColor"
+      />
+
+      {/* Left Plate Group */}
+      <motion.g
+        initial={false}
         animate={
           reducedMotion
             ? undefined
-            : { x: active ? [-2, 0] : 0 }
+            : { x: active ? [-1.6, 0] : 0 }
         }
         transition={{ type: 'spring', stiffness: 500, damping: 26 }}
-      />
-      {/* Right outer plate (snaps inward on active) */}
-      <motion.rect
-        x="19"
-        y="7.5"
-        width="2.5"
-        height="9"
-        rx="1"
+      >
+        <rect
+          x="5.2"
+          y="6.5"
+          width="2.6"
+          height="11"
+          rx="1.2"
+          fill="currentColor"
+        />
+        <rect
+          x="2.3"
+          y="8.25"
+          width="2.3"
+          height="7.5"
+          rx="1.1"
+          fill="currentColor"
+        />
+        <rect
+          x="0.7"
+          y="10.75"
+          width="1.3"
+          height="2.5"
+          rx="0.65"
+          fill="currentColor"
+        />
+      </motion.g>
+
+      {/* Right Plate Group */}
+      <motion.g
+        initial={false}
         animate={
           reducedMotion
             ? undefined
-            : { x: active ? [2, 0] : 0 }
+            : { x: active ? [1.6, 0] : 0 }
         }
         transition={{ type: 'spring', stiffness: 500, damping: 26 }}
-      />
+      >
+        <rect
+          x="16.2"
+          y="6.5"
+          width="2.6"
+          height="11"
+          rx="1.2"
+          fill="currentColor"
+        />
+        <rect
+          x="19.4"
+          y="8.25"
+          width="2.3"
+          height="7.5"
+          rx="1.1"
+          fill="currentColor"
+        />
+        <rect
+          x="22"
+          y="10.75"
+          width="1.3"
+          height="2.5"
+          rx="0.65"
+          fill="currentColor"
+        />
+      </motion.g>
     </motion.svg>
   );
 }
