@@ -1,16 +1,29 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Dumbbell, Plus, Settings, Share2 } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
+import { ModalSheet } from '@/components/ui/ModalSheet';
 import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
 import { useAppData, useWorkoutSession } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { useQuickActions } from '@/components/providers/QuickActionProvider';
 import { isCardioFinisherActive } from '@/lib/cardio';
 import { selectBestInRangePreFill } from '@/lib/progressionQueries';
+import {
+  adjustRestDuration,
+  computeRestRemainingMs,
+  computeRestRemainingSeconds,
+  formatRestClock,
+  isRestTimerRunning,
+  readRestTimerState,
+  startRestTimer,
+  stopRestTimer,
+  writeRestTimerState,
+  type RestTimerState,
+} from '@/lib/restTimer';
 import { ActiveSetCard } from '@/components/workout/ActiveSetCard';
 import { ExerciseInfoModal } from '@/components/workout/ExerciseInfoModal';
 import { ExerciseLibraryModal } from '@/components/workout/ExerciseLibraryModal';
@@ -84,6 +97,63 @@ export function WorkoutView() {
   const [builderOpen, setBuilderOpen] = useState(false);
   const [editingSplit, setEditingSplit] = useState<Split | null>(null);
   const [shareMode, setShareMode] = useState<'import' | 'export' | null>(null);
+
+  const [restTimer, setRestTimer] = useState<RestTimerState>(() =>
+    readRestTimerState(userId)
+  );
+  const [restNowMs, setRestNowMs] = useState(() => Date.now());
+  const [skipConfirmOpen, setSkipConfirmOpen] = useState(false);
+
+  const restIsRunning = isRestTimerRunning(restTimer, restNowMs);
+  const restRemainingSeconds = computeRestRemainingSeconds(restTimer, restNowMs);
+
+  useEffect(() => {
+    if (restTimer.startedAtMs === null) return;
+
+    const tick = () => {
+      const now = Date.now();
+      setRestNowMs(now);
+      if (computeRestRemainingMs(restTimer, now) <= 0) {
+        const stopped = stopRestTimer(restTimer);
+        setRestTimer(stopped);
+        writeRestTimerState(userId, stopped);
+        setSkipConfirmOpen(false);
+      }
+    };
+
+    const id = window.setInterval(tick, 250);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        tick();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', tick);
+
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', tick);
+    };
+  }, [restTimer, userId]);
+
+  const handleAdjustRestSeconds = (deltaSeconds: number) => {
+    const now = Date.now();
+    const next = adjustRestDuration(restTimer, deltaSeconds, now);
+    setRestNowMs(now);
+    setRestTimer(next);
+    writeRestTimerState(userId, next);
+    if (next.startedAtMs === null) {
+      setSkipConfirmOpen(false);
+    }
+  };
+
+  const handleClearRestTimer = () => {
+    const stopped = stopRestTimer(restTimer);
+    setRestTimer(stopped);
+    writeRestTimerState(userId, stopped);
+    setSkipConfirmOpen(false);
+  };
 
   const exercisesById = useMemo(
     () => new Map(exercises.map((e) => [e.id, e])),
@@ -237,6 +307,9 @@ export function WorkoutView() {
   };
 
   const handlePrev = () => {
+    if (restIsRunning) {
+      handleClearRestTimer();
+    }
     if (sessionCompleted) {
       setDirection(-1);
       setSessionCompleted(false);
@@ -263,6 +336,10 @@ export function WorkoutView() {
   };
 
   const handleLogAndAdvance = () => {
+    if (restIsRunning) {
+      setSkipConfirmOpen(true);
+      return;
+    }
     if (!activeSplit || !currentSplitExercise || !currentExercise) return;
     const nowIso = new Date().toISOString();
 
@@ -337,12 +414,23 @@ export function WorkoutView() {
     if (safeSetIdx + 1 < totalSetsForCurrent) {
       resetEstimateIfUnlogged(`${currentSplitExercise.id}:${safeSetIdx + 1}`);
       setSetIdx(safeSetIdx + 1);
+      const nowMs = Date.now();
+      const started = startRestTimer(restTimer, nowMs);
+      setRestNowMs(nowMs);
+      setRestTimer(started);
+      writeRestTimerState(userId, started);
     } else if (safeExerciseIdx + 1 < activeQueue.length) {
       const nextEx = activeQueue[safeExerciseIdx + 1];
       resetEstimateIfUnlogged(nextEx ? `${nextEx.id}:0` : null);
       setExerciseIdx(safeExerciseIdx + 1);
       setSetIdx(0);
+      const nowMs = Date.now();
+      const started = startRestTimer(restTimer, nowMs);
+      setRestNowMs(nowMs);
+      setRestTimer(started);
+      writeRestTimerState(userId, started);
     } else {
+      handleClearRestTimer();
       queueWorkoutSyncOp({
         id: crypto.randomUUID(),
         op: 'complete_session',
@@ -565,6 +653,10 @@ export function WorkoutView() {
                   `${currentExercise?.name ?? 'Set'} Set ${safeSetIdx + 1}`
                 )
               }
+              restIsRunning={restIsRunning}
+              restDurationSeconds={restTimer.durationSeconds}
+              restRemainingSeconds={restRemainingSeconds}
+              onAdjustRestSeconds={handleAdjustRestSeconds}
             />
           )}
 
@@ -582,6 +674,37 @@ export function WorkoutView() {
           />
         </div>
       )}
+
+      <ModalSheet
+        isOpen={skipConfirmOpen && restIsRunning}
+        onClose={() => setSkipConfirmOpen(false)}
+        title="Skip rest timer?"
+        subtitle={`${formatRestClock(restRemainingSeconds)} remaining before Set ${safeSetIdx + 1}/${totalSetsForCurrent}`}
+        closeLabel="Cancel skip rest"
+      >
+        <div className="space-y-4">
+          <p className="text-[13px] text-muted">
+            End the current rest countdown early and move on to your next set?
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setSkipConfirmOpen(false)}
+              className="min-h-12 rounded-xl border border-line bg-elevated text-[13px] font-semibold text-ink hover:border-line-strong"
+            >
+              Keep Resting
+            </button>
+            <button
+              type="button"
+              data-testid="confirm-skip-rest-btn"
+              onClick={handleClearRestTimer}
+              className="min-h-12 rounded-xl bg-accent text-on-accent text-[13px] font-semibold"
+            >
+              Skip & Move On
+            </button>
+          </div>
+        </div>
+      </ModalSheet>
 
       <ExerciseInfoModal
         exercise={infoExercise}

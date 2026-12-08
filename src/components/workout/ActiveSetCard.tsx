@@ -2,11 +2,12 @@
 
 import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Info, Trash2 } from 'lucide-react';
+import { Info, Minus, Plus, Trash2 } from 'lucide-react';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
 import { TactileNumberPicker } from '@/components/workout/TactileNumberPicker';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import type { CoachAdvicePart } from '@/lib/progressionEngine';
+import { formatRestClock } from '@/lib/restTimer';
 import { getExerciseGoalAccent } from '@/lib/workoutHelpers';
 import type { Exercise, SplitExercise } from '@/types/database';
 
@@ -44,6 +45,10 @@ interface ActiveSetCardProps {
   onEstimatedChange: (next: boolean) => void;
   onOpenInfo: (exercise: Exercise) => void;
   onDeleteCurrentSet: (setLogId: string) => void;
+  restIsRunning: boolean;
+  restDurationSeconds: number;
+  restRemainingSeconds: number;
+  onAdjustRestSeconds: (deltaSeconds: number) => void;
 }
 
 export function ActiveSetCard({
@@ -65,6 +70,10 @@ export function ActiveSetCard({
   onEstimatedChange,
   onOpenInfo,
   onDeleteCurrentSet,
+  restIsRunning,
+  restDurationSeconds,
+  restRemainingSeconds,
+  onAdjustRestSeconds,
 }: ActiveSetCardProps) {
   const { preferences } = usePreferences();
   const goalAccent = getExerciseGoalAccent(safeExerciseIdx);
@@ -160,68 +169,173 @@ export function ActiveSetCard({
             )}
           </div>
 
-          {/* Pickers Stack (Est. pill tucked inside top-right corner of Reps picker) */}
-          <div className="flex-1 min-h-0 flex flex-col justify-center gap-2.5">
-            <TactileNumberPicker
-              mode="weight"
-              value={weightKg}
-              stepKg={Number(currentSplitExercise.weight_step_kg ?? 2.5)}
-              onChange={onWeightChange}
-              headerRight={
-                preferences.show_kg && preferences.show_lbs ? (
-                  <UnitDisplay
-                    type="mass"
-                    value={weightKg}
-                    primaryClassName="hidden"
-                    secondaryClassName="text-[12px] font-medium text-muted tabular-nums"
-                  />
-                ) : undefined
-              }
-            />
-
-            <TactileNumberPicker
-              mode="reps"
-              value={reps}
-              onChange={onRepsChange}
-              headerRight={
-                <label className="min-h-12 min-w-12 -my-3 -mr-2 pr-1.5 flex items-center justify-end cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    data-testid="estimate-checkbox"
-                    aria-label="Mark set as estimated"
-                    checked={isEstimated}
-                    onChange={(e) => onEstimatedChange(e.target.checked)}
-                    className="sr-only"
-                  />
-                  <span
-                    className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-colors ${
-                      isEstimated
-                        ? 'bg-accent text-on-accent border-accent'
-                        : 'bg-elevated border-line text-muted'
-                    }`}
-                  >
-                    Est.
-                  </span>
-                </label>
-              }
-            />
-
-            {currentRecordedSetId && (
-              <div className="flex items-center justify-between gap-2 px-1">
-                <span className="text-[12px] font-medium text-positive">
-                  Set logged
+          {/* Pickers Stack (switches to big rest countdown while resting between sets) */}
+          <div className="flex-1 min-h-0 flex flex-col justify-center gap-2">
+            {restIsRunning ? (
+              <div
+                data-testid="rest-countdown-panel"
+                className="rounded-2xl bg-surface border border-line-strong px-4 py-6 flex flex-col items-center justify-center gap-4"
+              >
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                  Rest Period
                 </span>
-                <button
-                  type="button"
-                  data-testid="delete-current-set-btn"
-                  onClick={() => onDeleteCurrentSet(currentRecordedSetId)}
-                  aria-label="Delete logged set"
-                  className="min-h-12 px-3 -my-2 rounded-xl text-danger text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-danger/10 transition-colors"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  <span>Delete</span>
-                </button>
+
+                <div className="flex items-center justify-center gap-4 w-full">
+                  <button
+                    type="button"
+                    data-testid="rest-minus-running-btn"
+                    onClick={() => onAdjustRestSeconds(-15)}
+                    aria-label="Decrease rest by 15 seconds"
+                    className="w-12 h-12 min-w-12 min-h-12 rounded-xl bg-elevated border border-line text-ink flex items-center justify-center hover:border-line-strong active:scale-95 transition-transform"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+
+                  <div
+                    data-testid="rest-countdown-clock"
+                    className="min-w-[140px] text-center text-[52px] sm:text-[58px] font-display font-bold leading-none tracking-tight text-ink tabular-nums"
+                  >
+                    {formatRestClock(restRemainingSeconds)}
+                  </div>
+
+                  <button
+                    type="button"
+                    data-testid="rest-plus-running-btn"
+                    onClick={() => onAdjustRestSeconds(15)}
+                    aria-label="Increase rest by 15 seconds"
+                    className="w-12 h-12 min-w-12 min-h-12 rounded-xl bg-elevated border border-line text-ink flex items-center justify-center hover:border-line-strong active:scale-95 transition-transform"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Progress bar */}
+                <div className="w-full max-w-[240px] h-1.5 rounded-full bg-elevated overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-accent transition-all duration-300"
+                    style={{
+                      width: `${Math.max(
+                        0,
+                        Math.min(
+                          100,
+                          Math.round(
+                            (restRemainingSeconds / Math.max(1, restDurationSeconds)) * 100
+                          )
+                        )
+                      )}%`,
+                    }}
+                  />
+                </div>
+
+                {/* Next set preview */}
+                <div className="text-[12px] text-muted tabular-nums flex items-center gap-1.5">
+                  <span>
+                    Next Set {safeSetIdx + 1}/{totalSetsForCurrent}:
+                  </span>
+                  <span className="font-semibold text-ink">
+                    <UnitDisplay
+                      type="mass"
+                      value={weightKg}
+                      primaryClassName="font-semibold text-ink"
+                      secondaryClassName="hidden"
+                    />
+                    {' x '}
+                    {reps} reps
+                  </span>
+                </div>
               </div>
+            ) : (
+              <>
+                <TactileNumberPicker
+                  mode="weight"
+                  value={weightKg}
+                  stepKg={Number(currentSplitExercise.weight_step_kg ?? 2.5)}
+                  onChange={onWeightChange}
+                  headerRight={
+                    preferences.show_kg && preferences.show_lbs ? (
+                      <UnitDisplay
+                        type="mass"
+                        value={weightKg}
+                        primaryClassName="hidden"
+                        secondaryClassName="text-[12px] font-medium text-muted tabular-nums"
+                      />
+                    ) : undefined
+                  }
+                />
+
+                <TactileNumberPicker
+                  mode="reps"
+                  value={reps}
+                  onChange={onRepsChange}
+                  headerRight={
+                    <label className="min-h-12 min-w-12 -my-3 -mr-2 pr-1.5 flex items-center justify-end cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        data-testid="estimate-checkbox"
+                        aria-label="Mark set as estimated"
+                        checked={isEstimated}
+                        onChange={(e) => onEstimatedChange(e.target.checked)}
+                        className="sr-only"
+                      />
+                      <span
+                        className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-colors ${
+                          isEstimated
+                            ? 'bg-accent text-on-accent border-accent'
+                            : 'bg-elevated border-line text-muted'
+                        }`}
+                      >
+                        Est.
+                      </span>
+                    </label>
+                  }
+                />
+
+                {/* Small, low-profile rest timer adjuster tucked under Reps */}
+                <div
+                  data-testid="rest-duration-strip"
+                  className="flex items-center justify-center gap-1.5 pt-0.5 opacity-75 hover:opacity-100 transition-opacity"
+                >
+                  <button
+                    type="button"
+                    data-testid="rest-minus-idle-btn"
+                    onClick={() => onAdjustRestSeconds(-15)}
+                    aria-label="Decrease rest duration by 15 seconds"
+                    className="w-7 h-7 rounded-lg text-muted hover:text-ink hover:bg-surface flex items-center justify-center active:scale-95 transition-all"
+                  >
+                    <Minus className="w-3 h-3" />
+                  </button>
+                  <span className="text-[11px] font-medium text-muted tabular-nums px-1">
+                    Rest {formatRestClock(restDurationSeconds)}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="rest-plus-idle-btn"
+                    onClick={() => onAdjustRestSeconds(15)}
+                    aria-label="Increase rest duration by 15 seconds"
+                    className="w-7 h-7 rounded-lg text-muted hover:text-ink hover:bg-surface flex items-center justify-center active:scale-95 transition-all"
+                  >
+                    <Plus className="w-3 h-3" />
+                  </button>
+                </div>
+
+                {currentRecordedSetId && (
+                  <div className="flex items-center justify-between gap-2 px-1">
+                    <span className="text-[12px] font-medium text-positive">
+                      Set logged
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="delete-current-set-btn"
+                      onClick={() => onDeleteCurrentSet(currentRecordedSetId)}
+                      aria-label="Delete logged set"
+                      className="min-h-12 px-3 -my-2 rounded-xl text-danger text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-danger/10 transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         </motion.div>
