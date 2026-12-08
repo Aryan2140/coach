@@ -39,7 +39,7 @@ export function MacroProgressWidget({
             Daily Macros
           </span>
           {resolvedTargets.profileName && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-control border border-line text-[11px] font-medium text-muted truncate max-w-[116px]">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-accent-tint border border-accent/30 text-[11px] font-medium text-accent truncate max-w-[116px]">
               <span
                 aria-hidden="true"
                 className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -56,9 +56,9 @@ export function MacroProgressWidget({
           type="button"
           onClick={onOpenLogMacros}
           aria-label="Quick log macros"
-          className="h-9 px-3 rounded-xl bg-control border border-line text-ink text-[12px] font-semibold inline-flex items-center gap-1 hover:border-line-strong transition-colors touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="h-9 px-3 rounded-xl bg-control border border-line text-ink text-[12px] font-semibold inline-flex items-center gap-1 hover:border-accent/45 transition-colors touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <Plus className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
+          <Plus className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
           <span>Log</span>
         </button>
       </div>

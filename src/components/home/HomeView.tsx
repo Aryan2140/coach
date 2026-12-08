@@ -333,7 +333,7 @@ export function HomeView() {
                 : 'border-line hover:border-line-strong text-ink'
             }`}
           >
-            <Calendar className="w-3 h-3 text-muted shrink-0" aria-hidden="true" />
+            <Calendar className="w-3 h-3 text-accent shrink-0" aria-hidden="true" />
             <span className="truncate">
               {formatPhasePillText(activePhase, phaseTodayIso)}
             </span>
@@ -344,7 +344,7 @@ export function HomeView() {
       {cardioTimer && (
         <Link
           href="/cardio"
-          className="mb-2.5 flex items-center justify-between rounded-xl border border-line bg-surface px-3.5 py-2 text-[12px] font-medium text-ink hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="mb-2.5 flex items-center justify-between rounded-xl border border-accent/35 bg-accent-tint px-3.5 py-2 text-[12px] font-medium text-ink hover:border-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <span className="inline-flex items-center gap-2 min-w-0">
             <Activity className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />

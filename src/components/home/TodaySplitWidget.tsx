@@ -116,7 +116,7 @@ export function TodaySplitWidget({
                     onClick={() => onSetSessionMode(m)}
                     className={`h-full min-w-[56px] px-2.5 rounded-[10px] text-[12px] transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                       sessionMode === m
-                        ? 'bg-surface border border-line-strong text-ink font-semibold'
+                        ? 'bg-accent text-on-accent font-semibold'
                         : 'border border-transparent text-muted font-medium hover:text-ink'
                     }`}
                   >
@@ -129,10 +129,10 @@ export function TodaySplitWidget({
             <button
               type="button"
               onClick={onOpenWorkout}
-              className="flex-1 h-10 px-3.5 rounded-xl bg-control border border-line text-ink text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="flex-1 h-10 px-3.5 rounded-xl bg-control border border-line text-ink text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 hover:border-accent/45 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <span className="truncate">Open Workout</span>
-              <ArrowRight className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+              <ArrowRight className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
             </button>
           </div>
         </>

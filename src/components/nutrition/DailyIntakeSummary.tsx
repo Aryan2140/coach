@@ -37,7 +37,7 @@ export function DailyIntakeSummary({
             type="button"
             onClick={onOpenSettings}
             aria-label={`Edit macro profile: ${resolvedTargets.profileName ?? 'Default'}`}
-            className="inline-flex items-center gap-1.5 h-6 px-2 rounded-md bg-control border border-line hover:border-line-strong text-[11px] font-medium text-muted hover:text-ink transition-colors truncate max-w-[132px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="inline-flex items-center gap-1.5 h-6 px-2 rounded-md bg-accent-tint border border-accent/30 hover:border-accent text-[11px] font-medium text-accent transition-colors truncate max-w-[132px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             {resolvedTargets.profileName && (
               <span
@@ -58,9 +58,9 @@ export function DailyIntakeSummary({
           type="button"
           onClick={onOpenQuickLog}
           aria-label="Quick log macros"
-          className="h-9 px-3 rounded-xl bg-control border border-line hover:border-line-strong text-ink text-[12px] font-semibold inline-flex items-center gap-1 shrink-0 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="h-9 px-3 rounded-xl bg-accent text-on-accent text-[12px] font-semibold inline-flex items-center gap-1 shrink-0 hover:brightness-105 transition-transform active:scale-[0.98] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <Plus className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
+          <Plus className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Log</span>
         </button>
       </div>

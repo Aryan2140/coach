@@ -416,7 +416,7 @@ export function CardioView() {
                   onClick={() => handleModeChange(m)}
                   className={`h-full px-3 rounded-[10px] text-[12px] capitalize transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     timer.mode === m
-                      ? 'bg-surface border border-line-strong text-ink font-semibold'
+                      ? 'bg-surface border border-accent/40 text-accent font-semibold'
                       : 'border border-transparent text-muted font-medium hover:text-ink'
                   }`}
                 >
@@ -573,7 +573,7 @@ export function CardioView() {
             <button
               type="button"
               onClick={handleToggleRun}
-              className="h-10 min-w-[116px] px-5 rounded-xl bg-ink text-canvas text-[13px] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.98] transition-transform touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+              className="h-10 min-w-[116px] px-5 rounded-xl bg-accent text-on-accent text-[13px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition-transform touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
             >
               {timer.running ? (
                 <>
@@ -647,7 +647,7 @@ export function CardioView() {
                   }
                   className={`h-9 px-3.5 rounded-full text-[12px] border shrink-0 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     selected
-                      ? 'bg-ink text-canvas border-ink font-semibold'
+                      ? 'bg-accent-tint border-accent text-accent font-semibold'
                       : 'bg-control border-line text-muted font-medium hover:text-ink hover:border-line-strong'
                   }`}
                 >

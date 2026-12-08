@@ -32,13 +32,13 @@ export function CoachPriorityWidget({
   return (
     <section
       data-testid="widget-priority-goal"
-      className="rounded-2xl bg-surface border border-line p-4 space-y-2.5 flex flex-col justify-between h-full"
+      className="rounded-2xl bg-accent-tint border border-accent/35 p-4 space-y-2.5 flex flex-col justify-between h-full"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] font-medium text-muted">
+        <span className="text-[12px] font-semibold text-accent">
           Today&apos;s Focus
         </span>
-        <span className="px-2.5 py-0.5 rounded-full bg-control border border-line text-[11px] font-medium text-muted shrink-0">
+        <span className="px-2.5 py-0.5 rounded-full bg-surface border border-accent/25 text-[11px] font-medium text-accent shrink-0">
           {GOAL_BADGE_LABELS[dailyGoal.category]}
         </span>
       </div>

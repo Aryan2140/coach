@@ -37,37 +37,44 @@ export function NextMealWidget({
   return (
     <section
       data-testid="widget-next-meal"
-      className="relative overflow-hidden rounded-2xl bg-surface border border-line p-4 space-y-2"
+      className="relative overflow-hidden rounded-2xl bg-accent-tint/70 border border-accent/35 p-4 space-y-2"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Utensils className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
-          <span className="text-[12px] font-medium text-muted truncate">
+          <Utensils className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+          <span className="text-[12px] font-semibold text-accent truncate">
             Next Meal
           </span>
         </div>
-        {nextMeal?.schedule.scheduled_time ? (
-          <span className="text-[12px] text-muted tabular-nums shrink-0">
-            {formatTimeShort(nextMeal.schedule.scheduled_time)}
-          </span>
-        ) : (
-          <Link
-            href="/nutrition"
-            className="text-[12px] font-medium text-muted hover:text-ink transition-colors shrink-0"
-          >
-            Meals
-          </Link>
-        )}
+        <div className="flex items-center gap-2 shrink-0">
+          {nextMeal && (
+            <span className="text-[11px] font-medium text-accent/80 hidden sm:inline">
+              Slide →
+            </span>
+          )}
+          {nextMeal?.schedule.scheduled_time ? (
+            <span className="text-[12px] text-muted tabular-nums">
+              {formatTimeShort(nextMeal.schedule.scheduled_time)}
+            </span>
+          ) : (
+            <Link
+              href="/nutrition"
+              className="text-[12px] font-medium text-accent hover:underline transition-colors"
+            >
+              Meals
+            </Link>
+          )}
+        </div>
       </div>
 
       {nextMeal ? (
         <div ref={cardRef} className="relative rounded-xl overflow-hidden">
           <motion.div
             style={{ opacity: bgOpacity }}
-            className="absolute inset-0 rounded-xl bg-control border border-line-strong flex items-center pl-3 pointer-events-none"
+            className="absolute inset-0 rounded-xl bg-accent/20 border border-accent/40 flex items-center pl-3 pointer-events-none"
           >
-            <span className="text-[12px] font-medium text-ink">
-              Slide to log
+            <span className="text-[12px] font-semibold text-accent">
+              Slide to log →
             </span>
           </motion.div>
 
@@ -87,7 +94,7 @@ export function NextMealWidget({
                 animate(dragX, 0, { type: 'spring', stiffness: 450, damping: 34 });
               }
             }}
-            className="relative z-10 bg-surface space-y-1.5 touch-pan-y cursor-grab active:cursor-grabbing"
+            className="relative z-10 rounded-xl bg-surface border border-line p-2.5 space-y-1.5 touch-pan-y cursor-grab active:cursor-grabbing"
           >
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
@@ -95,7 +102,7 @@ export function NextMealWidget({
                   <span className="text-[15px] font-semibold text-ink truncate">
                     {nextMeal.meal.name}
                   </span>
-                  <ChevronRight className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
+                  <ChevronRight className="w-3.5 h-3.5 text-accent/80 shrink-0" aria-hidden="true" />
                 </div>
                 <div className="text-[12px] text-muted tabular-nums flex items-center gap-1.5 flex-wrap">
                   <UnitDisplay
@@ -117,20 +124,25 @@ export function NextMealWidget({
                 type="button"
                 onClick={() => onCompleteMeal(nextMeal)}
                 aria-label={`Log ${nextMeal.meal.name}`}
-                className="h-10 px-3.5 rounded-xl bg-control border border-line text-ink text-[12px] font-semibold inline-flex items-center gap-1.5 hover:border-line-strong transition-colors touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="h-10 px-3.5 rounded-xl bg-accent text-on-accent text-[12px] font-semibold inline-flex items-center gap-1.5 hover:brightness-105 transition-transform active:scale-[0.98] touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
-                <Check className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                <Check className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Log</span>
               </button>
             </div>
 
-            {nextMeal.ingredients.length > 0 && (
-              <p className="text-[11px] text-muted truncate pt-1 border-t border-line tabular-nums">
-                {nextMeal.ingredients
-                  .map((ing) => `${ing.quantity}× ${ing.foodItem.name}`)
-                  .join(' · ')}
-              </p>
-            )}
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-line text-[11px] text-muted tabular-nums">
+              <span className="truncate">
+                {nextMeal.ingredients.length > 0
+                  ? nextMeal.ingredients
+                      .map((ing) => `${ing.quantity}× ${ing.foodItem.name}`)
+                      .join(' · ')
+                  : 'Scheduled meal'}
+              </span>
+              <span className="text-accent font-medium shrink-0 sm:hidden">
+                Slide →
+              </span>
+            </div>
           </motion.div>
         </div>
       ) : hasScheduledMealsToday ? (

@@ -385,7 +385,7 @@ export function ProgressView() {
                 onClick={() => setTimeframe(tf)}
                 className={`h-10 rounded-[10px] text-[12px] tabular-nums transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   active
-                    ? 'bg-surface border border-line-strong text-ink font-semibold'
+                    ? 'bg-surface border border-accent/40 text-accent font-semibold'
                     : 'border border-transparent text-muted font-medium hover:text-ink'
                 }`}
               >
@@ -399,7 +399,7 @@ export function ProgressView() {
         <section className="rounded-2xl bg-surface border border-line p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <TrendingUp className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+              <TrendingUp className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
               <h2 className="text-[14px] font-semibold text-ink truncate">
                 Strength Progression
               </h2>
@@ -665,7 +665,7 @@ export function ProgressView() {
                   onClick={() => setCorrelationMetric(m)}
                   className={`h-full px-2.5 rounded-md text-[11px] transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     correlationMetric === m
-                      ? 'bg-surface border border-line-strong text-ink font-semibold'
+                      ? 'bg-surface border border-accent/40 text-accent font-semibold'
                       : 'border border-transparent text-muted font-medium hover:text-ink'
                   }`}
                 >

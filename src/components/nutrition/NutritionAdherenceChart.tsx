@@ -123,7 +123,7 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
               }}
               className={`h-full min-w-[38px] px-2.5 rounded-[10px] text-[12px] tabular-nums transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 days === d
-                  ? 'bg-surface border border-line-strong text-ink font-semibold'
+                  ? 'bg-surface border border-accent/40 text-accent font-semibold'
                   : 'border border-transparent text-muted font-medium hover:text-ink'
               }`}
             >
@@ -150,7 +150,7 @@ export function NutritionAdherenceChart({ logs }: { logs: NutritionLog[] }) {
             onClick={() => setMetric(m.id)}
             className={`h-9 rounded-[10px] text-[12px] transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               metric === m.id
-                ? 'bg-surface border border-line-strong text-ink font-semibold'
+                ? 'bg-surface border border-accent/40 text-accent font-semibold'
                 : 'border border-transparent text-muted font-medium hover:text-ink'
             }`}
           >

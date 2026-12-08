@@ -20,14 +20,14 @@
 | Accent Soft Tint | `--accent-tint` | `bg-accent-tint` | `#E6F2EE` | `#172B27` | Subtle status banners & positive delta badges (never full-card washes) |
 | Data Tones | `--tone-sage`, `--tone-slate`, `--tone-ochre`, `--tone-terracotta` | `bg-tone-*` | `#34A88B` / `#4A7FB5` / `#D98A2B` / `#C85A48` | same | Progress bars, chart series, small semantic dots only |
 
-### Restraint Rules
-- **Neutral Cards Only:** Every top-level card uses `bg-surface border border-line` (`1px` hairline). Never apply tinted full-card backgrounds (`bg-accent-tint`) or heavy colored outlines (`border-accent/35`, `border-positive/35`) to content cards.
-- **At Most One Primary Emerald CTA per Screen:**
-  - **Today (`HomeView`):** `Train [Exercise] →` (or `Start [Split]`)
-  - **Cardio (`CardioView`):** `Complete & Log Cardio`
-  - **Nutrition (`NutritionView`):** `Complete` on Next Meal (or primary log submit in macro-only mode)
-  - **Progress (`ProgressView`):** Zero solid emerald CTA buttons; emerald is reserved for data visualization (`e1RM` line, weekly hard sets, positive delta pill).
-- **Secondary Controls Stay Neutral:** Controls such as `Regular/Short`, `Open Workout`, `✓ Log`, `+ Log`, `Targets`, `Set Nutrition Phase`, and `…` use `bg-control border border-line text-ink` (or `bg-surface` for active segmented pills inside a `bg-control` track).
+### Dynamic Accent & Restraint Rules
+- **No Hardcoded Colours:** Never hardcode `emerald-*` Tailwind classes or fixed hex codes inside view components. Always bind accents to semantic theme tokens (`bg-accent`, `text-accent`, `border-accent`, `bg-accent-tint`, `text-on-accent`, or `var(--accent-cyan)`), which automatically adapt across all themes and Light/Dark modes.
+- **Featured Card Tints:** Primary action cards on Home (`Today's Focus`, `Next Meal`) use `bg-accent-tint` (or `bg-accent-tint/70`) with `border-accent/35` and `text-accent` headers/badges so they stand out purposefully while adapting to the active theme.
+- **Active Controls & Primary CTAs:**
+  - **Today (`HomeView`):** `Train [Exercise] →` (`bg-accent text-on-accent`), active `Regular/Short` toggle (`bg-accent text-on-accent`), `✓ Log` (`bg-accent text-on-accent`), and active macro profile pill (`bg-accent-tint border-accent/30 text-accent`).
+  - **Cardio (`CardioView`):** Active modality pill (`bg-accent-tint border-accent text-accent`), active timer `Start`/`Pause` (`bg-accent text-on-accent`), and `Complete & Log Cardio` (`bg-accent text-on-accent`).
+  - **Nutrition (`NutritionView`):** Active macro profile pill (`bg-accent-tint border-accent/30 text-accent`), `+ Log` (`bg-accent text-on-accent`), `Complete` on Next Meal (`bg-accent text-on-accent`), and active sub-tab/chart pills (`border-accent/40 text-accent`).
+  - **Progress (`ProgressView`):** Active timeframe/metric pills (`border-accent/40 text-accent`), positive e1RM delta badges (`bg-accent-tint border-accent/30 text-accent`), and primary trend lines (`var(--accent-cyan)`).
 
 ---
 

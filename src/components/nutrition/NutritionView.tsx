@@ -344,7 +344,7 @@ export function NutritionView() {
               }}
               className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-control border border-line hover:border-line-strong text-[12px] font-medium text-ink inline-flex items-center gap-1.5 tabular-nums transition-colors truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <Calendar className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
+              <Calendar className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
               <span className="truncate">
                 {formatPhasePillText(activePhase, phaseTodayIso)}
               </span>
@@ -353,9 +353,9 @@ export function NutritionView() {
             <button
               type="button"
               onClick={() => setPhaseSetupOpen(true)}
-              className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-control border border-line hover:border-line-strong text-[12px] font-medium text-ink inline-flex items-center gap-1.5 transition-colors truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-control border border-line hover:border-accent/45 text-[12px] font-medium text-ink inline-flex items-center gap-1.5 transition-colors truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <Calendar className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
+              <Calendar className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
               <span className="truncate">Set Nutrition Phase</span>
             </button>
           )}
@@ -364,9 +364,9 @@ export function NutritionView() {
             type="button"
             onClick={() => setSettingsOpen(true)}
             aria-label="Macro Targets"
-            className="h-10 px-3 rounded-xl bg-control border border-line hover:border-line-strong text-ink text-[12px] font-medium inline-flex items-center gap-1.5 shrink-0 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="h-10 px-3 rounded-xl bg-control border border-line hover:border-accent/45 text-ink text-[12px] font-medium inline-flex items-center gap-1.5 shrink-0 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
+            <SlidersHorizontal className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
             <span>Targets</span>
           </button>
 
@@ -494,7 +494,7 @@ export function NutritionView() {
                     onClick={() => setSubTab(t.id)}
                     className={`h-10 rounded-[10px] text-[12px] flex items-center justify-center gap-1.5 transition-colors touch-manipulation tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                       active
-                        ? 'bg-surface border border-line-strong text-ink font-semibold'
+                        ? 'bg-surface border border-accent/40 text-accent font-semibold'
                         : 'border border-transparent text-muted font-medium hover:text-ink'
                     }`}
                   >
