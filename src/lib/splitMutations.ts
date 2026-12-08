@@ -124,114 +124,152 @@ export async function saveSplitWithExercises(
     is_active: true,
   };
 
-  let savedSplit: Split;
+  const existingDrafts = input.exercises.filter((ex) => Boolean(ex.id));
+  const newDrafts = input.exercises.filter((ex) => !ex.id);
+
   if (input.splitId) {
-    const { data, error } = await supabase
+    const splitId = input.splitId;
+    const splitUpdatePromise = supabase
       .from('splits')
       .update(splitPayload)
-      .eq('id', input.splitId)
+      .eq('id', splitId)
       .eq('user_id', userId)
       .select('*')
       .single<Split>();
 
-    if (error || !data) {
-      throw new Error(error?.message || 'Failed to update split.');
-    }
-    savedSplit = data;
-  } else {
-    const { data, error } = await supabase
-      .from('splits')
-      .insert(splitPayload)
-      .select('*')
-      .single<Split>();
+    const deletePromise =
+      input.removedExerciseRowIds.length > 0
+        ? supabase
+            .from('split_exercises')
+            .delete()
+            .in('id', input.removedExerciseRowIds)
+            .eq('user_id', userId)
+        : Promise.resolve({ error: null });
 
-    if (error || !data) {
-      throw new Error(error?.message || 'Failed to create split.');
-    }
-    savedSplit = data;
-  }
-
-  if (input.removedExerciseRowIds.length > 0) {
-    const { error: delErr } = await supabase
-      .from('split_exercises')
-      .delete()
-      .in('id', input.removedExerciseRowIds)
-      .eq('user_id', userId);
-
-    if (delErr) {
-      throw new Error(delErr.message);
-    }
-  }
-
-  const existingDrafts = input.exercises.filter((ex) => Boolean(ex.id));
-  const newDrafts = input.exercises.filter((ex) => !ex.id);
-
-  // Update existing rows in parallel so historical set_logs.split_exercise_id links stay intact
-  if (existingDrafts.length > 0) {
-    const updateResults = await Promise.all(
-      existingDrafts.map((row) =>
-        supabase
-          .from('split_exercises')
-          .update({
-            sort_order: row.sort_order,
-            target_sets: row.target_sets,
-            short_target_sets: row.short_target_sets,
-            include_in_short: row.include_in_short,
-            rep_min: row.rep_min,
-            rep_max: Math.max(row.rep_min, row.rep_max),
-            weight_step_kg: row.weight_step_kg,
-            rest_seconds: row.rest_seconds,
-            is_active: row.is_active,
-            notes: row.notes,
-          })
-          .eq('id', row.id!)
-          .eq('user_id', userId)
-      )
+    const updatePromises = existingDrafts.map((row) =>
+      supabase
+        .from('split_exercises')
+        .update({
+          sort_order: row.sort_order,
+          target_sets: row.target_sets,
+          short_target_sets: row.short_target_sets,
+          include_in_short: row.include_in_short,
+          rep_min: row.rep_min,
+          rep_max: Math.max(row.rep_min, row.rep_max),
+          weight_step_kg: row.weight_step_kg,
+          rest_seconds: row.rest_seconds,
+          is_active: row.is_active,
+          notes: row.notes,
+        })
+        .eq('id', row.id!)
+        .eq('user_id', userId)
+        .select('*')
+        .single<SplitExercise>()
     );
-    const failed = updateResults.find((res) => res.error);
-    if (failed?.error) {
-      throw new Error(failed.error.message);
+
+    const insertPromise =
+      newDrafts.length > 0
+        ? supabase
+            .from('split_exercises')
+            .insert(
+              newDrafts.map((row) => ({
+                user_id: userId,
+                split_id: splitId,
+                exercise_id: row.exercise_id,
+                sort_order: row.sort_order,
+                target_sets: row.target_sets,
+                short_target_sets: row.short_target_sets,
+                include_in_short: row.include_in_short,
+                rep_min: row.rep_min,
+                rep_max: Math.max(row.rep_min, row.rep_max),
+                weight_step_kg: row.weight_step_kg,
+                rest_seconds: row.rest_seconds,
+                is_active: row.is_active,
+                notes: row.notes,
+              }))
+            )
+            .select('*')
+        : Promise.resolve({ data: [] as SplitExercise[], error: null });
+
+    const [splitRes, delRes, insertRes, ...updateResults] = await Promise.all([
+      splitUpdatePromise,
+      deletePromise,
+      insertPromise,
+      ...updatePromises,
+    ]);
+
+    if (splitRes.error || !splitRes.data) {
+      throw new Error(splitRes.error?.message || 'Failed to update split.');
     }
+    if (delRes.error) {
+      throw new Error(delRes.error.message);
+    }
+    if (insertRes.error) {
+      throw new Error(insertRes.error.message);
+    }
+    const failedUpdate = updateResults.find((res) => res.error);
+    if (failedUpdate?.error) {
+      throw new Error(failedUpdate.error.message);
+    }
+
+    const updatedRows = updateResults
+      .map((res) => res.data)
+      .filter((r): r is SplitExercise => Boolean(r));
+    const insertedRows = (insertRes.data as SplitExercise[] | null) ?? [];
+    const finalRows = [...updatedRows, ...insertedRows].sort(
+      (a, b) => a.sort_order - b.sort_order
+    );
+
+    return {
+      split: splitRes.data,
+      splitExercises: finalRows,
+    };
   }
 
+  const { data: savedSplit, error: createErr } = await supabase
+    .from('splits')
+    .insert(splitPayload)
+    .select('*')
+    .single<Split>();
+
+  if (createErr || !savedSplit) {
+    throw new Error(createErr?.message || 'Failed to create split.');
+  }
+
+  let insertedRows: SplitExercise[] = [];
   if (newDrafts.length > 0) {
-    const { error: insErr } = await supabase.from('split_exercises').insert(
-      newDrafts.map((row) => ({
-        user_id: userId,
-        split_id: savedSplit.id,
-        exercise_id: row.exercise_id,
-        sort_order: row.sort_order,
-        target_sets: row.target_sets,
-        short_target_sets: row.short_target_sets,
-        include_in_short: row.include_in_short,
-        rep_min: row.rep_min,
-        rep_max: Math.max(row.rep_min, row.rep_max),
-        weight_step_kg: row.weight_step_kg,
-        rest_seconds: row.rest_seconds,
-        is_active: row.is_active,
-        notes: row.notes,
-      }))
-    );
+    const { data: insData, error: insErr } = await supabase
+      .from('split_exercises')
+      .insert(
+        newDrafts.map((row) => ({
+          user_id: userId,
+          split_id: savedSplit.id,
+          exercise_id: row.exercise_id,
+          sort_order: row.sort_order,
+          target_sets: row.target_sets,
+          short_target_sets: row.short_target_sets,
+          include_in_short: row.include_in_short,
+          rep_min: row.rep_min,
+          rep_max: Math.max(row.rep_min, row.rep_max),
+          weight_step_kg: row.weight_step_kg,
+          rest_seconds: row.rest_seconds,
+          is_active: row.is_active,
+          notes: row.notes,
+        }))
+      )
+      .select('*');
 
     if (insErr) {
       throw new Error(insErr.message);
     }
-  }
-
-  const { data: finalRows, error: fetchErr } = await supabase
-    .from('split_exercises')
-    .select('*')
-    .eq('split_id', savedSplit.id)
-    .eq('user_id', userId)
-    .order('sort_order', { ascending: true });
-
-  if (fetchErr) {
-    throw new Error(fetchErr.message);
+    insertedRows = ((insData as SplitExercise[] | null) ?? []).sort(
+      (a, b) => a.sort_order - b.sort_order
+    );
   }
 
   return {
     split: savedSplit,
-    splitExercises: (finalRows as SplitExercise[]) ?? [],
+    splitExercises: insertedRows,
   };
 }
 

@@ -106,6 +106,7 @@ export function NumericInput({
       name={name}
       type="text"
       inputMode={integer ? 'numeric' : 'decimal'}
+      pattern={integer ? '[0-9]*' : undefined}
       disabled={disabled}
       placeholder={placeholder}
       aria-label={ariaLabel}

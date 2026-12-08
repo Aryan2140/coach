@@ -6,6 +6,7 @@ import { Layers } from 'lucide-react';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { ModalSheet } from '@/components/ui/ModalSheet';
+import { NumericInput } from '@/components/ui/NumericInput';
 import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
 import { ExercisePickerSection } from '@/components/workout/ExercisePickerSection';
 import {
@@ -175,7 +176,7 @@ export function SplitBuilderModal({
     );
   };
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!name.trim()) {
       setError('Split title is required.');
@@ -185,6 +186,33 @@ export function SplitBuilderModal({
       setError('Select at least one weekday.');
       return;
     }
+
+    const readNum = (
+      fieldName: string,
+      fallback: number,
+      min: number,
+      max: number,
+      integer: boolean
+    ) => {
+      const el = e.currentTarget.elements.namedItem(
+        fieldName
+      ) as HTMLInputElement | null;
+      if (!el) return fallback;
+      const raw = Number(el.value);
+      if (!Number.isFinite(raw) || el.value.trim() === '') return fallback;
+      const clamped = Math.max(min, Math.min(max, raw));
+      return integer ? Math.round(clamped) : Number(clamped.toFixed(1));
+    };
+
+    const committedDuration = readNum('cardio_duration', cardioDuration, 1, 240, true);
+    const committedIncline = readNum('cardio_incline', cardioIncline, 0, 25, false);
+    const committedSpeed = readNum('cardio_speed', cardioSpeed, 0.5, 40, false);
+    const committedResistance = readNum('cardio_resistance', cardioResistance, 1, 20, true);
+
+    setCardioDuration(committedDuration);
+    setCardioIncline(committedIncline);
+    setCardioSpeed(committedSpeed);
+    setCardioResistance(committedResistance);
 
     setSaving(true);
     setError(null);
@@ -208,10 +236,10 @@ export function SplitBuilderModal({
         short_enabled: shortEnabled,
         cardio_enabled: cardioEnabled,
         cardio_modality: cardioModality,
-        cardio_duration_minutes: cardioDuration,
-        cardio_incline: cardioIncline,
-        cardio_speed: cardioSpeed,
-        cardio_resistance: cardioResistance,
+        cardio_duration_minutes: committedDuration,
+        cardio_incline: committedIncline,
+        cardio_speed: committedSpeed,
+        cardio_resistance: committedResistance,
         cardio_include_in_short: cardioIncludeInShort,
         cardio_notes: cardioNotes.trim() || null,
         exercises: normalizedDrafts,
@@ -354,16 +382,16 @@ export function SplitBuilderModal({
                   <label className="block text-[11px] font-medium text-muted mb-1">
                     Duration (min)
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
+                    name="cardio_duration"
+                    aria-label="Duration (min)"
+                    integer
                     min={1}
                     max={240}
+                    fallback={15}
                     value={cardioDuration}
-                    onChange={(e) =>
-                      setCardioDuration(
-                        Math.max(1, Math.min(240, Number(e.target.value) || 15))
-                      )
-                    }
+                    onCommit={setCardioDuration}
+                    onLiveChange={setCardioDuration}
                     className="w-full h-11 rounded-lg border border-line bg-surface px-3 text-[13px] text-ink tabular-nums focus:outline-none focus:border-accent"
                   />
                 </div>
@@ -375,17 +403,16 @@ export function SplitBuilderModal({
                     <label className="block text-[11px] font-medium text-muted mb-1">
                       Incline (%)
                     </label>
-                    <input
-                      type="number"
-                      step={0.5}
+                    <NumericInput
+                      name="cardio_incline"
+                      aria-label="Incline (%)"
+                      decimals={1}
                       min={0}
                       max={25}
+                      fallback={0}
                       value={cardioIncline}
-                      onChange={(e) =>
-                        setCardioIncline(
-                          Math.max(0, Math.min(25, Number(e.target.value) || 0))
-                        )
-                      }
+                      onCommit={setCardioIncline}
+                      onLiveChange={setCardioIncline}
                       className="w-full h-11 rounded-lg border border-line bg-surface px-2.5 text-[13px] text-ink tabular-nums focus:outline-none focus:border-accent"
                     />
                   </div>
@@ -396,17 +423,16 @@ export function SplitBuilderModal({
                     <label className="block text-[11px] font-medium text-muted mb-1">
                       Speed (km/h)
                     </label>
-                    <input
-                      type="number"
-                      step={0.5}
+                    <NumericInput
+                      name="cardio_speed"
+                      aria-label="Speed (km/h)"
+                      decimals={1}
                       min={0.5}
                       max={40}
+                      fallback={5}
                       value={cardioSpeed}
-                      onChange={(e) =>
-                        setCardioSpeed(
-                          Math.max(0.5, Math.min(40, Number(e.target.value) || 5))
-                        )
-                      }
+                      onCommit={setCardioSpeed}
+                      onLiveChange={setCardioSpeed}
                       className="w-full h-11 rounded-lg border border-line bg-surface px-2.5 text-[13px] text-ink tabular-nums focus:outline-none focus:border-accent"
                     />
                   </div>
@@ -417,16 +443,16 @@ export function SplitBuilderModal({
                     <label className="block text-[11px] font-medium text-muted mb-1">
                       Level / Res
                     </label>
-                    <input
-                      type="number"
+                    <NumericInput
+                      name="cardio_resistance"
+                      aria-label="Level / Res"
+                      integer
                       min={1}
                       max={20}
+                      fallback={5}
                       value={cardioResistance}
-                      onChange={(e) =>
-                        setCardioResistance(
-                          Math.max(1, Math.min(20, Number(e.target.value) || 5))
-                        )
-                      }
+                      onCommit={setCardioResistance}
+                      onLiveChange={setCardioResistance}
                       className="w-full h-11 rounded-lg border border-line bg-surface px-2.5 text-[13px] text-ink tabular-nums focus:outline-none focus:border-accent"
                     />
                   </div>
