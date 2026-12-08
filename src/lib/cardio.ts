@@ -259,7 +259,7 @@ export function adjustTargetSeconds(
   state: CardioTimerState,
   deltaSeconds: number
 ): CardioTimerState {
-  const next = Math.max(60, Math.min(240 * 60, state.targetSeconds + deltaSeconds));
+  const next = Math.max(5, Math.min(23 * 3600 + 59 * 60 + 59, state.targetSeconds + deltaSeconds));
   return {
     ...state,
     targetSeconds: next,

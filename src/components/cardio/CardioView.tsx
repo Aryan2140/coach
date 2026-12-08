@@ -89,7 +89,10 @@ export function CardioView() {
   const [editNotes, setEditNotes] = useState<string>('');
   const [confirmReset, setConfirmReset] = useState(false);
   const [editingDuration, setEditingDuration] = useState(false);
-  const [durationDraft, setDurationDraft] = useState('30');
+  const [hoursDraft, setHoursDraft] = useState('0');
+  const [minutesDraft, setMinutesDraft] = useState('30');
+  const [secondsDraft, setSecondsDraft] = useState('0');
+  const editorContainerRef = useRef<HTMLDivElement | null>(null);
   const holdTimeoutRef = useRef<number | null>(null);
   const holdIntervalRef = useRef<number | null>(null);
 
@@ -106,30 +109,9 @@ export function CardioView() {
 
   useEffect(() => stopStepHold, [stopStepHold]);
 
-  const clampTargetMinutes = useCallback((mins: number) => {
-    return Math.max(1, Math.min(180, Math.round(mins)));
-  }, []);
-
-  const applyTargetMinutes = useCallback(
-    (mins: number) => {
-      const clampedSecs = clampTargetMinutes(mins) * 60;
-      setTimer((prev) => ({
-        ...prev,
-        targetSeconds: clampedSecs,
-      }));
-    },
-    [clampTargetMinutes]
-  );
-
   const stepTargetMinutes = useCallback(
     (deltaMinutes: number) => {
-      setTimer((prev) => {
-        const nextSecs = Math.max(
-          60,
-          Math.min(180 * 60, prev.targetSeconds + deltaMinutes * 60)
-        );
-        return adjustTargetSeconds(prev, nextSecs - prev.targetSeconds);
-      });
+      setTimer((prev) => adjustTargetSeconds(prev, deltaMinutes * 60));
     },
     []
   );
@@ -148,12 +130,36 @@ export function CardioView() {
   );
 
   const commitDurationDraft = useCallback(() => {
-    const parsed = Number.parseInt(durationDraft, 10);
-    if (Number.isFinite(parsed) && parsed > 0) {
-      applyTargetMinutes(parsed);
-    }
+    const rawH = Number.parseInt(hoursDraft || '0', 10);
+    const rawM = Number.parseInt(minutesDraft || '0', 10);
+    const rawS = Number.parseInt(secondsDraft || '0', 10);
+    const h = Number.isFinite(rawH) ? Math.max(0, Math.min(23, rawH)) : 0;
+    const m = Number.isFinite(rawM) ? Math.max(0, Math.min(59, rawM)) : 0;
+    const s = Number.isFinite(rawS) ? Math.max(0, Math.min(59, rawS)) : 0;
+    const totalSeconds = Math.max(5, h * 3600 + m * 60 + s);
+    setTimer((prev) => ({
+      ...prev,
+      targetSeconds: totalSeconds,
+      accumulatedMs: 0,
+      startedAtIso: null,
+      running: false,
+    }));
     setEditingDuration(false);
-  }, [applyTargetMinutes, durationDraft]);
+  }, [hoursDraft, minutesDraft, secondsDraft]);
+
+  useEffect(() => {
+    if (!editingDuration) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      if (
+        editorContainerRef.current &&
+        !editorContainerRef.current.contains(e.target as Node)
+      ) {
+        commitDurationDraft();
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [editingDuration, commitDurationDraft]);
 
   // Auto-clear reset confirmation after 4 seconds
   useEffect(() => {
@@ -382,11 +388,7 @@ export function CardioView() {
         : timer.distanceKm;
 
   return (
-    <AppShell
-      title="Cardio"
-      subtitle="Steady-state & conditioning"
-      compactHeader
-    >
+    <AppShell title="Cardio" compactHeader>
       <div className="space-y-4 pb-6">
         {statusMsg && (
           <div className="rounded-xl border border-accent/30 bg-accent-soft px-3.5 py-2.5 text-[13px] text-ink">
@@ -424,44 +426,105 @@ export function CardioView() {
 
           <div className="text-center py-2">
             {timer.mode === 'countdown' && !timer.running && editingDuration ? (
-              <div className="inline-flex items-center justify-center gap-2">
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={180}
-                  autoFocus
-                  aria-label="Countdown minutes"
-                  value={durationDraft}
-                  onChange={(e) => setDurationDraft(e.target.value)}
-                  onBlur={commitDurationDraft}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      commitDurationDraft();
-                    } else if (e.key === 'Escape') {
-                      setEditingDuration(false);
-                    }
-                  }}
-                  className="w-28 h-14 rounded-xl border border-accent bg-elevated px-3 text-center text-[36px] font-bold text-ink tabular-nums focus:outline-none"
-                />
-                <span className="text-[16px] font-semibold text-muted">min</span>
+              <div
+                ref={editorContainerRef}
+                className="inline-flex flex-wrap items-end justify-center gap-2"
+              >
+                <div className="flex flex-col items-center">
+                  <label className="text-[10px] font-medium uppercase tracking-wider text-muted mb-1">
+                    Hours
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={23}
+                    aria-label="Hours"
+                    value={hoursDraft}
+                    onChange={(e) => setHoursDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        commitDurationDraft();
+                      } else if (e.key === 'Escape') {
+                        setEditingDuration(false);
+                      }
+                    }}
+                    className="w-16 h-12 rounded-xl border border-line bg-elevated px-2 text-center text-[20px] font-bold text-ink tabular-nums focus:outline-none focus:border-accent"
+                  />
+                </div>
+                <span className="pb-2.5 text-[20px] font-bold text-muted">:</span>
+                <div className="flex flex-col items-center">
+                  <label className="text-[10px] font-medium uppercase tracking-wider text-muted mb-1">
+                    Minutes
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={59}
+                    autoFocus
+                    aria-label="Minutes"
+                    value={minutesDraft}
+                    onChange={(e) => setMinutesDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        commitDurationDraft();
+                      } else if (e.key === 'Escape') {
+                        setEditingDuration(false);
+                      }
+                    }}
+                    className="w-16 h-12 rounded-xl border border-accent bg-elevated px-2 text-center text-[20px] font-bold text-ink tabular-nums focus:outline-none"
+                  />
+                </div>
+                <span className="pb-2.5 text-[20px] font-bold text-muted">:</span>
+                <div className="flex flex-col items-center">
+                  <label className="text-[10px] font-medium uppercase tracking-wider text-muted mb-1">
+                    Seconds
+                  </label>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={59}
+                    aria-label="Seconds"
+                    value={secondsDraft}
+                    onChange={(e) => setSecondsDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        commitDurationDraft();
+                      } else if (e.key === 'Escape') {
+                        setEditingDuration(false);
+                      }
+                    }}
+                    className="w-16 h-12 rounded-xl border border-line bg-elevated px-2 text-center text-[20px] font-bold text-ink tabular-nums focus:outline-none focus:border-accent"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={commitDurationDraft}
+                  className="h-12 px-4 rounded-xl bg-accent text-on-accent text-[13px] font-semibold hover:brightness-105"
+                >
+                  Set
+                </button>
               </div>
             ) : timer.mode === 'countdown' && !timer.running ? (
               <button
                 type="button"
-                aria-label="Edit countdown minutes"
+                aria-label="Edit countdown duration"
                 onClick={() => {
-                  setDurationDraft(String(Math.round(timer.targetSeconds / 60)));
+                  const total = Math.max(0, displaySeconds);
+                  setHoursDraft(String(Math.floor(total / 3600)));
+                  setMinutesDraft(String(Math.floor((total % 3600) / 60)));
+                  setSecondsDraft(String(total % 60));
                   setEditingDuration(true);
                 }}
-                className="inline-flex flex-col items-center justify-center rounded-xl px-4 py-1 hover:bg-elevated/70 transition-colors min-h-[48px]"
+                className="inline-flex items-center justify-center rounded-xl px-4 py-1 hover:bg-elevated/70 transition-colors min-h-[48px]"
               >
                 <span className="text-[52px] leading-none font-bold tracking-tight text-ink tabular-nums">
                   {formatDurationClock(displaySeconds)}
-                </span>
-                <span className="text-[11px] text-muted mt-1">
-                  Tap time to enter minutes
                 </span>
               </button>
             ) : (
@@ -469,77 +532,28 @@ export function CardioView() {
                 {formatDurationClock(displaySeconds)}
               </div>
             )}
-
-            {timer.mode === 'countdown' && (
-              <p className="text-[12px] text-muted mt-1.5 tabular-nums">
-                Target {Math.round(timer.targetSeconds / 60)} min
-                {elapsedSeconds > 0
-                  ? ` · Elapsed ${formatDurationClock(elapsedSeconds)}`
-                  : ''}
-              </p>
-            )}
           </div>
 
-          {timer.mode === 'countdown' && !timer.running && (
-            <div
-              role="group"
-              aria-label="Quick duration presets"
-              className="grid grid-cols-5 gap-1.5"
-            >
-              {[10, 15, 20, 30, 45].map((mins) => {
-                const isSelected = Math.round(timer.targetSeconds / 60) === mins;
-                return (
-                  <button
-                    key={mins}
-                    type="button"
-                    onClick={() => applyTargetMinutes(mins)}
-                    className={`min-h-[48px] rounded-xl border text-[13px] font-semibold tabular-nums transition-colors ${
-                      isSelected
-                        ? 'bg-accent-soft border-accent text-accent'
-                        : 'bg-elevated border-line text-muted hover:text-ink hover:border-line-strong'
-                    }`}
-                  >
-                    {mins}m
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="flex items-center justify-center gap-2.5">
             {timer.mode === 'countdown' && (
-              <>
-                <button
-                  type="button"
-                  aria-label="Subtract 5 minutes"
-                  onPointerDown={() => startStepHold(-5)}
-                  onPointerUp={stopStepHold}
-                  onPointerLeave={stopStepHold}
-                  onPointerCancel={stopStepHold}
-                  className="min-h-[48px] min-w-[48px] px-2.5 rounded-xl border border-line bg-elevated text-ink text-[12px] font-semibold inline-flex items-center justify-center gap-0.5 hover:border-line-strong select-none touch-manipulation"
-                >
-                  <Minus className="w-3.5 h-3.5" />
-                  <span>5m</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label="Subtract 1 minute"
-                  onPointerDown={() => startStepHold(-1)}
-                  onPointerUp={stopStepHold}
-                  onPointerLeave={stopStepHold}
-                  onPointerCancel={stopStepHold}
-                  className="min-h-[48px] min-w-[48px] px-2.5 rounded-xl border border-line bg-elevated text-ink text-[12px] font-semibold inline-flex items-center justify-center gap-0.5 hover:border-line-strong select-none touch-manipulation"
-                >
-                  <Minus className="w-3.5 h-3.5" />
-                  <span>1m</span>
-                </button>
-              </>
+              <button
+                type="button"
+                aria-label="Subtract 5 minutes"
+                onPointerDown={() => startStepHold(-5)}
+                onPointerUp={stopStepHold}
+                onPointerLeave={stopStepHold}
+                onPointerCancel={stopStepHold}
+                className="min-h-[48px] min-w-[48px] px-3 rounded-xl border border-line bg-elevated text-ink text-[13px] font-semibold inline-flex items-center justify-center gap-1 hover:border-line-strong select-none touch-manipulation"
+              >
+                <Minus className="w-4 h-4" />
+                <span>5m</span>
+              </button>
             )}
 
             <button
               type="button"
               onClick={handleToggleRun}
-              className="min-h-[48px] px-5 rounded-xl bg-accent text-on-accent text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition-all"
+              className="min-h-[48px] px-6 rounded-xl bg-accent text-on-accent text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition-all"
             >
               {timer.running ? (
                 <>
@@ -573,32 +587,18 @@ export function CardioView() {
             </button>
 
             {timer.mode === 'countdown' && (
-              <>
-                <button
-                  type="button"
-                  aria-label="Add 1 minute"
-                  onPointerDown={() => startStepHold(1)}
-                  onPointerUp={stopStepHold}
-                  onPointerLeave={stopStepHold}
-                  onPointerCancel={stopStepHold}
-                  className="min-h-[48px] min-w-[48px] px-2.5 rounded-xl border border-line bg-elevated text-ink text-[12px] font-semibold inline-flex items-center justify-center gap-0.5 hover:border-line-strong select-none touch-manipulation"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>1m</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label="Add 5 minutes"
-                  onPointerDown={() => startStepHold(5)}
-                  onPointerUp={stopStepHold}
-                  onPointerLeave={stopStepHold}
-                  onPointerCancel={stopStepHold}
-                  className="min-h-[48px] min-w-[48px] px-2.5 rounded-xl border border-line bg-elevated text-ink text-[12px] font-semibold inline-flex items-center justify-center gap-0.5 hover:border-line-strong select-none touch-manipulation"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>5m</span>
-                </button>
-              </>
+              <button
+                type="button"
+                aria-label="Add 5 minutes"
+                onPointerDown={() => startStepHold(5)}
+                onPointerUp={stopStepHold}
+                onPointerLeave={stopStepHold}
+                onPointerCancel={stopStepHold}
+                className="min-h-[48px] min-w-[48px] px-3 rounded-xl border border-line bg-elevated text-ink text-[13px] font-semibold inline-flex items-center justify-center gap-1 hover:border-line-strong select-none touch-manipulation"
+              >
+                <Plus className="w-4 h-4" />
+                <span>5m</span>
+              </button>
             )}
           </div>
         </section>
