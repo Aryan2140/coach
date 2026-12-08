@@ -20,16 +20,20 @@ import { displayEnergyFromKcal, kcalFromDisplayEnergy } from '@/lib/macroHelpers
 import {
   NUTRITION_PHASE_PRESETS,
   buildMaintenanceRampPlan,
-  buildPresetTargets,
   buildQueuedPhaseFromPreset,
+  calculateAdaptivePreset,
   computePhaseProgress,
+  computeRecentIntakeAverage,
   estimateMaintenanceFromPhase,
   getEffectivePhaseTargets,
   type MacroTargetsTuple,
   type NutritionPhasePreset,
+  type PresetFeedbackOption,
 } from '@/lib/nutritionCoach';
+import { getTodayIsoDate } from '@/lib/schedule';
 import type { SaveNewPhaseInput } from '@/lib/useNutritionPhase';
 import type {
+  NutritionLog,
   NutritionPhase,
   NutritionPhaseType,
   QueuedNextPhase,
@@ -39,20 +43,34 @@ import type {
 /* 1. Phase Setup / Custom Plan Modal                                  */
 /* ------------------------------------------------------------------ */
 
+const FEEDBACK_PILLS: Array<{ id: PresetFeedbackOption; label: string }> = [
+  { id: 'keep_carbs', label: 'Keep more carbs' },
+  { id: 'make_gentler', label: 'Make gentler' },
+  { id: 'higher_protein', label: 'Higher protein' },
+];
+
 export function PhaseSetupModal({
   isOpen,
   onClose,
   templates,
   busy,
   onSave,
+  nutritionLogs = [],
+  stalledCount = 0,
+  todayIso,
 }: {
   isOpen: boolean;
   onClose: () => void;
   templates: NutritionPhase[];
   busy: boolean;
   onSave: (input: SaveNewPhaseInput) => Promise<void>;
+  nutritionLogs?: NutritionLog[];
+  stalledCount?: number;
+  todayIso?: string;
 }) {
   const { preferences } = usePreferences();
+  const effectiveToday = todayIso ?? getTodayIsoDate();
+
   const baseMaintenance: MacroTargetsTuple = useMemo(
     () => ({
       kcal: Math.round(preferences.daily_energy_target_kcal || 2400),
@@ -68,32 +86,86 @@ export function PhaseSetupModal({
     ]
   );
 
+  const recentIntake = useMemo(
+    () => computeRecentIntakeAverage(nutritionLogs, effectiveToday, 14),
+    [nutritionLogs, effectiveToday]
+  );
+
   const [selectedType, setSelectedType] = useState<NutritionPhaseType>('cut');
   const [name, setName] = useState('Cut');
   const [durationWeeks, setDurationWeeks] = useState(10);
-  const [targetKcal, setTargetKcal] = useState(() =>
-    buildPresetTargets(NUTRITION_PHASE_PRESETS[2], baseMaintenance).kcal
-  );
-  const [proteinG, setProteinG] = useState(baseMaintenance.protein_g);
-  const [carbsG, setCarbsG] = useState(() =>
-    buildPresetTargets(NUTRITION_PHASE_PRESETS[2], baseMaintenance).carbs_g
-  );
-  const [fatG, setFatG] = useState(() =>
-    buildPresetTargets(NUTRITION_PHASE_PRESETS[2], baseMaintenance).fat_g
-  );
+  const [feedback, setFeedback] = useState<PresetFeedbackOption[]>([]);
+
+  const initialAdaptive = calculateAdaptivePreset({
+    preset: NUTRITION_PHASE_PRESETS[2],
+    recentIntake,
+    fallbackTargets: baseMaintenance,
+    stalledCount,
+    feedback: [],
+  });
+
+  const [targetKcal, setTargetKcal] = useState(() => initialAdaptive.proposed.kcal);
+  const [proteinG, setProteinG] = useState(() => initialAdaptive.proposed.protein_g);
+  const [carbsG, setCarbsG] = useState(() => initialAdaptive.proposed.carbs_g);
+  const [fatG, setFatG] = useState(() => initialAdaptive.proposed.fat_g);
   const [saveAsTemplate, setSaveAsTemplate] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const applyPreset = (preset: NutritionPhasePreset) => {
-    const t = buildPresetTargets(preset, baseMaintenance);
+  const activePreset = useMemo(
+    () => NUTRITION_PHASE_PRESETS.find((p) => p.id === selectedType) ?? null,
+    [selectedType]
+  );
+
+  const adaptivePreview = useMemo(() => {
+    if (!activePreset) return null;
+    return calculateAdaptivePreset({
+      preset: activePreset,
+      recentIntake,
+      fallbackTargets: baseMaintenance,
+      stalledCount,
+      feedback,
+    });
+  }, [activePreset, baseMaintenance, feedback, recentIntake, stalledCount]);
+
+  const applyPreset = (
+    preset: NutritionPhasePreset,
+    nextFeedback: PresetFeedbackOption[] = feedback
+  ) => {
+    const calc = calculateAdaptivePreset({
+      preset,
+      recentIntake,
+      fallbackTargets: baseMaintenance,
+      stalledCount,
+      feedback: nextFeedback,
+    });
     setSelectedType(preset.id);
     setName(preset.name);
     setDurationWeeks(preset.defaultWeeks);
-    setTargetKcal(t.kcal);
-    setProteinG(t.protein_g);
-    setCarbsG(t.carbs_g);
-    setFatG(t.fat_g);
+    setTargetKcal(calc.proposed.kcal);
+    setProteinG(calc.proposed.protein_g);
+    setCarbsG(calc.proposed.carbs_g);
+    setFatG(calc.proposed.fat_g);
     setSaveAsTemplate(false);
+  };
+
+  const toggleFeedback = (option: PresetFeedbackOption) => {
+    const next = feedback.includes(option)
+      ? feedback.filter((f) => f !== option)
+      : [...feedback, option];
+    setFeedback(next);
+    if (activePreset) {
+      const calc = calculateAdaptivePreset({
+        preset: activePreset,
+        recentIntake,
+        fallbackTargets: baseMaintenance,
+        stalledCount,
+        feedback: next,
+      });
+      setTargetKcal(calc.proposed.kcal);
+      setProteinG(calc.proposed.protein_g);
+      setCarbsG(calc.proposed.carbs_g);
+      setFatG(calc.proposed.fat_g);
+    }
   };
 
   const applyTemplate = (tpl: NutritionPhase) => {
@@ -203,6 +275,64 @@ export function PhaseSetupModal({
               );
             })}
           </div>
+
+          {adaptivePreview && (
+            <div className="rounded-xl bg-elevated border border-line p-3 space-y-2.5">
+              <div className="grid grid-cols-2 gap-2 text-[11px] tabular-nums">
+                <div className="rounded-lg bg-surface border border-line px-2.5 py-2">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+                    {adaptivePreview.source === 'recent_logs'
+                      ? `Current (${adaptivePreview.loggedDays}d avg)`
+                      : 'Current Profile'}
+                  </div>
+                  <div className="text-[13px] font-semibold text-ink mt-0.5">
+                    {displayEnergyFromKcal(adaptivePreview.baseline.kcal, energyUnit)}{' '}
+                    {energyUnit}
+                  </div>
+                  <div className="text-muted">
+                    P {adaptivePreview.baseline.protein_g} · C{' '}
+                    {adaptivePreview.baseline.carbs_g} · F{' '}
+                    {adaptivePreview.baseline.fat_g}g
+                  </div>
+                </div>
+                <div className="rounded-lg bg-accent-soft border border-accent/35 px-2.5 py-2">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-accent">
+                    Proposed
+                  </div>
+                  <div className="text-[13px] font-semibold text-ink mt-0.5">
+                    {displayEnergyFromKcal(targetKcal, energyUnit)} {energyUnit}
+                  </div>
+                  <div className="text-ink/80">
+                    P {proteinG} · C {carbsG} · F {fatG}g
+                  </div>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-muted leading-snug">
+                {adaptivePreview.reason}
+              </p>
+
+              <div className="flex flex-wrap gap-1.5">
+                {FEEDBACK_PILLS.map((pill) => {
+                  const selected = feedback.includes(pill.id);
+                  return (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      onClick={() => toggleFeedback(pill.id)}
+                      className={`min-h-[34px] px-2.5 rounded-full text-[11px] font-medium border transition-colors ${
+                        selected
+                          ? 'bg-accent text-accent-fg border-accent'
+                          : 'bg-surface border-line text-muted hover:text-ink hover:border-line-strong'
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {templates.length > 0 && (

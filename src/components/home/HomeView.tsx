@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Activity, Calendar, SlidersHorizontal } from 'lucide-react';
+import { Activity, Calendar, Settings } from 'lucide-react';
 import {
   computeElapsedMs,
   computeRemainingMs,
@@ -310,15 +310,15 @@ export function HomeView() {
       rightSlot={
         <Link
           href="/settings"
-          aria-label="Unit Settings"
-          className="w-12 h-12 min-w-12 min-h-12 rounded-xl bg-surface border border-line flex items-center justify-center text-muted hover:text-ink"
+          aria-label="Settings"
+          className="w-9 h-9 min-w-9 min-h-9 rounded-xl bg-surface border border-line flex items-center justify-center text-muted hover:text-ink hover:border-line-strong transition-colors"
         >
-          <SlidersHorizontal className="w-4 h-4" />
+          <Settings className="w-4 h-4" />
         </Link>
       }
     >
       {activePhase && (
-        <div className="mb-2 flex items-center">
+        <div className="mb-1.5 flex items-center">
           <button
             type="button"
             onClick={() => {
@@ -328,13 +328,13 @@ export function HomeView() {
                 setPhaseQuickOpen(true);
               }
             }}
-            className={`min-h-[36px] max-w-full px-3 py-1 rounded-full bg-surface border text-[12px] font-medium inline-flex items-center gap-1.5 tabular-nums transition-colors truncate ${
+            className={`h-8 max-w-full px-2.5 rounded-full bg-surface border text-[11px] font-medium inline-flex items-center gap-1.5 tabular-nums transition-colors truncate ${
               phaseProgress?.isEnded
                 ? 'border-accent/50 text-ink'
                 : 'border-line hover:border-line-strong text-ink'
             }`}
           >
-            <Calendar className="w-3.5 h-3.5 text-accent shrink-0" />
+            <Calendar className="w-3 h-3 text-accent shrink-0" />
             <span className="truncate">
               {formatPhasePillText(activePhase, phaseTodayIso)}
             </span>
@@ -485,6 +485,8 @@ export function HomeView() {
         onClose={() => setPhaseSetupOpen(false)}
         templates={phaseTemplates}
         busy={phaseBusy}
+        nutritionLogs={nutritionLogs}
+        todayIso={phaseTodayIso}
         onSave={async (input) => {
           await startPhase(input);
           setPhaseSetupOpen(false);

@@ -41,7 +41,11 @@ import {
   getScheduledMealsForDate,
   type ScheduledMealItem,
 } from '@/lib/nutrition';
-import { formatPhasePillText } from '@/lib/nutritionCoach';
+import {
+  detectStalledExercises,
+  evaluateStallFuelFeedback,
+  formatPhasePillText,
+} from '@/lib/nutritionCoach';
 import {
   deleteFoodItem,
   deleteMeal,
@@ -57,10 +61,13 @@ import type { FoodItem, Meal, NutritionLog } from '@/types/database';
 type MealPlanSubTab = 'today' | 'meals' | 'ingredients';
 
 export function NutritionView() {
-  const { preferences } = usePreferences();
+  const { preferences, updatePreferences } = usePreferences();
   const { openLogMacros } = useQuickActions();
   const {
     userId,
+    exercises,
+    splitExercises,
+    historyByExercise,
     foodItems,
     meals,
     mealIngredients,
@@ -87,6 +94,8 @@ export function NutritionView() {
   const [phaseQuickOpen, setPhaseQuickOpen] = useState(false);
   const [endPhaseOpen, setEndPhaseOpen] = useState(false);
   const [endPromptDismissed, setEndPromptDismissed] = useState(false);
+  const [stallDismissed, setStallDismissed] = useState(false);
+  const [applyingStall, setApplyingStall] = useState(false);
   const [shareState, setShareState] = useState<{
     open: boolean;
     tab: 'import' | 'export' | 'ai';
@@ -119,6 +128,79 @@ export function NutritionView() {
     () => getResolvedMacroTargets(preferences, todayStr),
     [preferences, todayStr]
   );
+
+  const stalledInfo = useMemo(
+    () =>
+      detectStalledExercises({
+        exercises,
+        splitExercises,
+        historyByExercise,
+      }),
+    [exercises, splitExercises, historyByExercise]
+  );
+
+  const stallFeedback = useMemo(
+    () =>
+      evaluateStallFuelFeedback({
+        exercises,
+        splitExercises,
+        historyByExercise,
+        nutritionLogs: logs,
+        targetKcal: resolvedTargets.energy_kcal,
+        targetProteinG: resolvedTargets.protein_g,
+        todayIso: todayStr,
+      }),
+    [
+      exercises,
+      historyByExercise,
+      logs,
+      resolvedTargets.energy_kcal,
+      resolvedTargets.protein_g,
+      splitExercises,
+      todayStr,
+    ]
+  );
+
+  const handleApplyStallFeedback = async () => {
+    if (!stallFeedback || applyingStall) return;
+    setApplyingStall(true);
+    setActionError(null);
+    try {
+      const nextKcal = Math.round(
+        (preferences.daily_energy_target_kcal || 2400) + stallFeedback.deltaKcal
+      );
+      const nextProtein = Math.round(
+        (preferences.daily_protein_target_g || 180) + stallFeedback.deltaProteinG
+      );
+      const nextCarbs = Math.round(
+        (preferences.daily_carbs_target_g || 250) + stallFeedback.deltaCarbsG
+      );
+      const nextFat = Math.round(preferences.daily_fat_target_g || 70);
+
+      if (activePhase) {
+        await updatePhaseTargets({
+          target_kcal: nextKcal,
+          target_protein_g: nextProtein,
+          target_carbs_g: nextCarbs,
+          target_fat_g: nextFat,
+        });
+      } else {
+        await updatePreferences({
+          daily_energy_target_kcal: nextKcal,
+          daily_protein_target_g: nextProtein,
+          daily_carbs_target_g: nextCarbs,
+          daily_fat_target_g: nextFat,
+        });
+      }
+      setStallDismissed(true);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Failed to apply nutrition adjustment.'
+      );
+    } finally {
+      setApplyingStall(false);
+    }
+  };
 
   const scheduledMeals = useMemo(
     () =>
@@ -343,6 +425,37 @@ export function NutritionView() {
           </div>
         )}
 
+        {/* Stall & Fuel Feedback Banner */}
+        {stallFeedback && !stallDismissed && (
+          <div className="rounded-2xl bg-surface border border-line-strong p-3.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold text-ink tabular-nums">
+                {stallFeedback.headline}
+              </p>
+              <p className="text-[12px] text-muted tabular-nums">
+                {stallFeedback.detail}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setStallDismissed(true)}
+                className="min-h-10 px-2.5 rounded-xl text-[12px] font-medium text-muted hover:text-ink"
+              >
+                Dismiss
+              </button>
+              <button
+                type="button"
+                disabled={applyingStall}
+                onClick={() => void handleApplyStallFeedback()}
+                className="min-h-10 px-3 rounded-xl bg-accent text-accent-fg text-[12px] font-semibold disabled:opacity-60"
+              >
+                {applyingStall ? 'Applying...' : 'Apply'}
+              </button>
+            </div>
+          </div>
+        )}
+
         <DailyIntakeSummary
           totals={totals}
           resolvedTargets={resolvedTargets}
@@ -535,6 +648,9 @@ export function NutritionView() {
         onClose={() => setPhaseSetupOpen(false)}
         templates={phaseTemplates}
         busy={phaseBusy}
+        nutritionLogs={logs}
+        stalledCount={stalledInfo.stalledCount}
+        todayIso={phaseTodayIso}
         onSave={async (input) => {
           await startPhase(input);
           setPhaseSetupOpen(false);

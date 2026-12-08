@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Activity, Home, Settings, Utensils } from 'lucide-react';
+import { Activity, Home, LineChart, Utensils } from 'lucide-react';
 import {
   useAppData,
   useWorkoutSession,
@@ -25,7 +25,7 @@ const LEFT_TABS: NavTab[] = [
 
 const RIGHT_TABS: NavTab[] = [
   { href: '/nutrition', label: 'Nutrition', icon: Utensils },
-  { href: '/settings', label: 'Settings', icon: Settings },
+  { href: '/progress', label: 'Progress', icon: LineChart },
 ];
 
 function BarbellIcon({

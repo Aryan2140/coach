@@ -1,7 +1,14 @@
+import {
+  calculateNextSessionTarget,
+  type ExerciseSessionHistory,
+} from './progressionEngine';
 import type {
+  Exercise,
+  NutritionLog,
   NutritionPhase,
   NutritionPhaseType,
   QueuedNextPhase,
+  SplitExercise,
 } from '../types/database';
 
 export interface NutritionPhasePreset {
@@ -17,8 +24,8 @@ export const NUTRITION_PHASE_PRESETS: NutritionPhasePreset[] = [
     id: 'lean_bulk',
     name: 'Lean Bulk',
     defaultWeeks: 16,
-    kcalDeltaFromMaintenance: 250,
-    summary: 'Slow surplus to build lean mass',
+    kcalDeltaFromMaintenance: 200,
+    summary: 'Modest surplus focused on training carbs',
   },
   {
     id: 'recomp',
@@ -31,14 +38,14 @@ export const NUTRITION_PHASE_PRESETS: NutritionPhasePreset[] = [
     id: 'cut',
     name: 'Cut',
     defaultWeeks: 10,
-    kcalDeltaFromMaintenance: -450,
-    summary: 'Steady deficit for sustained fat loss',
+    kcalDeltaFromMaintenance: -350,
+    summary: 'Steady deficit protecting protein and carbs',
   },
   {
     id: 'mini_cut',
     name: 'Mini Cut',
     defaultWeeks: 4,
-    kcalDeltaFromMaintenance: -650,
+    kcalDeltaFromMaintenance: -500,
     summary: 'Short, focused deficit block',
   },
   {
@@ -377,5 +384,326 @@ export function buildQueuedPhaseFromPreset(
     target_protein_g: t.protein_g,
     target_carbs_g: t.carbs_g,
     target_fat_g: t.fat_g,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Progression-Linked Stall Feedback & Adaptive Presets                */
+/* ------------------------------------------------------------------ */
+
+export interface RecentIntakeAverage {
+  loggedDays: number;
+  avgKcal: number;
+  avgProteinG: number;
+  avgCarbsG: number;
+  avgFatG: number;
+}
+
+/**
+ * Averages daily intake over the past `windowDays` days (inclusive of `todayIso`),
+ * counting only days with at least one logged entry so unlogged days do not distort averages.
+ */
+export function computeRecentIntakeAverage(
+  logs: Pick<NutritionLog, 'logged_date' | 'energy_kcal' | 'protein_g' | 'carbs_g' | 'fat_g'>[],
+  todayIso: string,
+  windowDays = 14
+): RecentIntakeAverage {
+  const startIso = addDaysIso(todayIso, -(Math.max(1, windowDays) - 1));
+  const byDay = new Map<string, { kcal: number; p: number; c: number; f: number }>();
+
+  for (const log of logs) {
+    if (log.logged_date < startIso || log.logged_date > todayIso) continue;
+    const prev = byDay.get(log.logged_date) ?? { kcal: 0, p: 0, c: 0, f: 0 };
+    prev.kcal += Number(log.energy_kcal) || 0;
+    prev.p += Number(log.protein_g) || 0;
+    prev.c += Number(log.carbs_g) || 0;
+    prev.f += Number(log.fat_g) || 0;
+    byDay.set(log.logged_date, prev);
+  }
+
+  const validDays = [...byDay.values()].filter((d) => d.kcal > 0 || d.p > 0);
+  if (validDays.length === 0) {
+    return { loggedDays: 0, avgKcal: 0, avgProteinG: 0, avgCarbsG: 0, avgFatG: 0 };
+  }
+
+  const n = validDays.length;
+  return {
+    loggedDays: n,
+    avgKcal: Math.round(validDays.reduce((s, d) => s + d.kcal, 0) / n),
+    avgProteinG: Math.round(validDays.reduce((s, d) => s + d.p, 0) / n),
+    avgCarbsG: Math.round(validDays.reduce((s, d) => s + d.c, 0) / n),
+    avgFatG: Math.round(validDays.reduce((s, d) => s + d.f, 0) / n),
+  };
+}
+
+export interface StallFuelFeedback {
+  kind: 'increase_protein' | 'increase_carbs';
+  stalledCount: number;
+  stalledExerciseNames: string[];
+  headline: string;
+  detail: string;
+  deltaProteinG: number;
+  deltaCarbsG: number;
+  deltaKcal: number;
+}
+
+/**
+ * Counts exercises stalled across 3 or more consecutive clean sessions via `progressionEngine.ts`.
+ */
+export function detectStalledExercises(input: {
+  exercises: Pick<Exercise, 'id' | 'name'>[];
+  splitExercises: Pick<SplitExercise, 'exercise_id' | 'target_sets' | 'rep_min' | 'rep_max' | 'weight_step_kg'>[];
+  historyByExercise: Record<string, ExerciseSessionHistory[]>;
+}): { stalledCount: number; stalledExerciseNames: string[] } {
+  const nameById = new Map(input.exercises.map((e) => [e.id, e.name]));
+  const configById = new Map<
+    string,
+    { targetSets: number; repMin: number; repMax: number; weightStepKg: number }
+  >();
+
+  for (const se of input.splitExercises) {
+    if (!configById.has(se.exercise_id)) {
+      configById.set(se.exercise_id, {
+        targetSets: se.target_sets,
+        repMin: se.rep_min,
+        repMax: se.rep_max,
+        weightStepKg: Number(se.weight_step_kg) || 2.5,
+      });
+    }
+  }
+
+  const candidateIds = new Set<string>([
+    ...configById.keys(),
+    ...Object.keys(input.historyByExercise),
+  ]);
+
+  const stalledNames: string[] = [];
+  for (const exerciseId of candidateIds) {
+    const sessions = input.historyByExercise[exerciseId];
+    if (!sessions || sessions.length < 3) continue;
+    const cfg = configById.get(exerciseId) ?? {
+      targetSets: 3,
+      repMin: 6,
+      repMax: 10,
+      weightStepKg: 2.5,
+    };
+    const name = nameById.get(exerciseId) ?? 'Exercise';
+    const target = calculateNextSessionTarget(
+      {
+        exerciseId,
+        exerciseName: name,
+        targetSets: cfg.targetSets,
+        repMin: cfg.repMin,
+        repMax: cfg.repMax,
+        weightStepKg: cfg.weightStepKg,
+      },
+      sessions
+    );
+    if (target.stalledSessionsCount >= 3) {
+      stalledNames.push(name);
+    }
+  }
+
+  return { stalledCount: stalledNames.length, stalledExerciseNames: stalledNames };
+}
+
+/**
+ * Cross-references multi-lift stalls (3+ consecutive sessions) against 14-day nutrition logs.
+ */
+export function evaluateStallFuelFeedback(input: {
+  exercises: Pick<Exercise, 'id' | 'name'>[];
+  splitExercises: Pick<SplitExercise, 'exercise_id' | 'target_sets' | 'rep_min' | 'rep_max' | 'weight_step_kg'>[];
+  historyByExercise: Record<string, ExerciseSessionHistory[]>;
+  nutritionLogs: Pick<NutritionLog, 'logged_date' | 'energy_kcal' | 'protein_g' | 'carbs_g' | 'fat_g'>[];
+  targetKcal: number;
+  targetProteinG: number;
+  todayIso: string;
+}): StallFuelFeedback | null {
+  const { stalledCount, stalledExerciseNames } = detectStalledExercises({
+    exercises: input.exercises,
+    splitExercises: input.splitExercises,
+    historyByExercise: input.historyByExercise,
+  });
+
+  if (stalledCount < 2) return null;
+
+  const intake = computeRecentIntakeAverage(input.nutritionLogs, input.todayIso, 14);
+  if (intake.loggedDays < 4) return null;
+
+  const proteinGap = Math.round(input.targetProteinG - intake.avgProteinG);
+  if (proteinGap >= 10) {
+    const deltaProteinG = Math.min(40, Math.max(15, Math.round(proteinGap / 5) * 5));
+    return {
+      kind: 'increase_protein',
+      stalledCount,
+      stalledExerciseNames,
+      headline: `${stalledCount} lifts stalled: consider +${deltaProteinG}g protein/day`,
+      detail: `14-day average protein is ${intake.avgProteinG}g vs ${Math.round(input.targetProteinG)}g target.`,
+      deltaProteinG,
+      deltaCarbsG: 0,
+      deltaKcal: deltaProteinG * 4,
+    };
+  }
+
+  if (intake.avgKcal <= input.targetKcal + 50) {
+    const deltaCarbsG = 35;
+    const deltaKcal = deltaCarbsG * 4;
+    return {
+      kind: 'increase_carbs',
+      stalledCount,
+      stalledExerciseNames,
+      headline: `Stall detected: try +${deltaCarbsG}g carbs (+${deltaKcal} kcal/day)`,
+      detail: `Protein averaged ${intake.avgProteinG}g over ${intake.loggedDays}d while ${stalledCount} lifts stalled across 3+ sessions.`,
+      deltaProteinG: 0,
+      deltaCarbsG,
+      deltaKcal,
+    };
+  }
+
+  return null;
+}
+
+export type PresetFeedbackOption = 'keep_carbs' | 'make_gentler' | 'higher_protein';
+
+export interface AdaptivePresetResult {
+  baseline: MacroTargetsTuple;
+  proposed: MacroTargetsTuple;
+  source: 'recent_logs' | 'active_profile';
+  loggedDays: number;
+  reason: string;
+}
+
+const HORMONAL_FAT_FLOOR_G = 50;
+
+/**
+ * Science-based dynamic preset calculator:
+ * - Uses 7 to 14 day average intake when >= 4 logged days exist; otherwise active profile targets.
+ * - Always protects protein first.
+ * - In cuts (-300 to -400 kcal) and mini cuts (-450 to -550 kcal), trims dietary fats first
+ *   down to the 50g hormonal floor before reducing training carbs.
+ * - In lean bulk (+150 to +250 kcal), allocates the majority (~80%) of the surplus to carbs.
+ * - Supports interactive user feedback pills (`keep_carbs`, `make_gentler`, `higher_protein`).
+ */
+export function calculateAdaptivePreset(input: {
+  preset: NutritionPhasePreset;
+  recentIntake: RecentIntakeAverage;
+  fallbackTargets: MacroTargetsTuple;
+  stalledCount?: number;
+  feedback?: PresetFeedbackOption[];
+}): AdaptivePresetResult {
+  const feedbackSet = new Set(input.feedback ?? []);
+  const useLogs = input.recentIntake.loggedDays >= 4 && input.recentIntake.avgKcal >= 900;
+
+  const baseline: MacroTargetsTuple = useLogs
+    ? {
+        kcal: input.recentIntake.avgKcal,
+        protein_g: Math.max(input.recentIntake.avgProteinG, Math.round(input.fallbackTargets.protein_g * 0.9)),
+        carbs_g: Math.max(40, input.recentIntake.avgCarbsG),
+        fat_g: Math.max(HORMONAL_FAT_FLOOR_G, input.recentIntake.avgFatG),
+      }
+    : {
+        kcal: Math.round(input.fallbackTargets.kcal),
+        protein_g: Math.round(input.fallbackTargets.protein_g),
+        carbs_g: Math.round(input.fallbackTargets.carbs_g),
+        fat_g: Math.round(input.fallbackTargets.fat_g),
+      };
+
+  // Protect current protein target at minimum
+  const protectedProtein = Math.max(
+    baseline.protein_g,
+    Math.round(input.fallbackTargets.protein_g)
+  );
+
+  let deltaKcal = input.preset.kcalDeltaFromMaintenance;
+  const stalled = (input.stalledCount ?? 0) >= 2;
+
+  if (input.preset.id === 'lean_bulk') {
+    deltaKcal = stalled ? 250 : 200;
+  } else if (input.preset.id === 'cut') {
+    deltaKcal = stalled ? -300 : -350;
+  } else if (input.preset.id === 'mini_cut') {
+    deltaKcal = stalled ? -450 : -500;
+  } else if (input.preset.id === 'maintenance' && stalled) {
+    deltaKcal = 100;
+  }
+
+  if (feedbackSet.has('make_gentler') && deltaKcal !== 0) {
+    deltaKcal = Math.round((deltaKcal * 0.7) / 25) * 25;
+  }
+
+  let nextKcal = Math.max(1000, Math.min(10000, Math.round(baseline.kcal + deltaKcal)));
+  let nextProteinG = protectedProtein;
+  let nextCarbsG = baseline.carbs_g;
+  let nextFatG = baseline.fat_g;
+
+  if (deltaKcal < 0) {
+    // Cut / Mini Cut: protect protein and training carbs; trim fats first down to 50g floor.
+    const deficitNeeded = Math.abs(deltaKcal);
+    const trimmableFatG = Math.max(0, baseline.fat_g - HORMONAL_FAT_FLOOR_G);
+    const fatCutG = Math.min(trimmableFatG, Math.round(deficitNeeded / 9));
+    nextFatG = baseline.fat_g - fatCutG;
+    const remainingDeficit = Math.max(0, deficitNeeded - fatCutG * 9);
+    const carbCutG = Math.round(remainingDeficit / 4);
+    nextCarbsG = Math.max(50, baseline.carbs_g - carbCutG);
+  } else if (deltaKcal > 0) {
+    // Lean Bulk / Stall recovery: allocate ~80% of surplus to carbohydrates, ~20% to fats.
+    const carbAddG = Math.round((deltaKcal * 0.8) / 4);
+    const fatAddG = Math.round((deltaKcal * 0.2) / 9);
+    nextCarbsG = baseline.carbs_g + carbAddG;
+    nextFatG = baseline.fat_g + fatAddG;
+  }
+
+  if (feedbackSet.has('higher_protein')) {
+    const bumpG = 20;
+    nextProteinG += bumpG;
+    const offsetKcal = bumpG * 4;
+    const extraFatTrimG = Math.min(
+      Math.max(0, nextFatG - HORMONAL_FAT_FLOOR_G),
+      Math.round(offsetKcal / 9)
+    );
+    nextFatG -= extraFatTrimG;
+    const remKcal = Math.max(0, offsetKcal - extraFatTrimG * 9);
+    nextCarbsG = Math.max(50, nextCarbsG - Math.round(remKcal / 4));
+  }
+
+  if (feedbackSet.has('keep_carbs')) {
+    const carbBoostG = 25;
+    const fatSwapG = Math.min(
+      Math.max(0, nextFatG - HORMONAL_FAT_FLOOR_G),
+      Math.round((carbBoostG * 4) / 9)
+    );
+    nextCarbsG += carbBoostG;
+    if (fatSwapG > 0) {
+      nextFatG -= fatSwapG;
+    } else {
+      // Fat is already at hormonal floor; ease kcal slightly to preserve training carbs
+      nextKcal += 75;
+    }
+  }
+
+  // Build 1 concise science-backed reason line (no em dashes, no filler)
+  const sourceLabel = useLogs
+    ? `Based on your ${input.recentIntake.loggedDays}-day avg`
+    : 'Based on your active macro profile';
+  let detailClause = 'holding protein steady';
+  if (deltaKcal < 0) {
+    detailClause = `fats trimmed toward ${HORMONAL_FAT_FLOOR_G}g floor to protect training carbs`;
+  } else if (deltaKcal > 0) {
+    detailClause = stalled
+      ? 'extra carbs added to break recent lift stalls'
+      : 'surplus focused on carbohydrates to fuel training';
+  }
+
+  return {
+    baseline,
+    proposed: {
+      kcal: nextKcal,
+      protein_g: nextProteinG,
+      carbs_g: nextCarbsG,
+      fat_g: nextFatG,
+    },
+    source: useLogs ? 'recent_logs' : 'active_profile',
+    loggedDays: input.recentIntake.loggedDays,
+    reason: `${sourceLabel}, ${detailClause}.`,
   };
 }
