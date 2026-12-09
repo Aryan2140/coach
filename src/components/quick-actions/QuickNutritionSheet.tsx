@@ -44,7 +44,7 @@ function QuickNutritionBody({
   const { preferences } = usePreferences();
 
   const [nutritionTab, setNutritionTab] =
-    useState<NutritionSheetTab>(defaultTab);
+    useState<NutritionSheetTab>('describe');
   const [macroLabel, setMacroLabel] = useState('');
   const [macroEnergy, setMacroEnergy] = useState(500);
   const [macroProtein, setMacroProtein] = useState(40);

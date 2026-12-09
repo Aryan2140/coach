@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 
 const PRIMARY_MODEL = 'gemini-3.1-flash-lite-preview';
-const FALLBACK_MODEL = 'gemini-2.5-flash-lite';
+const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 const REQUEST_TIMEOUT_MS = 8_000;
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
 
