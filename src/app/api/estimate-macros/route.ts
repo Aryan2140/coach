@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 
-const PRIMARY_MODEL = 'gemini-3.1-flash-lite';
-const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
-const REQUEST_TIMEOUT_MS = 15_000;
+const PRIMARY_MODEL = 'gemini-3.1-flash-lite-preview';
+const FALLBACK_MODEL = 'gemini-2.5-flash-lite';
+const REQUEST_TIMEOUT_MS = 8_000;
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
 
 export interface MacroBreakdownItem {
@@ -119,9 +119,7 @@ async function estimateWithGemini(
   description: string,
   apiKey: string
 ): Promise<EstimatedMealResponse> {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(
-    apiKey
-  )}`;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent`;
 
   const prompt = [
     'You are a sports nutritionist estimating macronutrients for a meal description.',
@@ -140,48 +138,46 @@ async function estimateWithGemini(
     `Meal description: ${description}`,
   ].join('\n');
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        temperature: 0.2,
+      },
+    }),
+  });
 
-  try {
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.2,
-        },
-      }),
-    });
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => '');
-      const err = new Error(
-        `Gemini ${modelId} failed (${res.status}): ${errText.slice(0, 160)}`
-      );
-      (err as Error & { status?: number }).status = res.status;
-      throw err;
-    }
-
-    const payload = (await res.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
-
-    const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-    const parsed = parseGeminiPayload(rawText, modelId);
-    if (!parsed) {
-      throw new Error(`Gemini ${modelId} returned invalid JSON.`);
-    }
-
-    return parsed;
-  } finally {
-    clearTimeout(timeout);
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    console.error(`[estimate-macros] Gemini ${modelId} HTTP ${res.status}: ${errText}`);
+    const err = new Error(
+      `Gemini ${modelId} returned HTTP ${res.status}${errText ? `: ${errText.slice(0, 200)}` : ''}`
+    );
+    (err as Error & { status?: number }).status = res.status;
+    throw err;
   }
+
+  const payload = (await res.json()) as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+    }>;
+  };
+
+  const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+  const parsed = parseGeminiPayload(rawText, modelId);
+  if (!parsed) {
+    console.error(`[estimate-macros] Gemini ${modelId} returned invalid JSON:`, rawText);
+    throw new Error(`Gemini ${modelId} returned invalid JSON.`);
+  }
+
+  return parsed;
 }
 
 export async function POST(request: Request) {
@@ -260,12 +256,14 @@ export async function POST(request: Request) {
       } catch (fallbackErr) {
         const status =
           (fallbackErr as Error & { status?: number }).status === 429 ? 429 : 502;
+        const reason =
+          fallbackErr instanceof Error ? fallbackErr.message : 'Unknown error';
         return NextResponse.json(
           {
             error:
               status === 429
                 ? 'AI estimation quota reached. Please try again shortly or log macros manually.'
-                : 'Unable to estimate macros right now. You can still log macros manually.',
+                : `AI estimation failed (${reason}). You can still log macros manually.`,
           },
           { status, headers: NO_STORE_HEADERS }
         );
