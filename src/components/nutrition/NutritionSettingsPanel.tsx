@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Calendar, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { Calculator, Calendar, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { CustomNutrientsSection } from '@/components/nutrition/CustomNutrientsSection';
 import { MacroInputsGrid } from '@/components/nutrition/MacroInputsGrid';
 import { MacroProfilesSection } from '@/components/nutrition/MacroProfilesSection';
+import { TdeeSetupModal } from '@/components/nutrition/TdeeSetupModal';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
@@ -33,6 +34,7 @@ export function NutritionSettingsPanel() {
   const [confirmDefaultsStep, setConfirmDefaultsStep] = useState(false);
   const [defaultsBusy, setDefaultsBusy] = useState(false);
   const [defaultsError, setDefaultsError] = useState<string | null>(null);
+  const [tdeeOpen, setTdeeOpen] = useState(false);
 
   const hasDefaults = hasAnyDefaultNutrition(foodItems, meals);
 
@@ -106,10 +108,10 @@ export function NutritionSettingsPanel() {
                 key={opt.id}
                 type="button"
                 onClick={() => void updatePreferences({ nutrition_mode: opt.id })}
-                className={`min-h-12 px-3 rounded-xl border text-[13px] font-medium transition-all active:scale-95 ${
+                className={`min-h-12 px-3 rounded-xl border text-[13px] font-medium transition-colors active:scale-95 ${
                   active
-                    ? 'bg-secondary/15 border-secondary/50 text-ink'
-                    : 'bg-canvas border-line text-muted'
+                    ? 'bg-accent-tint border-accent/40 text-accent font-semibold'
+                    : 'bg-control border-line text-muted hover:text-ink'
                 }`}
               >
                 {opt.label}
@@ -118,12 +120,22 @@ export function NutritionSettingsPanel() {
           })}
         </div>
 
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[12px] font-semibold text-muted">
-              Default Targets
-            </span>
-            <span className="text-[11px] text-muted">Base daily goal</span>
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <span className="text-[12px] font-semibold text-ink block">
+                Default Targets
+              </span>
+              <span className="text-[11px] text-muted">Base daily goal</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTdeeOpen(true)}
+              className="h-9 px-3 rounded-xl bg-control border border-line hover:border-accent/45 text-[12px] font-semibold text-ink inline-flex items-center gap-1.5 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <Calculator className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+              <span>Recalculate from TDEE</span>
+            </button>
           </div>
 
           <MacroInputsGrid
@@ -155,6 +167,8 @@ export function NutritionSettingsPanel() {
           />
         </div>
       </section>
+
+      <TdeeSetupModal isOpen={tdeeOpen} onClose={() => setTdeeOpen(false)} />
 
       {/* Quick button with double confirmation to remove or re-add default nutrition */}
       <section className="rounded-2xl bg-surface border border-line p-4 space-y-2">

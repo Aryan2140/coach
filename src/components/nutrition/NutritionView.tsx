@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Apple,
+  Calculator,
   Calendar,
   Clock,
   RotateCcw,
@@ -28,6 +29,10 @@ import { NutritionSettingsPanel } from '@/components/nutrition/NutritionSettings
 import { NutritionShareModal } from '@/components/nutrition/NutritionShareModal';
 import { OverallMacroQuickLogger } from '@/components/nutrition/OverallMacroQuickLogger';
 import { SavedMealsTab } from '@/components/nutrition/SavedMealsTab';
+import {
+  getTdeeDismissStorageKey,
+  TdeeSetupModal,
+} from '@/components/nutrition/TdeeSetupModal';
 import { TodayNutritionLogsCard } from '@/components/nutrition/TodayNutritionLogsCard';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
@@ -60,6 +65,7 @@ import {
 } from '@/lib/nutritionMutations';
 import { getTodayIsoDate } from '@/lib/schedule';
 import { createClient } from '@/lib/supabase/client';
+import { needsInitialMacroSetup } from '@/lib/tdeeCalculator';
 import { useNutritionPhase } from '@/lib/useNutritionPhase';
 import { useUndoToast } from '@/lib/useUndoToast';
 import type { FoodItem, Meal, NutritionLog } from '@/types/database';
@@ -96,6 +102,15 @@ export function NutritionView() {
   const [editingMeal, setEditingMeal] = useState<Meal | null>(null);
   const [editingLog, setEditingLog] = useState<NutritionLog | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [tdeeModalOpen, setTdeeModalOpen] = useState(false);
+  const [tdeePromptDismissed, setTdeePromptDismissed] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !userId) return false;
+    try {
+      return window.localStorage.getItem(getTdeeDismissStorageKey(userId)) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [phaseSetupOpen, setPhaseSetupOpen] = useState(false);
   const [phaseQuickOpen, setPhaseQuickOpen] = useState(false);
   const [endPhaseOpen, setEndPhaseOpen] = useState(false);
@@ -112,6 +127,20 @@ export function NutritionView() {
     tab: 'import' | 'export' | 'ai';
     singleMealId?: string;
   }>({ open: false, tab: 'import' });
+
+  const dismissTdeePrompt = () => {
+    setTdeePromptDismissed(true);
+    if (typeof window !== 'undefined' && userId) {
+      try {
+        window.localStorage.setItem(getTdeeDismissStorageKey(userId), '1');
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+  };
+
+  const showTdeeOnboarding =
+    !tdeePromptDismissed && needsInitialMacroSetup(preferences);
 
   const {
     activePhase,
@@ -544,6 +573,39 @@ export function NutritionView() {
           </div>
         )}
 
+        {showTdeeOnboarding && (
+          <section
+            data-testid="tdee-onboarding-card"
+            className="rounded-2xl bg-accent-tint border border-accent/35 p-4 flex items-center justify-between gap-3"
+          >
+            <div className="min-w-0 space-y-0.5">
+              <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-accent">
+                <Calculator className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Set Up Your Macros</span>
+              </div>
+              <p className="text-[12px] text-ink">
+                Personalise your daily targets from your body weight, muscle mass, and activity.
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={dismissTdeePrompt}
+                className="h-9 px-2.5 rounded-xl text-[12px] font-medium text-muted hover:text-ink transition-colors"
+              >
+                Skip
+              </button>
+              <button
+                type="button"
+                onClick={() => setTdeeModalOpen(true)}
+                className="h-9 px-3 rounded-xl bg-accent text-on-accent text-[12px] font-semibold hover:brightness-105 transition-transform active:scale-[0.98]"
+              >
+                Calculate
+              </button>
+            </div>
+          </section>
+        )}
+
         <DailyIntakeSummary
           totals={totals}
           resolvedTargets={resolvedTargets}
@@ -844,6 +906,16 @@ export function NutritionView() {
       >
         <NutritionSettingsPanel />
       </ModalSheet>
+
+      <TdeeSetupModal
+        isOpen={tdeeModalOpen}
+        onClose={() => setTdeeModalOpen(false)}
+        onSaved={dismissTdeePrompt}
+        onStartPhase={async (input) => {
+          await startPhase(input);
+          setEndPromptDismissed(false);
+        }}
+      />
 
       {shareState.open && (
         <NutritionShareModal
