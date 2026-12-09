@@ -7,7 +7,11 @@ import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
-import { kcalFromDisplayEnergy, sanitizeMicrosRecord } from '@/lib/macroHelpers';
+import {
+  displayEnergyFromKcal,
+  kcalFromDisplayEnergy,
+  sanitizeMicrosRecord,
+} from '@/lib/macroHelpers';
 import {
   computeMealTotals,
   MEAL_SLOT_LABELS,
@@ -17,7 +21,16 @@ import { getTodayIsoDate } from '@/lib/schedule';
 import { createClient } from '@/lib/supabase/client';
 import type { Meal } from '@/types/database';
 
-type NutritionSheetTab = 'saved' | 'custom' | 'totals';
+type NutritionSheetTab = 'saved' | 'custom' | 'describe' | 'totals';
+
+interface BreakdownItem {
+  item: string;
+  portion: string;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+}
 
 function QuickNutritionBody({
   defaultTab,
@@ -39,6 +52,11 @@ function QuickNutritionBody({
   const [macroFat, setMacroFat] = useState(15);
   const [macroMicros, setMacroMicros] = useState<Record<string, number>>({});
   const [macroEstimated, setMacroEstimated] = useState(false);
+  const [mealDescription, setMealDescription] = useState('');
+  const [estimating, setEstimating] = useState(false);
+  const [estimateBreakdown, setEstimateBreakdown] = useState<BreakdownItem[]>([]);
+  const [estimateFibre, setEstimateFibre] = useState<number>(0);
+  const [hasEstimate, setHasEstimate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,6 +114,54 @@ function QuickNutritionBody({
     }
   };
 
+  const handleEstimateMacros = async () => {
+    const trimmed = mealDescription.trim();
+    if (!trimmed) {
+      setError('Enter a meal description to estimate macros.');
+      return;
+    }
+    setEstimating(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/estimate-macros', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ description: trimmed }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(
+          (data && typeof data.error === 'string' && data.error) ||
+            'Unable to estimate macros right now. You can still log macros manually.'
+        );
+        return;
+      }
+
+      setMacroLabel(data.meal_name || 'Estimated Meal');
+      setMacroEnergy(
+        displayEnergyFromKcal(
+          Number(data.kcal) || 0,
+          preferences.primary_energy_unit
+        )
+      );
+      setMacroProtein(Number(data.protein_g) || 0);
+      setMacroCarbs(Number(data.carbs_g) || 0);
+      setMacroFat(Number(data.fat_g) || 0);
+      setEstimateFibre(Number(data.fibre_g) || 0);
+      setMacroMicros((prev) => ({
+        ...prev,
+        ...(Number(data.fibre_g) > 0 ? { fibre: Number(data.fibre_g) } : {}),
+      }));
+      setEstimateBreakdown(Array.isArray(data.breakdown) ? data.breakdown : []);
+      setMacroEstimated(true);
+      setHasEstimate(true);
+    } catch {
+      setError('Unable to estimate macros right now. You can still log macros manually.');
+    } finally {
+      setEstimating(false);
+    }
+  };
+
   const handleQuickCustomNutrition = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -107,11 +173,20 @@ function QuickNutritionBody({
         preferences.primary_energy_unit
       );
       const micros = sanitizeMicrosRecord(
-        macroMicros,
+        {
+          ...macroMicros,
+          ...(nutritionTab === 'describe' && estimateFibre > 0
+            ? { fibre: estimateFibre }
+            : {}),
+        },
         preferences.custom_nutrients ?? []
       );
       const defaultLabel =
-        nutritionTab === 'totals' ? 'Daily Totals Adjustment' : 'Custom Meal';
+        nutritionTab === 'totals'
+          ? 'Daily Totals Adjustment'
+          : nutritionTab === 'describe'
+            ? 'Estimated Meal'
+            : 'Custom Meal';
 
       const created = await logCustomNutritionEntry(supabase, userId, {
         logged_date: todayIso,
@@ -122,7 +197,7 @@ function QuickNutritionBody({
         carbs_g: Math.max(0, macroCarbs || 0),
         fat_g: Math.max(0, macroFat || 0),
         micros,
-        is_estimated: macroEstimated,
+        is_estimated: nutritionTab === 'describe' ? true : macroEstimated,
       });
 
       upsertNutritionLog(created);
@@ -136,44 +211,41 @@ function QuickNutritionBody({
 
   return (
     <>
-      <div className="grid grid-cols-3 rounded-xl bg-canvas border border-line p-1 gap-1">
-        <button
-          type="button"
-          onClick={() => setNutritionTab('custom')}
-          className={`min-h-12 rounded-lg text-[12px] font-medium transition-transform active:scale-95 ${
-            nutritionTab === 'custom'
-              ? 'bg-danger text-on-danger font-semibold'
-              : 'text-muted'
-          }`}
-        >
-          Quick Meal
-        </button>
-        <button
-          type="button"
-          onClick={() => setNutritionTab('totals')}
-          className={`min-h-12 rounded-lg text-[12px] font-medium transition-transform active:scale-95 ${
-            nutritionTab === 'totals'
-              ? 'bg-positive text-on-positive font-semibold'
-              : 'text-muted'
-          }`}
-        >
-          Add Totals
-        </button>
-        <button
-          type="button"
-          onClick={() => setNutritionTab('saved')}
-          className={`min-h-12 rounded-lg text-[12px] font-medium transition-transform active:scale-95 ${
-            nutritionTab === 'saved'
-              ? 'bg-accent text-on-accent font-semibold'
-              : 'text-muted'
-          }`}
-        >
-          Saved ({mealSummaries.length})
-        </button>
+      <div className="grid grid-cols-4 rounded-xl bg-control border border-line p-1 gap-1">
+        {(
+          [
+            { id: 'custom', label: 'Quick' },
+            { id: 'describe', label: 'Describe' },
+            { id: 'totals', label: 'Totals' },
+            { id: 'saved', label: 'Saved' },
+          ] as const
+        ).map((tab) => {
+          const active = nutritionTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setError(null);
+                setNutritionTab(tab.id);
+              }}
+              className={`h-9 rounded-lg text-[12px] transition-colors touch-manipulation ${
+                active
+                  ? 'bg-surface border border-accent/40 text-accent font-semibold'
+                  : 'border border-transparent text-muted font-medium hover:text-ink'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {error && (
-        <div className="rounded-xl bg-danger/10 border border-danger/35 px-3 py-2 text-[12px] text-danger">
+        <div
+          role="alert"
+          className="rounded-xl bg-danger/10 border border-danger/35 px-3 py-2 text-[12px] text-danger"
+        >
           {error}
         </div>
       )}
@@ -191,11 +263,11 @@ function QuickNutritionBody({
                 type="button"
                 disabled={saving}
                 onClick={() => handleQuickSavedMeal(meal, totals)}
-                className="w-full min-h-12 text-left rounded-xl bg-canvas border border-line hover:border-positive/50 p-3 flex items-center justify-between gap-2 transition-colors active:scale-[0.99] disabled:opacity-50"
+                className="w-full min-h-12 text-left rounded-xl bg-canvas border border-line hover:border-accent/45 p-3 flex items-center justify-between gap-2 transition-colors active:scale-[0.99] disabled:opacity-50"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <Utensils className="w-3.5 h-3.5 text-positive shrink-0" />
+                    <Utensils className="w-3.5 h-3.5 text-accent shrink-0" />
                     <span className="text-[14px] font-semibold text-ink truncate">
                       {meal.name}
                     </span>
@@ -211,12 +283,123 @@ function QuickNutritionBody({
                     value={totals.energy_kcal}
                     className="text-[12px]"
                   />
-                  <Check className="w-4 h-4 text-positive" />
+                  <Check className="w-4 h-4 text-accent" />
                 </div>
               </button>
             ))
           )}
         </div>
+      ) : nutritionTab === 'describe' ? (
+        <form onSubmit={handleQuickCustomNutrition} className="space-y-3">
+          <div className="space-y-2">
+            <label
+              htmlFor="describe-meal-input"
+              className="block text-[12px] font-medium text-muted"
+            >
+              Describe Meal
+            </label>
+            <textarea
+              id="describe-meal-input"
+              rows={2}
+              maxLength={499}
+              value={mealDescription}
+              onChange={(e) => setMealDescription(e.target.value)}
+              placeholder="200g chicken breast, 150g cooked basmati rice, 1 tbsp olive oil…"
+              className="w-full rounded-xl bg-control border border-line px-3 py-2 text-[13px] text-ink placeholder:text-muted/70 focus:outline-none focus:border-accent resize-none"
+            />
+            <button
+              type="button"
+              disabled={estimating || !mealDescription.trim()}
+              onClick={() => void handleEstimateMacros()}
+              className="w-full h-10 rounded-xl bg-control border border-line hover:border-accent/45 text-ink text-[13px] font-semibold transition-colors disabled:opacity-50"
+            >
+              {estimating ? 'Estimating…' : 'Estimate Macros'}
+            </button>
+          </div>
+
+          {hasEstimate && (
+            <div className="space-y-3 pt-2 border-t border-line">
+              {estimateBreakdown.length > 0 && (
+                <div className="rounded-xl bg-control border border-line p-2.5 space-y-1.5 max-h-28 overflow-y-auto">
+                  {estimateBreakdown.map((b, idx) => (
+                    <div
+                      key={`${b.item}-${idx}`}
+                      className="flex items-center justify-between gap-2 text-[11px] tabular-nums"
+                    >
+                      <span className="text-ink truncate">
+                        {b.item}{' '}
+                        <span className="text-muted">({b.portion})</span>
+                      </span>
+                      <span className="text-muted shrink-0">
+                        {b.kcal} kcal · P{b.protein_g} C{b.carbs_g} F{b.fat_g}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="rounded-xl bg-control border border-line px-3 py-2">
+                <label
+                  htmlFor="describe-meal-label"
+                  className="block text-[11px] font-medium text-muted mb-0.5"
+                >
+                  Meal Name
+                </label>
+                <input
+                  id="describe-meal-label"
+                  type="text"
+                  value={macroLabel}
+                  onChange={(e) => setMacroLabel(e.target.value)}
+                  maxLength={80}
+                  className="w-full bg-transparent text-[14px] font-medium text-ink focus:outline-none"
+                />
+              </div>
+
+              <MacroInputsGrid
+                idPrefix="describe-nut"
+                ariaLabelPrefix="Estimated meal"
+                primaryEnergyUnit={preferences.primary_energy_unit}
+                energy={macroEnergy}
+                onEnergyChange={setMacroEnergy}
+                protein={macroProtein}
+                onProteinChange={setMacroProtein}
+                carbs={macroCarbs}
+                onCarbsChange={setMacroCarbs}
+                fat={macroFat}
+                onFatChange={setMacroFat}
+              />
+
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-control border border-line px-3 h-11">
+                <label
+                  htmlFor="describe-fibre"
+                  className="text-[12px] font-medium text-muted"
+                >
+                  Fibre (g)
+                </label>
+                <input
+                  id="describe-fibre"
+                  type="number"
+                  inputMode="decimal"
+                  step={0.1}
+                  min={0}
+                  value={estimateFibre}
+                  onChange={(e) =>
+                    setEstimateFibre(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  className="w-20 bg-transparent text-right text-[13px] font-semibold text-ink tabular-nums focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full h-12 rounded-xl bg-accent text-on-accent text-[14px] font-semibold hover:brightness-105 transition-transform active:scale-[0.99] disabled:opacity-60"
+              >
+                {saving ? 'Logging…' : 'Log Meal'}
+              </button>
+            </div>
+          )}
+        </form>
       ) : (
         <form onSubmit={handleQuickCustomNutrition} className="space-y-3">
           {nutritionTab === 'custom' && (
