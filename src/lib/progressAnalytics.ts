@@ -4,6 +4,102 @@ import type { CardioLog, Exercise, NutritionLog } from '../types/database';
 
 export type ProgressTimeframe = '4W' | '12W' | '6M' | 'All';
 
+/* ------------------------------------------------------------------ */
+/* Bounded LRU memoization by date range + log revision fingerprint    */
+/* ------------------------------------------------------------------ */
+
+const ANALYTICS_MEMO_LIMIT = 40;
+
+function memoGet<T>(cache: Map<string, T>, key: string): T | undefined {
+  const hit = cache.get(key);
+  if (hit === undefined) return undefined;
+  cache.delete(key);
+  cache.set(key, hit);
+  return hit;
+}
+
+function memoSet<T>(cache: Map<string, T>, key: string, value: T): T {
+  if (cache.has(key)) cache.delete(key);
+  cache.set(key, value);
+  while (cache.size > ANALYTICS_MEMO_LIMIT) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+  return value;
+}
+
+function fingerprintSessions(sessions: ExerciseSessionHistory[]): string {
+  const len = sessions.length;
+  if (len === 0) return '0';
+  let totalSets = 0;
+  for (let i = 0; i < len; i++) totalSets += sessions[i].sets.length;
+  const first = sessions[0];
+  const last = sessions[len - 1];
+  return `${len}:${totalSets}:${first.workoutLogId}:${first.startedAt}:${last.workoutLogId}:${last.startedAt}`;
+}
+
+function fingerprintHistoryMap(
+  historyByExercise: Record<string, ExerciseSessionHistory[]>
+): string {
+  const keys = Object.keys(historyByExercise);
+  if (keys.length === 0) return '0';
+  let sessionCount = 0;
+  let setCount = 0;
+  let latest = '';
+  for (let i = 0; i < keys.length; i++) {
+    const list = historyByExercise[keys[i]];
+    sessionCount += list.length;
+    for (let j = 0; j < list.length; j++) {
+      setCount += list[j].sets.length;
+      if (list[j].startedAt > latest) latest = list[j].startedAt;
+    }
+  }
+  return `${keys.length}:${sessionCount}:${setCount}:${latest}`;
+}
+
+function fingerprintNutritionLogs(
+  logs: Pick<NutritionLog, 'logged_date' | 'energy_kcal' | 'protein_g'>[]
+): string {
+  const len = logs.length;
+  if (len === 0) return '0';
+  let kcalSum = 0;
+  let proteinSum = 0;
+  for (let i = 0; i < len; i++) {
+    kcalSum += Number(logs[i].energy_kcal) || 0;
+    proteinSum += Number(logs[i].protein_g) || 0;
+  }
+  return `${len}:${logs[0].logged_date}:${logs[len - 1].logged_date}:${Math.round(kcalSum)}:${Math.round(proteinSum)}`;
+}
+
+function fingerprintCardioLogs(logs: Pick<CardioLog, 'logged_at'>[]): string {
+  const len = logs.length;
+  if (len === 0) return '0';
+  return `${len}:${logs[0].logged_at}:${logs[len - 1].logged_at}`;
+}
+
+const strengthSeriesMemo = new Map<string, StrengthDataPoint[]>();
+const nutritionStrengthMemo = new Map<string, WeeklyCorrelationPoint[]>();
+const weeklyMuscleSetsMemo = new Map<string, MuscleSetCount[]>();
+const cardioTrendsMemo = new Map<
+  string,
+  {
+    weekly: CardioWeeklyTrend[];
+    treadmillPoints: TreadmillPoint[];
+    totalMinutes: number;
+    totalKcal: number;
+  }
+>();
+const consistencyGridMemo = new Map<string, ConsistencyDay[]>();
+
+export function clearProgressAnalyticsCache(): void {
+  strengthSeriesMemo.clear();
+  nutritionStrengthMemo.clear();
+  weeklyMuscleSetsMemo.clear();
+  cardioTrendsMemo.clear();
+  consistencyGridMemo.clear();
+}
+
 export function getTimeframeStartIso(
   timeframe: ProgressTimeframe,
   todayIso: string
@@ -56,6 +152,10 @@ export function buildStrengthSeries(
   timeframe: ProgressTimeframe,
   todayIso: string
 ): StrengthDataPoint[] {
+  const cacheKey = `${timeframe}|${todayIso}|${fingerprintSessions(sessions)}`;
+  const cached = memoGet(strengthSeriesMemo, cacheKey);
+  if (cached) return cached;
+
   const cutoff = getTimeframeStartIso(timeframe, todayIso);
   const chronological = [...sessions].sort(
     (a, b) => new Date(a.startedAt).getTime() - new Date(b.startedAt).getTime()
@@ -96,7 +196,7 @@ export function buildStrengthSeries(
   }
 
   let flatStreak = 0;
-  return rawPoints.map((pt, idx) => {
+  const result: StrengthDataPoint[] = rawPoints.map((pt, idx) => {
     if (idx === 0) {
       return { ...pt, marker: null };
     }
@@ -115,6 +215,7 @@ export function buildStrengthSeries(
     }
     return { ...pt, marker: null };
   });
+  return memoSet(strengthSeriesMemo, cacheKey, result);
 }
 
 /* ------------------------------------------------------------------ */
@@ -143,6 +244,10 @@ export function buildNutritionStrengthWeekly(input: {
   timeframe: ProgressTimeframe;
   todayIso: string;
 }): WeeklyCorrelationPoint[] {
+  const cacheKey = `${input.timeframe}|${input.todayIso}|${fingerprintHistoryMap(input.historyByExercise)}|${fingerprintNutritionLogs(input.nutritionLogs)}`;
+  const cached = memoGet(nutritionStrengthMemo, cacheKey);
+  if (cached) return cached;
+
   const cutoff = getTimeframeStartIso(input.timeframe, input.todayIso);
 
   // 1) Daily nutrition totals -> weekly averages
@@ -217,7 +322,7 @@ export function buildNutritionStrengthWeekly(input: {
   ]);
 
   const sortedWeeks = [...allWeeks].sort();
-  return sortedWeeks.map((wk) => {
+  const result = sortedWeeks.map((wk) => {
     const nut = nutritionByWeek.get(wk);
     const ratios: number[] = [];
     for (const [exId, byWk] of exerciseWeeklyBest.entries()) {
@@ -242,6 +347,7 @@ export function buildNutritionStrengthWeekly(input: {
       workoutSessions: sessionsByWeek.get(wk)?.size ?? 0,
     };
   });
+  return memoSet(nutritionStrengthMemo, cacheKey, result);
 }
 
 /* ------------------------------------------------------------------ */
@@ -258,6 +364,10 @@ export function buildWeeklyMuscleSets(input: {
   exercises: Pick<Exercise, 'id' | 'primary_muscle'>[];
   todayIso: string;
 }): MuscleSetCount[] {
+  const cacheKey = `${input.todayIso}|${input.exercises.length}|${fingerprintHistoryMap(input.historyByExercise)}`;
+  const cached = memoGet(weeklyMuscleSetsMemo, cacheKey);
+  if (cached) return cached;
+
   const weekStart = getWeekStartIso(input.todayIso);
   const muscleByEx = new Map(input.exercises.map((e) => [e.id, e.primary_muscle || 'Other']));
   const counts = new Map<string, number>();
@@ -274,9 +384,10 @@ export function buildWeeklyMuscleSets(input: {
     }
   }
 
-  return [...counts.entries()]
+  const result = [...counts.entries()]
     .map(([muscle, sets]) => ({ muscle, sets }))
     .sort((a, b) => b.sets - a.sets || a.muscle.localeCompare(b.muscle));
+  return memoSet(weeklyMuscleSetsMemo, cacheKey, result);
 }
 
 /* ------------------------------------------------------------------ */
@@ -307,6 +418,10 @@ export function buildCardioTrends(input: {
   totalMinutes: number;
   totalKcal: number;
 } {
+  const cacheKey = `${input.timeframe}|${input.todayIso}|${fingerprintCardioLogs(input.cardioLogs)}`;
+  const cached = memoGet(cardioTrendsMemo, cacheKey);
+  if (cached) return cached;
+
   const cutoff = getTimeframeStartIso(input.timeframe, input.todayIso);
   const byWeek = new Map<string, { seconds: number; kcal: number; sessions: number }>();
   const treadmillPoints: TreadmillPoint[] = [];
@@ -357,12 +472,13 @@ export function buildCardioTrends(input: {
       sessions: v.sessions,
     }));
 
-  return {
+  const result = {
     weekly,
     treadmillPoints: treadmillPoints.slice(-12),
     totalMinutes: Math.round(totalSeconds / 60),
     totalKcal: Math.round(totalKcal),
   };
+  return memoSet(cardioTrendsMemo, cacheKey, result);
 }
 
 /* ------------------------------------------------------------------ */
@@ -384,6 +500,10 @@ export function buildConsistencyGrid(input: {
   targetProteinG: number;
   todayIso: string;
 }): ConsistencyDay[] {
+  const cacheKey = `${input.todayIso}|${input.targetKcal}|${input.targetProteinG}|${fingerprintHistoryMap(input.historyByExercise)}|${fingerprintCardioLogs(input.cardioLogs)}|${fingerprintNutritionLogs(input.nutritionLogs)}`;
+  const cached = memoGet(consistencyGridMemo, cacheKey);
+  if (cached) return cached;
+
   const startIso = addDaysIso(input.todayIso, -27);
 
   const workoutDays = new Set<string>();
@@ -435,5 +555,5 @@ export function buildConsistencyGrid(input: {
     });
   }
 
-  return days;
+  return memoSet(consistencyGridMemo, cacheKey, days);
 }

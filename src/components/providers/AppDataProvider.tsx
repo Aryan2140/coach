@@ -9,7 +9,12 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { updateCachedAppDataSnapshot } from '@/lib/appDataCache';
+import {
+  readStaticExercisesCache,
+  updateCachedAppDataSnapshot,
+  writeStaticExercisesCache,
+} from '@/lib/appDataCache';
+import { fetchExtendedHistory } from '@/lib/appSessionLoader';
 import { createClient } from '@/lib/supabase/client';
 import type { AppDataSnapshot } from '@/lib/appDataTypes';
 import type { ExerciseSessionHistory } from '@/lib/progressionEngine';
@@ -138,6 +143,8 @@ interface AppDataContextValue extends AppDataSnapshot {
   addExercises: (exercises: Exercise[]) => void;
   exercisesLoaded: boolean;
   ensureExercisesLoaded: () => Promise<void>;
+  extendedHistoryLoaded: boolean;
+  ensureExtendedHistoryLoaded: () => Promise<void>;
   recordSetLog: (setLog: SetLog) => void;
   removeSetLogs: (setLogIds: string[]) => void;
   queueWorkoutSyncOp: (op: WorkoutSyncOp) => void;
@@ -224,6 +231,8 @@ export function AppDataProvider({
 
   const [exercisesLoaded, setExercisesLoaded] = useState(false);
   const exercisesPromiseRef = useRef<Promise<void> | null>(null);
+  const [extendedHistoryLoaded, setExtendedHistoryLoaded] = useState(false);
+  const extendedHistoryPromiseRef = useRef<Promise<void> | null>(null);
   const [appliedFresh, setAppliedFresh] = useState<AppDataSnapshot | null>(null);
   const [dirtySlices, setDirtySlices] = useState<{
     splits?: boolean;
@@ -265,17 +274,30 @@ export function AppDataProvider({
       return;
     }
     const promise = (async () => {
+      const cachedStatic = readStaticExercisesCache();
       const supabase = createClient();
-      const { data } = await supabase
-        .from('exercises')
-        .select('*')
-        .order('primary_muscle', { ascending: true })
-        .order('name', { ascending: true });
-      if (data && data.length > 0) {
-        const fetched = data as Exercise[];
+      const { data } = cachedStatic
+        ? await supabase
+            .from('exercises')
+            .select('*')
+            .eq('user_id', userId)
+            .order('primary_muscle', { ascending: true })
+            .order('name', { ascending: true })
+        : await supabase
+            .from('exercises')
+            .select('*')
+            .order('primary_muscle', { ascending: true })
+            .order('name', { ascending: true });
+
+      const fetched = (data as Exercise[] | null) ?? [];
+      if (!cachedStatic && fetched.length > 0) {
+        writeStaticExercisesCache(fetched);
+      }
+      const combined = cachedStatic ? [...cachedStatic, ...fetched] : fetched;
+      if (combined.length > 0) {
         setExercises((prev) => {
           const byId = new Map(prev.map((e) => [e.id, e]));
-          for (const ex of fetched) {
+          for (const ex of combined) {
             byId.set(ex.id, ex);
           }
           return Array.from(byId.values()).sort(
@@ -293,7 +315,36 @@ export function AppDataProvider({
     } finally {
       exercisesPromiseRef.current = null;
     }
-  }, [exercisesLoaded]);
+  }, [exercisesLoaded, userId]);
+
+  const ensureExtendedHistoryLoaded = useCallback(async () => {
+    if (extendedHistoryLoaded || !userId) return;
+    if (extendedHistoryPromiseRef.current) {
+      await extendedHistoryPromiseRef.current;
+      return;
+    }
+    const promise = (async () => {
+      const supabase = createClient();
+      const extended = await fetchExtendedHistory(supabase, userId);
+      const pendingQueue = typeof window !== 'undefined' ? readWorkoutQueue(userId) : [];
+      setHistoryByExercise(applyQueueOpsToHistory(extended.historyByExercise, pendingQueue));
+      setNutritionLogs((prev) => {
+        const byId = new Map<string, NutritionLog>();
+        for (const row of extended.nutritionLogs) byId.set(row.id, row);
+        for (const row of prev) byId.set(row.id, row);
+        return Array.from(byId.values()).sort((a, b) =>
+          b.logged_at.localeCompare(a.logged_at)
+        );
+      });
+      setExtendedHistoryLoaded(true);
+    })();
+    extendedHistoryPromiseRef.current = promise;
+    try {
+      await promise;
+    } finally {
+      extendedHistoryPromiseRef.current = null;
+    }
+  }, [extendedHistoryLoaded, userId]);
 
   const [pendingWorkoutSyncCount, setPendingWorkoutSyncCount] = useState(0);
   const [isSyncingWorkouts, setIsSyncingWorkouts] = useState(false);
@@ -674,6 +725,8 @@ export function AppDataProvider({
       addExercises,
       exercisesLoaded,
       ensureExercisesLoaded,
+      extendedHistoryLoaded,
+      ensureExtendedHistoryLoaded,
       recordSetLog,
       removeSetLogs,
       queueWorkoutSyncOp,
@@ -710,6 +763,8 @@ export function AppDataProvider({
       addExercises,
       exercisesLoaded,
       ensureExercisesLoaded,
+      extendedHistoryLoaded,
+      ensureExtendedHistoryLoaded,
       recordSetLog,
       removeSetLogs,
       queueWorkoutSyncOp,

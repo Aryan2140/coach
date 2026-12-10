@@ -390,6 +390,10 @@ export async function importNutritionPayload(
   const createdFoodItems: FoodItem[] = [];
   let matchedIngredientCount = 0;
 
+  // 1) Collect all new food items (explicit ingredients + missing meal ingredient references) in one batch
+  const pendingFoodRows: Array<Record<string, unknown>> = [];
+  const queuedLowerNames = new Set<string>();
+
   for (const ing of payload.ingredients) {
     const key = ing.name.trim().toLowerCase();
     if (!key) continue;
@@ -397,19 +401,56 @@ export async function importNutritionPayload(
       matchedIngredientCount += 1;
       continue;
     }
-    const created = await upsertFoodItem(supabase, userId, {
-      name: ing.name,
-      brand: ing.brand,
-      serving_size: ing.serving_size,
-      serving_unit: ing.serving_unit,
-      energy_kcal: ing.energy_kcal,
-      protein_g: ing.protein_g,
-      carbs_g: ing.carbs_g,
-      fat_g: ing.fat_g,
-      micros: ing.micros,
+    if (queuedLowerNames.has(key)) continue;
+    queuedLowerNames.add(key);
+    pendingFoodRows.push({
+      user_id: userId,
+      name: ing.name.trim(),
+      brand: ing.brand?.trim() || null,
+      serving_size: Math.max(0.01, Number(ing.serving_size) || 100),
+      serving_unit: ing.serving_unit.trim() || 'g',
+      energy_kcal: Math.max(0, Number(ing.energy_kcal) || 0),
+      protein_g: Math.max(0, Number(ing.protein_g) || 0),
+      carbs_g: Math.max(0, Number(ing.carbs_g) || 0),
+      fat_g: Math.max(0, Number(ing.fat_g) || 0),
+      micros: ing.micros ?? {},
+      is_archived: false,
     });
-    foodByLowerName.set(key, created);
-    createdFoodItems.push(created);
+  }
+
+  for (const meal of payload.meals) {
+    for (const ref of meal.ingredients) {
+      const key = ref.ingredient_name.trim().toLowerCase();
+      if (!key || foodByLowerName.has(key) || queuedLowerNames.has(key)) continue;
+      queuedLowerNames.add(key);
+      pendingFoodRows.push({
+        user_id: userId,
+        name: ref.ingredient_name.trim(),
+        brand: null,
+        serving_size: 100,
+        serving_unit: 'g',
+        energy_kcal: 0,
+        protein_g: 0,
+        carbs_g: 0,
+        fat_g: 0,
+        micros: {},
+        is_archived: false,
+      });
+    }
+  }
+
+  if (pendingFoodRows.length > 0) {
+    const { data: insertedFoods, error: foodBatchErr } = await supabase
+      .from('food_items')
+      .insert(pendingFoodRows)
+      .select('*');
+    if (foodBatchErr) {
+      throw new Error(foodBatchErr.message);
+    }
+    for (const created of (insertedFoods as FoodItem[] | null) ?? []) {
+      foodByLowerName.set(created.name.trim().toLowerCase(), created);
+      createdFoodItems.push(created);
+    }
   }
 
   const importedMeals: Array<{
@@ -418,39 +459,106 @@ export async function importNutritionPayload(
     schedule: MealSchedule;
   }> = [];
 
-  for (const meal of payload.meals) {
-    const resolvedIngredients: Array<{ food_item_id: string; quantity: number }> = [];
-    for (const ref of meal.ingredients) {
+  if (payload.meals.length === 0) {
+    return {
+      createdFoodItems,
+      importedMeals,
+      matchedIngredientCount,
+    };
+  }
+
+  // 2) Batch insert all meals in a single round-trip
+  const { data: insertedMealsData, error: mealsBatchErr } = await supabase
+    .from('meals')
+    .insert(
+      payload.meals.map((meal) => ({
+        user_id: userId,
+        name: meal.name.trim(),
+        meal_slot: meal.meal_slot,
+        macro_profile_id: null,
+        notes: meal.notes?.trim() || null,
+        is_archived: false,
+      }))
+    )
+    .select('*');
+
+  if (mealsBatchErr || !insertedMealsData) {
+    throw new Error(mealsBatchErr?.message || 'Failed to import meals.');
+  }
+
+  const savedMeals = insertedMealsData as Meal[];
+
+  // 3) Batch insert all meal_ingredients and meal_schedules in parallel
+  const allIngredientRows: Array<Record<string, unknown>> = [];
+  const allScheduleRows: Array<Record<string, unknown>> = [];
+
+  for (let i = 0; i < payload.meals.length; i++) {
+    const mealInput = payload.meals[i];
+    const savedMeal = savedMeals[i];
+    if (!savedMeal) continue;
+
+    let sortOrder = 0;
+    for (const ref of mealInput.ingredients) {
       const key = ref.ingredient_name.trim().toLowerCase();
-      if (!key) continue;
-      let food = foodByLowerName.get(key);
-      if (!food) {
-        food = await upsertFoodItem(supabase, userId, {
-          name: ref.ingredient_name.trim(),
-          serving_size: 100,
-          serving_unit: 'g',
-          energy_kcal: 0,
-          protein_g: 0,
-          carbs_g: 0,
-          fat_g: 0,
-        });
-        foodByLowerName.set(key, food);
-        createdFoodItems.push(food);
-      }
-      resolvedIngredients.push({
+      const food = key ? foodByLowerName.get(key) : undefined;
+      if (!food) continue;
+      allIngredientRows.push({
+        user_id: userId,
+        meal_id: savedMeal.id,
         food_item_id: food.id,
-        quantity: ref.quantity,
+        quantity: Math.max(0.05, Number(ref.quantity) || 1),
+        sort_order: sortOrder++,
       });
     }
 
-    const saved = await saveMealWithIngredientsAndSchedule(supabase, userId, {
-      name: meal.name,
-      meal_slot: meal.meal_slot,
-      notes: meal.notes,
-      ingredients: resolvedIngredients,
-      schedule: meal.schedule,
+    allScheduleRows.push({
+      user_id: userId,
+      meal_id: savedMeal.id,
+      recurrence_type: mealInput.schedule.recurrence_type,
+      weekdays:
+        mealInput.schedule.recurrence_type === 'weekdays'
+          ? mealInput.schedule.weekdays
+          : [],
+      interval_value: Math.max(1, Math.round(mealInput.schedule.interval_value || 1)),
+      anchor_date: mealInput.schedule.anchor_date,
+      scheduled_time: mealInput.schedule.scheduled_time || null,
+      is_active: mealInput.schedule.is_active,
     });
-    importedMeals.push(saved);
+  }
+
+  const [ingRes, schedRes] = await Promise.all([
+    allIngredientRows.length > 0
+      ? supabase.from('meal_ingredients').insert(allIngredientRows).select('*')
+      : Promise.resolve({ data: [] as MealIngredient[], error: null }),
+    allScheduleRows.length > 0
+      ? supabase.from('meal_schedules').insert(allScheduleRows).select('*')
+      : Promise.resolve({ data: [] as MealSchedule[], error: null }),
+  ]);
+
+  if (ingRes.error) throw new Error(ingRes.error.message);
+  if (schedRes.error) throw new Error(schedRes.error.message);
+
+  const savedIngredients = (ingRes.data as MealIngredient[] | null) ?? [];
+  const savedSchedules = (schedRes.data as MealSchedule[] | null) ?? [];
+
+  const ingredientsByMealId = new Map<string, MealIngredient[]>();
+  for (const row of savedIngredients) {
+    const list = ingredientsByMealId.get(row.meal_id) ?? [];
+    list.push(row);
+    ingredientsByMealId.set(row.meal_id, list);
+  }
+  const scheduleByMealId = new Map<string, MealSchedule>(
+    savedSchedules.map((s) => [s.meal_id, s])
+  );
+
+  for (const savedMeal of savedMeals) {
+    const schedule = scheduleByMealId.get(savedMeal.id);
+    if (!schedule) continue;
+    importedMeals.push({
+      meal: savedMeal,
+      ingredients: ingredientsByMealId.get(savedMeal.id) ?? [],
+      schedule,
+    });
   }
 
   return {

@@ -1,19 +1,47 @@
 'use client';
 
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { Check, Flame, Layers, Palette, Scale, User } from 'lucide-react';
-import { NutritionSettingsPanel } from '@/components/nutrition/NutritionSettingsPanel';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { AccountSection } from '@/components/settings/AccountSection';
-import { SplitShareModal } from '@/components/settings/SplitShareModal';
 import { SplitsListSection } from '@/components/settings/SplitsListSection';
 import { ThemePreferencesSection } from '@/components/settings/ThemePreferencesSection';
 import { UnitPreferencesSection } from '@/components/settings/UnitPreferencesSection';
 import { AppShell } from '@/components/shell/AppShell';
-import { SplitBuilderModal } from '@/components/workout/SplitBuilderModal';
 import type { Split } from '@/types/database';
+
+const PanelSkeleton = () => (
+  <div className="rounded-2xl bg-surface border border-line p-4 space-y-3 animate-pulse">
+    <div className="h-4 w-32 rounded bg-elevated" />
+    <div className="h-10 w-full rounded-xl bg-elevated" />
+    <div className="h-10 w-full rounded-xl bg-elevated" />
+  </div>
+);
+
+const NutritionSettingsPanel = dynamic(
+  () =>
+    import('@/components/nutrition/NutritionSettingsPanel').then(
+      (m) => m.NutritionSettingsPanel
+    ),
+  { ssr: false, loading: PanelSkeleton }
+);
+const SplitShareModal = dynamic(
+  () =>
+    import('@/components/settings/SplitShareModal').then(
+      (m) => m.SplitShareModal
+    ),
+  { ssr: false }
+);
+const SplitBuilderModal = dynamic(
+  () =>
+    import('@/components/workout/SplitBuilderModal').then(
+      (m) => m.SplitBuilderModal
+    ),
+  { ssr: false }
+);
 
 type SettingsTab = 'units' | 'themes' | 'nutrition' | 'splits' | 'account';
 const VALID_SETTINGS_TABS = new Set<SettingsTab>([

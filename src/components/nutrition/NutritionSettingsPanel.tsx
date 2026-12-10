@@ -9,11 +9,7 @@ import { TdeeSetupModal } from '@/components/nutrition/TdeeSetupModal';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
-import {
-  hasAnyDefaultNutrition,
-  removeDefaultNutritionForUser,
-  seedDefaultNutritionForUser,
-} from '@/lib/defaultPrograms';
+import { hasAnyDefaultNutrition } from '@/lib/defaultProgramMeta';
 import { displayEnergyFromKcal, kcalFromDisplayEnergy } from '@/lib/macroHelpers';
 import { normalizeMacroSchedule } from '@/lib/nutrition';
 import { createClient } from '@/lib/supabase/client';
@@ -56,6 +52,8 @@ export function NutritionSettingsPanel() {
     setDefaultsError(null);
     try {
       const supabase = createClient();
+      const { removeDefaultNutritionForUser, seedDefaultNutritionForUser } =
+        await import('@/lib/defaultPrograms');
       if (hasDefaults) {
         const { removedMealIds, removedFoodIds } =
           await removeDefaultNutritionForUser(supabase, userId, foodItems, meals);

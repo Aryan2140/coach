@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   Apple,
@@ -15,29 +16,96 @@ import {
 } from 'lucide-react';
 import { DailyIntakeSummary } from '@/components/nutrition/DailyIntakeSummary';
 import { DailyMealExecution } from '@/components/nutrition/DailyMealExecution';
-import { EditNutritionLogModal } from '@/components/nutrition/EditNutritionLogModal';
-import { FoodItemModal } from '@/components/nutrition/FoodItemModal';
 import { IngredientLibraryTab } from '@/components/nutrition/IngredientLibraryTab';
-import { MealBuilderModal } from '@/components/nutrition/MealBuilderModal';
-import { NutritionAdherenceChart } from '@/components/nutrition/NutritionAdherenceChart';
-import {
-  EndOfPhaseModal,
-  PhaseQuickActionSheet,
-  PhaseSetupModal,
-} from '@/components/nutrition/NutritionPhaseModals';
-import { NutritionSettingsPanel } from '@/components/nutrition/NutritionSettingsPanel';
-import { NutritionShareModal } from '@/components/nutrition/NutritionShareModal';
 import { OverallMacroQuickLogger } from '@/components/nutrition/OverallMacroQuickLogger';
 import { SavedMealsTab } from '@/components/nutrition/SavedMealsTab';
-import {
-  getTdeeDismissStorageKey,
-  TdeeSetupModal,
-} from '@/components/nutrition/TdeeSetupModal';
 import { TodayNutritionLogsCard } from '@/components/nutrition/TodayNutritionLogsCard';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { useQuickActions } from '@/components/providers/QuickActionProvider';
 import { AppShell } from '@/components/shell/AppShell';
+
+const ChartCardSkeleton = () => (
+  <div className="rounded-2xl bg-surface border border-line p-4 space-y-3 animate-pulse">
+    <div className="h-4 w-36 rounded bg-elevated" />
+    <div className="h-28 w-full rounded-xl bg-elevated" />
+  </div>
+);
+
+const EditNutritionLogModal = dynamic(
+  () =>
+    import('@/components/nutrition/EditNutritionLogModal').then(
+      (m) => m.EditNutritionLogModal
+    ),
+  { ssr: false }
+);
+const FoodItemModal = dynamic(
+  () =>
+    import('@/components/nutrition/FoodItemModal').then(
+      (m) => m.FoodItemModal
+    ),
+  { ssr: false }
+);
+const MealBuilderModal = dynamic(
+  () =>
+    import('@/components/nutrition/MealBuilderModal').then(
+      (m) => m.MealBuilderModal
+    ),
+  { ssr: false }
+);
+const NutritionAdherenceChart = dynamic(
+  () =>
+    import('@/components/nutrition/NutritionAdherenceChart').then(
+      (m) => m.NutritionAdherenceChart
+    ),
+  { ssr: false, loading: ChartCardSkeleton }
+);
+const EndOfPhaseModal = dynamic(
+  () =>
+    import('@/components/nutrition/NutritionPhaseModals').then(
+      (m) => m.EndOfPhaseModal
+    ),
+  { ssr: false }
+);
+const PhaseQuickActionSheet = dynamic(
+  () =>
+    import('@/components/nutrition/NutritionPhaseModals').then(
+      (m) => m.PhaseQuickActionSheet
+    ),
+  { ssr: false }
+);
+const PhaseSetupModal = dynamic(
+  () =>
+    import('@/components/nutrition/NutritionPhaseModals').then(
+      (m) => m.PhaseSetupModal
+    ),
+  { ssr: false }
+);
+const NutritionSettingsPanel = dynamic(
+  () =>
+    import('@/components/nutrition/NutritionSettingsPanel').then(
+      (m) => m.NutritionSettingsPanel
+    ),
+  { ssr: false, loading: ChartCardSkeleton }
+);
+const NutritionShareModal = dynamic(
+  () =>
+    import('@/components/nutrition/NutritionShareModal').then(
+      (m) => m.NutritionShareModal
+    ),
+  { ssr: false }
+);
+const TdeeSetupModal = dynamic(
+  () =>
+    import('@/components/nutrition/TdeeSetupModal').then(
+      (m) => m.TdeeSetupModal
+    ),
+  { ssr: false }
+);
+
+function getTdeeDismissStorageKey(userId: string): string {
+  return `coach_tdee_onboarding_dismissed_${userId}`;
+}
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { OverflowMenu } from '@/components/ui/OverflowMenu';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';

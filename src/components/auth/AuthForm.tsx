@@ -78,9 +78,14 @@ export function AuthForm() {
       >
         <div className="flex items-center justify-between mb-6 gap-2">
           <div className="flex items-center gap-2.5 shrink-0">
-            <div className="w-8 h-8 rounded-xl bg-elevated border border-line flex items-center justify-center">
-              <span className="w-3.5 h-1 rounded-full bg-accent" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icons/logo-square.png"
+              alt="COACH logo"
+              width={36}
+              height={36}
+              className="w-9 h-9 rounded-xl object-cover border border-line shadow-xs"
+            />
             <div className="font-display text-[17px] font-semibold tracking-tight text-ink">
               COACH
             </div>

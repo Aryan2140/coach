@@ -63,6 +63,22 @@ export function LocalFirstAppProvider({
   }, [userId]);
 
   const activeSession = freshSession ?? cachedSession;
+  const [showSplashOverlay, setShowSplashOverlay] = useState(() => !activeSession);
+  const [fadingSplash, setFadingSplash] = useState(false);
+
+  useEffect(() => {
+    if (!activeSession || !showSplashOverlay) return;
+    const startFade = window.requestAnimationFrame(() => {
+      setFadingSplash(true);
+    });
+    const removeTimer = window.setTimeout(() => {
+      setShowSplashOverlay(false);
+    }, 320);
+    return () => {
+      window.cancelAnimationFrame(startFade);
+      window.clearTimeout(removeTimer);
+    };
+  }, [activeSession, showSplashOverlay]);
 
   if (!activeSession) {
     return <AppShellSkeleton />;
@@ -80,6 +96,7 @@ export function LocalFirstAppProvider({
           {children}
           <BottomNav />
           <OrientationGuard />
+          {showSplashOverlay && <AppShellSkeleton fadingOut={fadingSplash} />}
         </QuickActionProvider>
       </AppDataProvider>
     </PreferencesProvider>

@@ -1,4 +1,9 @@
-const CACHE_NAME = 'coach-static-v2';
+const CACHE_NAME = 'coach-static-v4';
+
+const PRECACHE_ASSETS = [
+  '/icons/logo-square.png',
+  '/splash/app-launch-splash.jpg',
+];
 
 const IMMUTABLE_STATIC_RE = /^\/_next\/static\//;
 const MEDIA_ASSET_RE = /^\/(?:icons|splash)\//;
@@ -25,7 +30,12 @@ function shouldBypassCache(request, url) {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(self.skipWaiting());
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(PRECACHE_ASSETS).catch(() => {}))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {

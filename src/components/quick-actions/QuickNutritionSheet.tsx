@@ -8,6 +8,10 @@ import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
 import {
+  readClientMacroEstimateCache,
+  writeClientMacroEstimateCache,
+} from '@/lib/macroEstimateCache';
+import {
   displayEnergyFromKcal,
   kcalFromDisplayEnergy,
   sanitizeMicrosRecord,
@@ -114,12 +118,48 @@ function QuickNutritionBody({
     }
   };
 
+  const applyEstimatePayload = (data: {
+    meal_name?: string;
+    kcal?: number;
+    protein_g?: number;
+    carbs_g?: number;
+    fat_g?: number;
+    fibre_g?: number;
+    breakdown?: BreakdownItem[];
+  }) => {
+    setMacroLabel(data.meal_name || 'Estimated Meal');
+    setMacroEnergy(
+      displayEnergyFromKcal(
+        Number(data.kcal) || 0,
+        preferences.primary_energy_unit
+      )
+    );
+    setMacroProtein(Number(data.protein_g) || 0);
+    setMacroCarbs(Number(data.carbs_g) || 0);
+    setMacroFat(Number(data.fat_g) || 0);
+    setEstimateFibre(Number(data.fibre_g) || 0);
+    setMacroMicros(
+      Number(data.fibre_g) > 0 ? { fibre: Number(data.fibre_g) } : {}
+    );
+    setEstimateBreakdown(Array.isArray(data.breakdown) ? data.breakdown : []);
+    setMacroEstimated(true);
+    setHasEstimate(true);
+  };
+
   const handleEstimateMacros = async () => {
     const trimmed = mealDescription.trim();
     if (!trimmed) {
       setError('Enter a meal description to estimate macros.');
       return;
     }
+
+    const cached = readClientMacroEstimateCache(trimmed);
+    if (cached) {
+      setError(null);
+      applyEstimatePayload(cached);
+      return;
+    }
+
     setEstimating(true);
     setError(null);
     try {
@@ -137,24 +177,10 @@ function QuickNutritionBody({
         return;
       }
 
-      setMacroLabel(data.meal_name || 'Estimated Meal');
-      setMacroEnergy(
-        displayEnergyFromKcal(
-          Number(data.kcal) || 0,
-          preferences.primary_energy_unit
-        )
-      );
-      setMacroProtein(Number(data.protein_g) || 0);
-      setMacroCarbs(Number(data.carbs_g) || 0);
-      setMacroFat(Number(data.fat_g) || 0);
-      setEstimateFibre(Number(data.fibre_g) || 0);
-      setMacroMicros((prev) => ({
-        ...prev,
-        ...(Number(data.fibre_g) > 0 ? { fibre: Number(data.fibre_g) } : {}),
-      }));
-      setEstimateBreakdown(Array.isArray(data.breakdown) ? data.breakdown : []);
-      setMacroEstimated(true);
-      setHasEstimate(true);
+      if (data && typeof data === 'object') {
+        writeClientMacroEstimateCache(trimmed, data);
+        applyEstimatePayload(data);
+      }
     } catch {
       setError('Unable to estimate macros right now. You can still log macros manually.');
     } finally {

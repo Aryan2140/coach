@@ -7,10 +7,30 @@ import React, {
   useMemo,
   useState,
 } from 'react';
+import dynamic from 'next/dynamic';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
-import { QuickCreateSplitSheet } from '@/components/quick-actions/QuickCreateSplitSheet';
-import { QuickNutritionSheet } from '@/components/quick-actions/QuickNutritionSheet';
-import { QuickUnscheduledExerciseSheet } from '@/components/quick-actions/QuickUnscheduledExerciseSheet';
+
+const QuickCreateSplitSheet = dynamic(
+  () =>
+    import('@/components/quick-actions/QuickCreateSplitSheet').then(
+      (m) => m.QuickCreateSplitSheet
+    ),
+  { ssr: false }
+);
+const QuickNutritionSheet = dynamic(
+  () =>
+    import('@/components/quick-actions/QuickNutritionSheet').then(
+      (m) => m.QuickNutritionSheet
+    ),
+  { ssr: false }
+);
+const QuickUnscheduledExerciseSheet = dynamic(
+  () =>
+    import('@/components/quick-actions/QuickUnscheduledExerciseSheet').then(
+      (m) => m.QuickUnscheduledExerciseSheet
+    ),
+  { ssr: false }
+);
 
 type SheetKind = 'none' | 'log_macros' | 'log_unscheduled' | 'create_split';
 
@@ -57,25 +77,28 @@ export function QuickActionProvider({
     <QuickActionContext.Provider value={value}>
       {children}
 
-      <QuickNutritionSheet
-        isOpen={activeSheet === 'log_macros'}
-        openNonce={openNonce}
-        defaultTab={
-          preferences.nutrition_mode === 'meal_plan' ? 'saved' : 'custom'
-        }
-        onClose={closeSheet}
-      />
+      {activeSheet === 'log_macros' && (
+        <QuickNutritionSheet
+          isOpen
+          openNonce={openNonce}
+          defaultTab={
+            preferences.nutrition_mode === 'meal_plan' ? 'saved' : 'custom'
+          }
+          onClose={closeSheet}
+        />
+      )}
 
-      <QuickUnscheduledExerciseSheet
-        isOpen={activeSheet === 'log_unscheduled'}
-        openNonce={openNonce}
-        onClose={closeSheet}
-      />
+      {activeSheet === 'log_unscheduled' && (
+        <QuickUnscheduledExerciseSheet
+          isOpen
+          openNonce={openNonce}
+          onClose={closeSheet}
+        />
+      )}
 
-      <QuickCreateSplitSheet
-        isOpen={activeSheet === 'create_split'}
-        onClose={closeSheet}
-      />
+      {activeSheet === 'create_split' && (
+        <QuickCreateSplitSheet isOpen onClose={closeSheet} />
+      )}
     </QuickActionContext.Provider>
   );
 }

@@ -1,9 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { readStaticExercisesCache, writeStaticExercisesCache } from './appDataCache';
 import type { AppDataSnapshot } from './appDataTypes';
-import {
-  seedDefaultNutritionForUser,
-  seedDefaultSplitsForUser,
-} from './defaultPrograms';
 import { groupSetLogsByExercise, type SetLogWithSession } from './progressionQueries';
 import { getLookbackIsoDate } from './schedule';
 import {
@@ -24,11 +21,19 @@ import type {
   SplitExercise,
   UserPreferences,
 } from '../types/database';
+import type { ExerciseSessionHistory } from './progressionEngine';
 
-/** Days of nutrition history kept in memory (covers the 30-day adherence chart). */
+/** Initial rolling nutrition window loaded at boot for Home, Workout, and Nutrition views. */
+export const INITIAL_NUTRITION_LOOKBACK_DAYS = 14;
+/** Initial set-log window loaded at boot for recent progression and prefill. */
+export const INITIAL_SET_LOG_LIMIT = 180;
+/** Days of nutrition history kept in memory for 30-day adherence views. */
 export const NUTRITION_LOOKBACK_DAYS = 31;
 /** Most recent set logs used for progression history. */
 export const SET_LOG_LIMIT = 400;
+/** Extended history window fetched on demand when opening /progress. */
+export const EXTENDED_NUTRITION_LOOKBACK_DAYS = 185;
+export const EXTENDED_SET_LOG_LIMIT = 1000;
 
 export const PRE_MIGRATION_PREFERENCE_COLUMNS =
   'user_id, show_kg, show_lbs, primary_mass_unit, show_kcal, show_kj, primary_energy_unit, nutrition_mode, daily_energy_target_kcal, daily_protein_target_g, daily_carbs_target_g, daily_fat_target_g, custom_nutrients, macro_schedule, theme, created_at, updated_at';
@@ -116,10 +121,17 @@ export async function fetchUserPreferencesSafe(
 export async function fetchAppSession(
   supabase: SupabaseClient,
   userId: string,
-  options?: { includeAllExercises?: boolean }
+  options?: {
+    includeAllExercises?: boolean;
+    nutritionLookbackDays?: number;
+    setLogLimit?: number;
+  }
 ): Promise<LoadedSessionData> {
-  const lookbackDate = getLookbackIsoDate(NUTRITION_LOOKBACK_DAYS);
+  const lookbackDays = options?.nutritionLookbackDays ?? INITIAL_NUTRITION_LOOKBACK_DAYS;
+  const setLogLimit = options?.setLogLimit ?? INITIAL_SET_LOG_LIMIT;
+  const lookbackDate = getLookbackIsoDate(lookbackDays);
   const includeAllExercises = Boolean(options?.includeAllExercises);
+  const cachedStaticExercises = readStaticExercisesCache();
 
   const [
     profileRes,
@@ -148,18 +160,25 @@ export async function fetchAppSession(
       .eq('user_id', userId)
       .order('sort_order', { ascending: true }),
     includeAllExercises
-      ? supabase
-          .from('exercises')
-          .select('*')
-          .order('primary_muscle', { ascending: true })
-          .order('name', { ascending: true })
+      ? cachedStaticExercises
+        ? supabase
+            .from('exercises')
+            .select('*')
+            .eq('user_id', userId)
+            .order('primary_muscle', { ascending: true })
+            .order('name', { ascending: true })
+        : supabase
+            .from('exercises')
+            .select('*')
+            .order('primary_muscle', { ascending: true })
+            .order('name', { ascending: true })
       : Promise.resolve({ data: null as Exercise[] | null }),
     supabase
       .from('set_logs')
       .select('*, workout_logs(id, started_at)')
       .eq('user_id', userId)
       .order('logged_at', { ascending: false })
-      .limit(SET_LOG_LIMIT),
+      .limit(setLogLimit),
     supabase
       .from('food_items')
       .select('*')
@@ -188,7 +207,13 @@ export async function fetchAppSession(
 
   let splits = (splitsRes.data as Split[]) ?? [];
   let splitExercises = (splitExercisesRes.data as SplitExercise[]) ?? [];
-  let exercises: Exercise[] = (exercisesRes.data as Exercise[]) ?? [];
+  const fetchedExercises: Exercise[] = (exercisesRes.data as Exercise[]) ?? [];
+  if (includeAllExercises && !cachedStaticExercises && fetchedExercises.length > 0) {
+    writeStaticExercisesCache(fetchedExercises);
+  }
+  let exercises: Exercise[] = cachedStaticExercises
+    ? [...cachedStaticExercises, ...fetchedExercises]
+    : fetchedExercises;
   let foodItems = (foodRes.data as FoodItem[]) ?? [];
   let meals = (mealsRes.data as Meal[]) ?? [];
   let mealIngredients = (mealIngRes.data as MealIngredient[]) ?? [];
@@ -196,6 +221,7 @@ export async function fetchAppSession(
 
   if (splits.length === 0 && !preferences?.default_splits_dismissed) {
     try {
+      const { seedDefaultSplitsForUser } = await import('./defaultPrograms');
       const seeded = await seedDefaultSplitsForUser(supabase, userId, [], exercises);
       if (seeded.splits.length > 0) {
         splits = seeded.splits;
@@ -215,6 +241,7 @@ export async function fetchAppSession(
     !preferences?.default_nutrition_dismissed
   ) {
     try {
+      const { seedDefaultNutritionForUser } = await import('./defaultPrograms');
       const seededNut = await seedDefaultNutritionForUser(supabase, userId, [], []);
       if (seededNut.createdFoodItems.length > 0 || seededNut.importedMeals.length > 0) {
         foodItems = seededNut.createdFoodItems;
@@ -261,5 +288,40 @@ export async function fetchAppSession(
       mealSchedules,
       nutritionLogs: (nutritionRes.data as NutritionLog[]) ?? [],
     },
+  };
+}
+
+/**
+ * Loads extended historical workout sets and nutrition logs on demand when
+ * navigating to /progress, keeping initial boot payloads small and fast.
+ */
+export async function fetchExtendedHistory(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<{
+  historyByExercise: Record<string, ExerciseSessionHistory[]>;
+  nutritionLogs: NutritionLog[];
+}> {
+  const extendedLookback = getLookbackIsoDate(EXTENDED_NUTRITION_LOOKBACK_DAYS);
+  const [setLogsRes, nutritionRes] = await Promise.all([
+    supabase
+      .from('set_logs')
+      .select('*, workout_logs(id, started_at)')
+      .eq('user_id', userId)
+      .order('logged_at', { ascending: false })
+      .limit(EXTENDED_SET_LOG_LIMIT),
+    supabase
+      .from('nutrition_logs')
+      .select('*')
+      .eq('user_id', userId)
+      .gte('logged_date', extendedLookback)
+      .order('logged_at', { ascending: false }),
+  ]);
+
+  return {
+    historyByExercise: groupSetLogsByExercise(
+      (setLogsRes.data as SetLogWithSession[]) ?? []
+    ),
+    nutritionLogs: (nutritionRes.data as NutritionLog[]) ?? [],
   };
 }

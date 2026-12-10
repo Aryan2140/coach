@@ -146,26 +146,31 @@ export async function saveSplitWithExercises(
             .eq('user_id', userId)
         : Promise.resolve({ error: null });
 
-    const updatePromises = existingDrafts.map((row) =>
-      supabase
-        .from('split_exercises')
-        .update({
-          sort_order: row.sort_order,
-          target_sets: row.target_sets,
-          short_target_sets: row.short_target_sets,
-          include_in_short: row.include_in_short,
-          rep_min: row.rep_min,
-          rep_max: Math.max(row.rep_min, row.rep_max),
-          weight_step_kg: row.weight_step_kg,
-          rest_seconds: row.rest_seconds,
-          is_active: row.is_active,
-          notes: row.notes,
-        })
-        .eq('id', row.id!)
-        .eq('user_id', userId)
-        .select('*')
-        .single<SplitExercise>()
-    );
+    const upsertExistingPromise =
+      existingDrafts.length > 0
+        ? supabase
+            .from('split_exercises')
+            .upsert(
+              existingDrafts.map((row) => ({
+                id: row.id!,
+                user_id: userId,
+                split_id: splitId,
+                exercise_id: row.exercise_id,
+                sort_order: row.sort_order,
+                target_sets: row.target_sets,
+                short_target_sets: row.short_target_sets,
+                include_in_short: row.include_in_short,
+                rep_min: row.rep_min,
+                rep_max: Math.max(row.rep_min, row.rep_max),
+                weight_step_kg: row.weight_step_kg,
+                rest_seconds: row.rest_seconds,
+                is_active: row.is_active,
+                notes: row.notes,
+              })),
+              { onConflict: 'id' }
+            )
+            .select('*')
+        : Promise.resolve({ data: [] as SplitExercise[], error: null });
 
     const insertPromise =
       newDrafts.length > 0
@@ -191,11 +196,11 @@ export async function saveSplitWithExercises(
             .select('*')
         : Promise.resolve({ data: [] as SplitExercise[], error: null });
 
-    const [splitRes, delRes, insertRes, ...updateResults] = await Promise.all([
+    const [splitRes, delRes, insertRes, updateRes] = await Promise.all([
       splitUpdatePromise,
       deletePromise,
       insertPromise,
-      ...updatePromises,
+      upsertExistingPromise,
     ]);
 
     if (splitRes.error || !splitRes.data) {
@@ -207,14 +212,11 @@ export async function saveSplitWithExercises(
     if (insertRes.error) {
       throw new Error(insertRes.error.message);
     }
-    const failedUpdate = updateResults.find((res) => res.error);
-    if (failedUpdate?.error) {
-      throw new Error(failedUpdate.error.message);
+    if (updateRes.error) {
+      throw new Error(updateRes.error.message);
     }
 
-    const updatedRows = updateResults
-      .map((res) => res.data)
-      .filter((r): r is SplitExercise => Boolean(r));
+    const updatedRows = (updateRes.data as SplitExercise[] | null) ?? [];
     const insertedRows = (insertRes.data as SplitExercise[] | null) ?? [];
     const finalRows = [...updatedRows, ...insertedRows].sort(
       (a, b) => a.sort_order - b.sort_order
@@ -287,25 +289,69 @@ export async function importSplitFromPayload(
   const byName = new Map(availableExercises.map((e) => [e.name.trim().toLowerCase(), e]));
   const createdCustomExercises: Exercise[] = [];
 
+  // Batch-insert any unmatched custom exercises in a single query instead of N+1 sequential inserts
+  const pendingCustomRows: Array<Record<string, unknown>> = [];
+  const queuedCustomNames = new Set<string>();
+  const tsBase = Date.now().toString(36);
+
+  for (let i = 0; i < payload.exercises.length; i++) {
+    const item = payload.exercises[i];
+    const cleanSlug = item.exercise_slug.trim().toLowerCase();
+    const cleanName = item.exercise_name.trim().toLowerCase();
+    if (bySlug.has(cleanSlug) || byName.has(cleanName) || queuedCustomNames.has(cleanName)) {
+      continue;
+    }
+    queuedCustomNames.add(cleanName);
+    const baseSlug = item.exercise_name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    const inferred = getPostureTemplate({
+      name: item.exercise_name,
+      primary_muscle: item.primary_muscle,
+      equipment: item.equipment,
+      movement_pattern: item.movement_pattern,
+    });
+    pendingCustomRows.push({
+      slug: `custom-${baseSlug || 'exercise'}-${tsBase}-${i}`,
+      name: item.exercise_name.trim(),
+      primary_muscle: item.primary_muscle,
+      secondary_muscles: [],
+      equipment: item.equipment,
+      movement_pattern: item.movement_pattern,
+      form_cue:
+        item.form_cue.trim() ||
+        'Control the eccentric and drive cleanly through full range.',
+      posture_pattern: inferred.posture_pattern,
+      posture_frames: inferred.posture_frames,
+      is_custom: true,
+      user_id: userId,
+    });
+  }
+
+  if (pendingCustomRows.length > 0) {
+    const { data: insertedCustom, error: customErr } = await supabase
+      .from('exercises')
+      .insert(pendingCustomRows)
+      .select('*');
+    if (customErr) {
+      throw new Error(customErr.message);
+    }
+    for (const created of (insertedCustom as Exercise[] | null) ?? []) {
+      createdCustomExercises.push(created);
+      bySlug.set(created.slug.trim().toLowerCase(), created);
+      byName.set(created.name.trim().toLowerCase(), created);
+    }
+  }
+
   const drafts: SplitExerciseDraft[] = [];
   for (let i = 0; i < payload.exercises.length; i++) {
     const item = payload.exercises[i];
     const cleanSlug = item.exercise_slug.trim().toLowerCase();
     const cleanName = item.exercise_name.trim().toLowerCase();
-    let matched = bySlug.get(cleanSlug) ?? byName.get(cleanName);
-
-    if (!matched) {
-      matched = await createCustomExercise(supabase, userId, {
-        name: item.exercise_name,
-        primary_muscle: item.primary_muscle,
-        equipment: item.equipment,
-        movement_pattern: item.movement_pattern,
-        form_cue: item.form_cue,
-      });
-      createdCustomExercises.push(matched);
-      bySlug.set(matched.slug.trim().toLowerCase(), matched);
-      byName.set(matched.name.trim().toLowerCase(), matched);
-    }
+    const matched = bySlug.get(cleanSlug) ?? byName.get(cleanName);
+    if (!matched) continue;
 
     drafts.push({
       exercise_id: matched.id,

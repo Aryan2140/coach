@@ -7,11 +7,7 @@ import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { OverflowMenu } from '@/components/ui/OverflowMenu';
 import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
 import { accentColorVar } from '@/lib/accentColors';
-import {
-  hasAnyDefaultSplits,
-  removeDefaultSplitsForUser,
-  seedDefaultSplitsForUser,
-} from '@/lib/defaultPrograms';
+import { hasAnyDefaultSplits } from '@/lib/defaultProgramMeta';
 import { formatRecurrenceSummary } from '@/lib/schedule';
 import { createClient } from '@/lib/supabase/client';
 import type { Split, SplitExercise } from '@/types/database';
@@ -60,6 +56,8 @@ export function SplitsListSection({
     setDefaultsError(null);
     try {
       const supabase = createClient();
+      const { removeDefaultSplitsForUser, seedDefaultSplitsForUser } =
+        await import('@/lib/defaultPrograms');
       if (hasDefaults) {
         const { removedSplitIds } = await removeDefaultSplitsForUser(
           supabase,

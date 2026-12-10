@@ -39,7 +39,13 @@ function formatShortDate(iso: string): string {
 }
 
 export function ProgressView() {
-  const { userId, exercises, historyByExercise, nutritionLogs } = useAppData();
+  const {
+    userId,
+    exercises,
+    historyByExercise,
+    nutritionLogs,
+    ensureExtendedHistoryLoaded,
+  } = useAppData();
   const { preferences } = usePreferences();
   const todayIso = getTodayIsoDate();
 
@@ -52,6 +58,10 @@ export function ProgressView() {
   const [showCardio, setShowCardio] = useState(false);
   const [showConsistency, setShowConsistency] = useState(false);
   const [cardioLogs, setCardioLogs] = useState<CardioLog[]>([]);
+
+  useEffect(() => {
+    void ensureExtendedHistoryLoaded();
+  }, [ensureExtendedHistoryLoaded]);
 
   useEffect(() => {
     if (!userId) return;
