@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = ['/login', '/api/auth', '/manifest.json', '/manifest.webmanifest'];
+const PUBLIC_PATHS = ['/login', '/signup', '/api/auth', '/manifest.json', '/manifest.webmanifest'];
 
 function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -63,7 +63,7 @@ export async function updateSession(request: NextRequest) {
     return res;
   }
 
-  if (isAuthenticated && pathname === '/login') {
+  if (isAuthenticated && (pathname === '/login' || pathname === '/signup')) {
     const url = request.nextUrl.clone();
     url.pathname = '/';
     const res = NextResponse.redirect(url);

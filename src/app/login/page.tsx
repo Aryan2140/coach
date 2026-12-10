@@ -1,7 +1,14 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
 import { AuthForm } from '@/components/auth/AuthForm';
+import { AuthScreenLayout } from '@/components/auth/AuthScreenLayout';
+import { createClient } from '@/lib/supabase/server';
+
+export const metadata: Metadata = {
+  title: 'Sign In | COACH',
+  description: 'Sign in to your COACH training and nutrition log.',
+};
 
 async function LoginRedirectGuard() {
   const supabase = await createClient();
@@ -11,15 +18,15 @@ async function LoginRedirectGuard() {
     redirect('/');
   }
 
-  return <AuthForm />;
+  return <AuthForm mode="login" />;
 }
 
 export default function LoginPage() {
   return (
-    <main className="min-h-[100dvh] bg-canvas flex items-center justify-center px-4 py-8 pt-[max(env(safe-area-inset-top),2rem)] pb-[max(env(safe-area-inset-bottom),2rem)]">
-      <Suspense fallback={<AuthForm />}>
+    <AuthScreenLayout>
+      <Suspense fallback={<AuthForm mode="login" />}>
         <LoginRedirectGuard />
       </Suspense>
-    </main>
+    </AuthScreenLayout>
   );
 }

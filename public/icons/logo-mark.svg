@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="coach-logo-title">
+  <title id="coach-logo-title">COACH</title>
+  <rect x="0" y="0" width="256" height="256" rx="56" fill="#141619"/>
+  <g id="symbol">
+    <rect x="94" y="119" width="68" height="18" fill="#F2F2F0"/>
+    <path fill="#34A88B" d="M76 74 H90 A4 4 0 0 1 94 78 V178 A4 4 0 0 1 90 182 H76 L66 172 V84 Z"/>
+    <path fill="#34A88B" d="M166 74 H180 L190 84 V172 L180 182 H166 A4 4 0 0 1 162 178 V78 A4 4 0 0 1 166 74 Z"/>
+    <path fill="#F2F2F0" d="M46 96 H52 A4 4 0 0 1 56 100 V156 A4 4 0 0 1 52 160 H46 L38 152 V104 Z"/>
+    <path fill="#F2F2F0" d="M204 96 H210 L218 104 V152 L210 160 H204 A4 4 0 0 1 200 156 V100 A4 4 0 0 1 204 96 Z"/>
+  </g>
+</svg>
