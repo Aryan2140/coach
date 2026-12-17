@@ -399,3 +399,32 @@ test('getSetProgressionHighlight highlights only the bumped metric (reps or weig
   );
 });
 
+test('calculateNextSessionTarget does not pair lighter-set reps (50kg x 8) with heavier top weight (55kg)', async () => {
+  const { calculateNextSessionTarget } = await import('../src/lib/progressionEngine.ts');
+  const target = calculateNextSessionTarget(
+    {
+      exerciseId: 'incline-press',
+      exerciseName: 'Incline Chest Press',
+      targetSets: 2,
+      repMin: 6,
+      repMax: 8,
+      weightStepKg: 2.5,
+    },
+    [
+      {
+        workoutLogId: 'wl-1',
+        startedAt: '2026-12-12T10:00:00.000Z',
+        sets: [
+          { setNumber: 1, weightKg: 50, reps: 8, isEstimated: false },
+          { setNumber: 2, weightKg: 55, reps: 6, isEstimated: false },
+        ],
+      },
+    ]
+  );
+
+  assert.equal(target.targetWeightKg, 55);
+  assert.deepEqual(target.previousRepsPerSet, [6, 6]);
+  assert.deepEqual(target.targetRepsPerSet, [7, 7]);
+});
+
+

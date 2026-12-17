@@ -180,9 +180,19 @@ export function calculateNextSessionTarget(
     weightKg: getRepresentativeWeight(latest.workingSets),
   };
 
+  const repsAtBaseWeight = reference.workingSets
+    .filter((s) => Math.abs((Number(s.weightKg) || 0) - reference.weightKg) < 0.01)
+    .map((s) => s.reps);
+  const fallbackRepsAtBase =
+    repsAtBaseWeight.length > 0 ? Math.max(...repsAtBaseWeight) : repMin;
+
   const prevReps = Array.from({ length: targetSets }, (_, idx) => {
     const s = reference.workingSets[idx];
-    return s ? s.reps : 0;
+    if (!s) return 0;
+    if ((Number(s.weightKg) || 0) < reference.weightKg - 0.01) {
+      return fallbackRepsAtBase;
+    }
+    return s.reps;
   });
 
   if (latestWasEstimated) {
