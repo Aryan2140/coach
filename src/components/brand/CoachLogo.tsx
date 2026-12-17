@@ -16,12 +16,12 @@ export function CoachLogo({ size = 32, framed = true, className = '' }: CoachLog
     <div
       style={{ width: size, height: size }}
       className={`inline-flex items-center justify-center shrink-0 overflow-hidden ${
-        framed ? 'rounded-xl border border-line bg-[#F6F5F0]' : 'rounded-lg'
+        framed ? 'rounded-xl border border-line bg-surface p-0.5' : ''
       } ${className}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/icons/logo.png?v=4"
+        src="/icons/logo.png?v=5"
         alt="COACH"
         width={size}
         height={size}
