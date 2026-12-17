@@ -256,7 +256,6 @@ export function AllLoggedSetsModal({
         onClose();
       }}
       title="All Logged Sets"
-      subtitle="Search by exercise, muscle, or date · Double-verify to delete"
       icon={<History className="w-4 h-4 text-accent shrink-0" />}
       closeLabel="Close logged sets history"
       maxWidthClass="max-w-xl"
@@ -274,16 +273,16 @@ export function AllLoggedSetsModal({
               setSearch(e.target.value);
               setVisibleDayCount(15);
             }}
-            placeholder="Search exercise, muscle, date (e.g. Dec 17)…"
+            placeholder="Search exercise, muscle, or date…"
             className="w-full h-11 pl-10 pr-3 rounded-xl bg-elevated border border-line text-[13px] text-ink placeholder:text-muted/70 focus:outline-none focus:border-accent"
           />
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2 min-w-0">
           <div
             role="group"
             aria-label="History timeframe"
-            className="inline-flex rounded-xl bg-elevated border border-line p-0.5 gap-0.5"
+            className="inline-flex rounded-xl bg-elevated border border-line p-0.5 gap-0.5 shrink-0"
           >
             {(
               [
@@ -313,7 +312,7 @@ export function AllLoggedSetsModal({
             ))}
           </div>
 
-          <div className="relative flex-1 min-w-[140px]">
+          <div className="relative flex-1 min-w-0 overflow-hidden">
             <Calendar className="w-3.5 h-3.5 text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="date"
@@ -323,7 +322,7 @@ export function AllLoggedSetsModal({
                 setSelectedDate(e.target.value);
                 if (e.target.value) setRange('all');
               }}
-              className="w-full h-9 pl-8 pr-2 rounded-xl bg-elevated border border-line text-[12px] text-ink tabular-nums focus:outline-none focus:border-accent"
+              className="w-full min-w-0 max-w-full h-9 pl-8 pr-2 rounded-xl bg-elevated border border-line text-[12px] text-ink tabular-nums focus:outline-none focus:border-accent"
             />
           </div>
 
