@@ -41,6 +41,8 @@ interface ActiveSetCardProps {
   currentRecordedSetId: string | null;
   weightKg: number;
   reps: number;
+  isWeightUpgraded?: boolean;
+  isRepsUpgraded?: boolean;
   isEstimated: boolean;
   onWeightChange: (next: number) => void;
   onRepsChange: (next: number) => void;
@@ -69,6 +71,8 @@ export function ActiveSetCard({
   currentRecordedSetId,
   weightKg,
   reps,
+  isWeightUpgraded = false,
+  isRepsUpgraded = false,
   isEstimated,
   onWeightChange,
   onRepsChange,
@@ -281,6 +285,7 @@ export function ActiveSetCard({
                   mode="weight"
                   value={weightKg}
                   stepKg={Number(weightStepKg || 2.5)}
+                  isUpgraded={isWeightUpgraded}
                   onChange={onWeightChange}
                   headerRight={
                     preferences.show_kg && preferences.show_lbs ? (
@@ -297,6 +302,7 @@ export function ActiveSetCard({
                 <TactileNumberPicker
                   mode="reps"
                   value={reps}
+                  isUpgraded={isRepsUpgraded}
                   onChange={onRepsChange}
                   headerRight={
                     <label className="min-h-12 min-w-12 -my-3 -mr-2 pr-1.5 flex items-center justify-end cursor-pointer select-none">

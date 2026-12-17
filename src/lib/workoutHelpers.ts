@@ -513,3 +513,48 @@ export function saveRememberedExerciseDefault(
   }
 }
 
+export interface ProgressionHighlightState {
+  isWeightUpgraded: boolean;
+  isRepsUpgraded: boolean;
+}
+
+/**
+ * Determines whether the current weight and/or reps pickers should be highlighted
+ * because the progression engine bumped the ideal target above the last clean session.
+ */
+export function getSetProgressionHighlight({
+  targetWeightKg,
+  previousWeightKg,
+  targetReps,
+  previousReps,
+  currentWeightKg,
+  currentReps,
+  isAlreadyLogged,
+}: {
+  targetWeightKg: number | null;
+  previousWeightKg: number | null;
+  targetReps: number;
+  previousReps: number;
+  currentWeightKg: number;
+  currentReps: number;
+  isAlreadyLogged: boolean;
+}): ProgressionHighlightState {
+  if (isAlreadyLogged) {
+    return { isWeightUpgraded: false, isRepsUpgraded: false };
+  }
+
+  const isWeightUpgraded =
+    targetWeightKg !== null &&
+    previousWeightKg !== null &&
+    targetWeightKg > previousWeightKg + 0.001 &&
+    Math.abs(currentWeightKg - targetWeightKg) <= 0.01;
+
+  const isRepsUpgraded =
+    previousReps > 0 &&
+    targetReps > previousReps &&
+    Math.round(currentReps) === Math.round(targetReps);
+
+  return { isWeightUpgraded, isRepsUpgraded };
+}
+
+

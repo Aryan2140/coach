@@ -954,6 +954,37 @@ select option {
   }
 }
 
+@keyframes sparkle-float-up {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.65);
+  }
+  25% {
+    opacity: 0.95;
+    transform: translateY(2px) scale(1);
+  }
+  75% {
+    opacity: 0.85;
+    transform: translateY(-7px) scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-13px) scale(0.55);
+  }
+}
+
+.animate-sparkle-up-1 {
+  animation: sparkle-float-up 2.2s ease-in-out infinite;
+}
+
+.animate-sparkle-up-2 {
+  animation: sparkle-float-up 2.2s ease-in-out 0.75s infinite;
+}
+
+.animate-sparkle-up-3 {
+  animation: sparkle-float-up 2.2s ease-in-out 1.45s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

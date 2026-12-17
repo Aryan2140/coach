@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   buildExerciseListItems,
   getResumeSetIndex,
+  getSetProgressionHighlight,
   hydrateTodaySplitLoggedSlots,
   toLocalIsoDate,
 } from '../src/lib/workoutHelpers.ts';
@@ -353,3 +354,48 @@ test('progressLayout defaults consistency to top & open, progression charts to m
   assert.equal(normalized.expanded.strength, true);
   assert.equal(normalized.expanded.volume, false);
 });
+
+test('getSetProgressionHighlight highlights only the bumped metric (reps or weight) when unlogged', () => {
+  // 50kg incline bench: reps increased 6 -> 7, weight stayed at 50kg
+  assert.deepEqual(
+    getSetProgressionHighlight({
+      targetWeightKg: 50,
+      previousWeightKg: 50,
+      targetReps: 7,
+      previousReps: 6,
+      currentWeightKg: 50,
+      currentReps: 7,
+      isAlreadyLogged: false,
+    }),
+    { isWeightUpgraded: false, isRepsUpgraded: true }
+  );
+
+  // Weight increased 50kg -> 52.5kg, reps reset to repMin (6 from 8)
+  assert.deepEqual(
+    getSetProgressionHighlight({
+      targetWeightKg: 52.5,
+      previousWeightKg: 50,
+      targetReps: 6,
+      previousReps: 8,
+      currentWeightKg: 52.5,
+      currentReps: 6,
+      isAlreadyLogged: false,
+    }),
+    { isWeightUpgraded: true, isRepsUpgraded: false }
+  );
+
+  // Already logged -> no highlight
+  assert.deepEqual(
+    getSetProgressionHighlight({
+      targetWeightKg: 50,
+      previousWeightKg: 50,
+      targetReps: 7,
+      previousReps: 6,
+      currentWeightKg: 50,
+      currentReps: 7,
+      isAlreadyLogged: true,
+    }),
+    { isWeightUpgraded: false, isRepsUpgraded: false }
+  );
+});
+

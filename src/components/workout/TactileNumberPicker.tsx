@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Minus, Plus } from 'lucide-react';
+import { Minus, Plus, Sparkles } from 'lucide-react';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { kgToLbs, lbsToKg } from '@/lib/units';
 
@@ -11,6 +11,8 @@ interface TactileNumberPickerProps {
   value: number;
   /** Step in base kg when mode === 'weight' */
   stepKg?: number;
+  /** Highlights this picker in bright theme positive color with upward sparkles when progression bumped it up */
+  isUpgraded?: boolean;
   headerRight?: React.ReactNode;
   onChange: (nextBaseValue: number) => void;
 }
@@ -19,6 +21,7 @@ export function TactileNumberPicker({
   mode,
   value,
   stepKg = 2.5,
+  isUpgraded = false,
   headerRight,
   onChange,
 }: TactileNumberPickerProps) {
@@ -127,11 +130,38 @@ export function TactileNumberPicker({
     displayValRef.current = nextVal;
   };
 
+  const upgradedBoxStyle: React.CSSProperties | undefined = isUpgraded
+    ? {
+        backgroundColor: 'color-mix(in srgb, var(--accent-lime) 14%, var(--bg-surface))',
+        borderColor: 'color-mix(in srgb, var(--accent-lime) 62%, transparent)',
+        boxShadow:
+          '0 0 0 1px color-mix(in srgb, var(--accent-lime) 20%, transparent), 0 8px 22px -8px color-mix(in srgb, var(--accent-lime) 42%, transparent)',
+      }
+    : undefined;
+
+  const upgradedValueBoxStyle: React.CSSProperties | undefined = isUpgraded
+    ? {
+        backgroundColor: 'color-mix(in srgb, var(--accent-lime) 12%, var(--bg-elevated))',
+        borderColor: 'color-mix(in srgb, var(--accent-lime) 48%, transparent)',
+      }
+    : undefined;
+
   return (
-    <div className="rounded-2xl bg-surface border border-line p-3 landscape:p-2 flex flex-col justify-between">
+    <div
+      data-upgraded={isUpgraded ? 'true' : undefined}
+      style={upgradedBoxStyle}
+      className="rounded-2xl bg-surface border border-line p-3 landscape:p-2 flex flex-col justify-between transition-colors"
+    >
       <div className="flex items-center justify-between px-0.5 mb-2 min-h-[24px]">
-        <span className="text-[12px] font-medium text-muted">
-          {isWeight ? `Weight (${primaryUnit})` : 'Reps'}
+        <span
+          className={`text-[12px] inline-flex items-center gap-1.5 ${
+            isUpgraded ? 'font-semibold text-positive' : 'font-medium text-muted'
+          }`}
+        >
+          <span>{isWeight ? `Weight (${primaryUnit})` : 'Reps'}</span>
+          {isUpgraded && (
+            <Sparkles className="w-3.5 h-3.5 text-positive" aria-hidden="true" />
+          )}
         </span>
         {headerRight}
       </div>
@@ -152,12 +182,34 @@ export function TactileNumberPicker({
         </button>
 
         {/* Scroll-Wheel / Dropdown Value Trigger */}
-        <div className="relative flex-1 h-12 landscape:h-11 rounded-xl bg-elevated border border-line flex items-center justify-center overflow-hidden">
-          <div className="pointer-events-none flex items-baseline gap-1.5">
-            <span className="text-[24px] landscape:text-[20px] font-semibold text-ink tabular-nums">
+        <div
+          style={upgradedValueBoxStyle}
+          className="relative flex-1 h-12 landscape:h-11 rounded-xl bg-elevated border border-line flex items-center justify-center overflow-hidden"
+        >
+          {isUpgraded && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 overflow-hidden"
+            >
+              <Sparkles className="w-3 h-3 text-positive absolute left-[18%] bottom-1.5 animate-sparkle-up-1" />
+              <Sparkles className="w-2.5 h-2.5 text-positive absolute right-[20%] bottom-1 animate-sparkle-up-2" />
+              <Sparkles className="w-2.5 h-2.5 text-positive absolute left-[32%] bottom-2 animate-sparkle-up-3" />
+            </div>
+          )}
+
+          <div className="pointer-events-none relative z-10 flex items-baseline gap-1.5">
+            <span
+              className={`text-[24px] landscape:text-[20px] tabular-nums ${
+                isUpgraded ? 'font-bold text-positive' : 'font-semibold text-ink'
+              }`}
+            >
               {currentDisplayVal}
             </span>
-            <span className="text-[12px] font-medium text-muted">
+            <span
+              className={`text-[12px] font-medium ${
+                isUpgraded ? 'text-positive/85' : 'text-muted'
+              }`}
+            >
               {isWeight ? primaryUnit : 'reps'}
             </span>
           </div>
@@ -169,7 +221,7 @@ export function TactileNumberPicker({
               const nextVal = commitDisplayVal(Number(e.target.value));
               displayValRef.current = nextVal;
             }}
-            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
           >
             {options.map((opt) => (
               <option key={opt} value={opt}>

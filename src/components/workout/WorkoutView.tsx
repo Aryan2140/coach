@@ -47,6 +47,7 @@ import {
   getActiveSplitQueue,
   getRememberedExerciseDefault,
   getResumeSetIndex,
+  getSetProgressionHighlight,
   getTargetSetsForSplitExercise,
   hydrateTodaySplitLoggedSlots,
   isSessionFromTodayOrActive,
@@ -435,16 +436,41 @@ export function WorkoutView() {
       ? effectiveLoggedSlots[`${slotPrefix}:${safeSetIdx - 1}`]
       : undefined;
 
+  const adviceSetIdx = isSwitchedMode
+    ? Math.min(safeSetIdx, Math.max(0, (currentTarget?.targetRepsPerSet.length ?? 1) - 1))
+    : safeSetIdx;
+  const previousRepsForThisSet = currentTarget
+    ? currentTarget.previousRepsPerSet[adviceSetIdx] ?? 0
+    : 0;
+  const targetWeightForThisSet =
+    currentTarget &&
+    currentTarget.action !== 'baseline' &&
+    currentTarget.targetWeightKg !== null
+      ? currentTarget.targetWeightKg
+      : preFill.weightKg;
+
   const weightKg =
     slotOverride?.weightKg ??
     currentRecorded?.weightKg ??
     prevSetRecorded?.weightKg ??
-    preFill.weightKg;
+    targetWeightForThisSet;
   const reps =
     slotOverride?.reps ??
     currentRecorded?.reps ??
-    (safeSetIdx === 0 ? preFill.reps : targetRepsForThisSet);
+    (currentTarget && currentTarget.action !== 'baseline'
+      ? targetRepsForThisSet
+      : preFill.reps);
   const isEstimated = slotOverride?.isEstimated ?? currentRecorded?.isEstimated ?? false;
+
+  const progressionHighlight = getSetProgressionHighlight({
+    targetWeightKg: currentTarget?.targetWeightKg ?? null,
+    previousWeightKg: currentTarget?.previousWeightKg ?? null,
+    targetReps: targetRepsForThisSet,
+    previousReps: previousRepsForThisSet,
+    currentWeightKg: weightKg,
+    currentReps: reps,
+    isAlreadyLogged: Boolean(currentRecorded),
+  });
 
   const setWeightKg = (nextWeight: number) => {
     setSlotOverrides((prev) => ({
@@ -1098,6 +1124,8 @@ export function WorkoutView() {
               currentRecordedSetId={currentRecorded?.setLogId ?? null}
               weightKg={weightKg}
               reps={reps}
+              isWeightUpgraded={progressionHighlight.isWeightUpgraded}
+              isRepsUpgraded={progressionHighlight.isRepsUpgraded}
               isEstimated={isEstimated}
               onWeightChange={setWeightKg}
               onRepsChange={setReps}
