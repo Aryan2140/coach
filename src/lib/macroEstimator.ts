@@ -1,10 +1,40 @@
 export const PRIMARY_GEMINI_MODEL = 'gemini-3.1-flash-lite';
 export const FALLBACK_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const GEMINI_REQUEST_TIMEOUT_MS = 8_000;
+export const GEMINI_MULTIMODAL_TIMEOUT_MS = 14_000;
+export const MAX_IMAGE_BASE64_BYTES = 2_500_000; // ~2.5 MB decoded ceiling (well under Vercel 4.5 MB limit)
 
 export type GeminiEstimatorModel =
   | typeof PRIMARY_GEMINI_MODEL
   | typeof FALLBACK_GEMINI_MODEL;
+
+export type SupportedImageMimeType = 'image/jpeg' | 'image/webp' | 'image/png';
+export type ImageAnalysisMode = 'food' | 'nutrition_label' | 'barcode_portion';
+
+export interface MacroEstimateImageInput {
+  mimeType: SupportedImageMimeType;
+  data: string; // raw base64 string without data: prefix
+}
+
+export interface BarcodeGroundTruthContext {
+  product_name: string;
+  brand?: string | null;
+  serving_size?: string | null;
+  serving_quantity?: number | null;
+  serving_unit?: 'g' | 'ml';
+  kcal_per_100g: number;
+  protein_per_100g: number;
+  carbs_per_100g: number;
+  fat_per_100g: number;
+  fibre_per_100g?: number;
+}
+
+export interface MacroEstimateRequestInput {
+  description?: string;
+  image?: MacroEstimateImageInput | null;
+  imageMode?: ImageAnalysisMode;
+  barcodeContext?: BarcodeGroundTruthContext | null;
+}
 
 export interface MacroBreakdownItem {
   item: string;
@@ -62,8 +92,10 @@ export const MACRO_ESTIMATE_RESPONSE_SCHEMA = {
 } as const;
 
 const SYSTEM_INSTRUCTION = [
-  'You are a sports nutritionist estimating macronutrients for a meal description.',
+  'You are a sports nutritionist estimating macronutrients from meal descriptions, food photos, or nutrition labels.',
   'Use standard nutritional databases (USDA / AUSNUT) for realistic portions.',
+  'When shown a nutrition facts panel, read the exact numbers printed on the label (converting kJ to kcal by dividing by 4.184 if only kJ is listed).',
+  'When given ground-truth barcode per-100g nutrition facts alongside a plate or bowl photo, visually estimate the portion weight in grams/ml and calculate exact macros from those per-100g facts.',
   'Return ONLY valid JSON matching the requested schema.',
   'Keep meal_name to a concise 2-5 word title.',
 ].join(' ');
@@ -84,6 +116,77 @@ function extractJsonText(raw: string): string {
   const trimmed = raw.trim();
   const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
   return fenced ? fenced[1].trim() : trimmed;
+}
+
+export function normalizeMacroInput(
+  input: string | MacroEstimateRequestInput
+): MacroEstimateRequestInput {
+  if (typeof input === 'string') {
+    return { description: input };
+  }
+  return input;
+}
+
+export function buildGeminiRequestParts(
+  input: MacroEstimateRequestInput
+): Array<
+  | { text: string }
+  | { inlineData: { mimeType: SupportedImageMimeType; data: string } }
+> {
+  const parts: Array<
+    | { text: string }
+    | { inlineData: { mimeType: SupportedImageMimeType; data: string } }
+  > = [];
+
+  const description = input.description?.trim() ?? '';
+  const mode = input.imageMode ?? (input.barcodeContext ? 'barcode_portion' : 'food');
+  const textLines: string[] = [];
+
+  if (input.barcodeContext) {
+    const bc = input.barcodeContext;
+    const unit = bc.serving_unit === 'ml' ? 'ml' : 'g';
+    textLines.push(
+      `Ground-truth barcode product: ${bc.product_name}${bc.brand ? ` (${bc.brand})` : ''}.`,
+      `Exact nutrition per 100${unit}: ${bc.kcal_per_100g} kcal, ${bc.protein_per_100g}g protein, ${bc.carbs_per_100g}g carbs, ${bc.fat_per_100g}g fat, ${bc.fibre_per_100g ?? 0}g fibre.`
+    );
+    if (bc.serving_quantity && bc.serving_quantity > 0) {
+      textLines.push(
+        `Label serving size: ${bc.serving_size ?? `${bc.serving_quantity}${unit}`} (${bc.serving_quantity}${unit}).`
+      );
+    }
+    textLines.push(
+      `Task: Look at the attached photo of this food on the plate/bowl, estimate the actual portion size in ${unit}, and compute the exact macros using ONLY the per-100${unit} ground-truth values above. Include the estimated ${unit} in the breakdown portion.`
+    );
+  } else if (input.image && mode === 'nutrition_label') {
+    textLines.push(
+      'Task: Read the nutrition facts panel in the attached image and extract exact kcal, protein_g, carbs_g, fat_g, and fibre_g for 1 serving (or the quantity specified in the user note). Convert kJ to kcal by dividing by 4.184 if kcal is absent.'
+    );
+  } else if (input.image) {
+    textLines.push(
+      'Task: Analyze the attached food or nutrition label photo and estimate total kcal, protein_g, carbs_g, fat_g, fibre_g, and a concise item breakdown.'
+    );
+  }
+
+  if (description) {
+    textLines.push(`Meal description: ${description}`);
+  }
+
+  if (textLines.length === 0) {
+    textLines.push('Estimate macronutrients for the attached meal.');
+  }
+
+  parts.push({ text: textLines.join('\n') });
+
+  if (input.image?.data && input.image?.mimeType) {
+    parts.push({
+      inlineData: {
+        mimeType: input.image.mimeType,
+        data: input.image.data,
+      },
+    });
+  }
+
+  return parts;
 }
 
 export function parseGeminiMacroPayload(
@@ -156,11 +259,15 @@ export function parseGeminiMacroPayload(
 
 export async function callGeminiMacroModel(
   modelId: GeminiEstimatorModel,
-  description: string,
+  input: string | MacroEstimateRequestInput,
   apiKey: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<EstimatedMealPayload> {
+  const normalized = normalizeMacroInput(input);
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent`;
+  const timeoutMs = normalized.image
+    ? GEMINI_MULTIMODAL_TIMEOUT_MS
+    : GEMINI_REQUEST_TIMEOUT_MS;
 
   const res = await fetchImpl(endpoint, {
     method: 'POST',
@@ -168,7 +275,7 @@ export async function callGeminiMacroModel(
       'Content-Type': 'application/json',
       'x-goog-api-key': apiKey,
     },
-    signal: AbortSignal.timeout(GEMINI_REQUEST_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     body: JSON.stringify({
       systemInstruction: {
         parts: [{ text: SYSTEM_INSTRUCTION }],
@@ -176,7 +283,7 @@ export async function callGeminiMacroModel(
       contents: [
         {
           role: 'user',
-          parts: [{ text: `Meal description: ${description}` }],
+          parts: buildGeminiRequestParts(normalized),
         },
       ],
       generationConfig: {
@@ -217,14 +324,14 @@ export async function callGeminiMacroModel(
 }
 
 export async function estimateMealMacrosWithFallback(
-  description: string,
+  input: string | MacroEstimateRequestInput,
   apiKey: string,
   fetchImpl: typeof fetch = fetch
 ): Promise<EstimatedMealPayload> {
   try {
     return await callGeminiMacroModel(
       PRIMARY_GEMINI_MODEL,
-      description,
+      input,
       apiKey,
       fetchImpl
     );
@@ -235,7 +342,7 @@ export async function estimateMealMacrosWithFallback(
     );
     return await callGeminiMacroModel(
       FALLBACK_GEMINI_MODEL,
-      description,
+      input,
       apiKey,
       fetchImpl
     );

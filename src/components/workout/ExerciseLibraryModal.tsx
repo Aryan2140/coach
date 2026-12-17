@@ -13,11 +13,19 @@ export function ExerciseLibraryModal({
   onClose,
   exercises,
   onSelectExercise,
+  title,
+  subtitle,
+  badgeByExerciseId,
+  selectedExerciseId,
 }: {
   isOpen: boolean;
   onClose: () => void;
   exercises: Exercise[];
   onSelectExercise: (exercise: Exercise) => void;
+  title?: string;
+  subtitle?: string;
+  badgeByExerciseId?: Map<string, string>;
+  selectedExerciseId?: string | null;
 }) {
   const { ensureExercisesLoaded } = useAppData();
   const [search, setSearch] = useState('');
@@ -28,13 +36,14 @@ export function ExerciseLibraryModal({
     }
   }, [ensureExercisesLoaded, isOpen]);
 
-  const filtered = useMemo(() => filterExercises(exercises, search, 60), [exercises, search]);
+  const filtered = useMemo(() => filterExercises(exercises, search, 80), [exercises, search]);
 
   return (
     <ModalSheet
       isOpen={isOpen}
       onClose={onClose}
-      title={`Exercise Library (${exercises.length})`}
+      title={title ?? `Switch Exercise (${exercises.length})`}
+      subtitle={subtitle}
       maxWidthClass="max-w-lg"
       bodyClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
     >
@@ -43,7 +52,7 @@ export function ExerciseLibraryModal({
           <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
-            aria-label="Search exercise library"
+            aria-label="Search exercises"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search exercises, muscle, equipment…"
@@ -53,28 +62,49 @@ export function ExerciseLibraryModal({
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 space-y-2">
-        {filtered.map((ex) => (
-          <button
-            key={ex.id}
-            type="button"
-            onClick={() => onSelectExercise(ex)}
-            className="w-full min-h-12 text-left rounded-xl bg-elevated border border-line p-2.5 flex items-center gap-3 hover:border-accent/40 transition-colors"
-          >
-            <ExercisePostureSvg
-              key={ex.id}
-              frames={ex.posture_frames}
-              size={64}
-              interactive={false}
-            />
-            <div className="min-w-0 flex-1">
-              <div className="text-[14px] font-medium text-ink truncate">{ex.name}</div>
-              <div className="text-[11px] text-muted">
-                {ex.primary_muscle} · {ex.equipment}
-              </div>
-              <p className="text-[11px] text-muted line-clamp-1 mt-0.5">{ex.form_cue}</p>
-            </div>
-          </button>
-        ))}
+        {filtered.length === 0 ? (
+          <p className="text-[13px] text-muted text-center py-6">
+            No matching exercises found.
+          </p>
+        ) : (
+          filtered.map((ex) => {
+            const badge = badgeByExerciseId?.get(ex.id);
+            const isSelected = Boolean(selectedExerciseId && ex.id === selectedExerciseId);
+            return (
+              <button
+                key={ex.id}
+                type="button"
+                onClick={() => onSelectExercise(ex)}
+                className={`w-full min-h-12 text-left rounded-xl border p-2.5 flex items-center gap-3 transition-colors ${
+                  isSelected
+                    ? 'bg-accent-tint border-accent/45'
+                    : 'bg-elevated border-line hover:border-accent/40'
+                }`}
+              >
+                <ExercisePostureSvg
+                  key={ex.id}
+                  frames={ex.posture_frames}
+                  size={64}
+                  interactive={false}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[14px] font-medium text-ink truncate">{ex.name}</div>
+                    {badge && (
+                      <span className="px-2 py-0.5 rounded-full bg-surface border border-line text-[10px] font-semibold text-accent shrink-0 tabular-nums">
+                        {badge}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-muted">
+                    {ex.primary_muscle} · {ex.equipment}
+                  </div>
+                  <p className="text-[11px] text-muted line-clamp-1 mt-0.5">{ex.form_cue}</p>
+                </div>
+              </button>
+            );
+          })
+        )}
       </div>
     </ModalSheet>
   );

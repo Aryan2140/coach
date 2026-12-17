@@ -35,6 +35,8 @@ export function groupSetLogsByExercise(
       reps: row.reps,
       isEstimated: row.is_estimated,
       isWarmup: row.is_warmup,
+      loggedAt: row.logged_at,
+      splitExerciseId: row.split_exercise_id ?? null,
     });
   }
 

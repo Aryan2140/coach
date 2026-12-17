@@ -1,15 +1,15 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Info, Minus, Plus, Trash2 } from 'lucide-react';
+import { Info, ListChecks, Minus, Plus, Trash2 } from 'lucide-react';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
 import { TactileNumberPicker } from '@/components/workout/TactileNumberPicker';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import type { CoachAdvicePart } from '@/lib/progressionEngine';
 import { formatRestClock } from '@/lib/restTimer';
 import { getExerciseGoalAccent } from '@/lib/workoutHelpers';
-import type { Exercise, SplitExercise } from '@/types/database';
+import type { Exercise } from '@/types/database';
 
 const SLIDE_VARIANTS = {
   enter: (dir: number) => ({
@@ -28,12 +28,14 @@ const SLIDE_VARIANTS = {
 
 interface ActiveSetCardProps {
   slotKey: string;
+  slotPrefix: string;
   direction: number;
   currentExercise: Exercise | null;
-  currentSplitExercise: SplitExercise;
+  weightStepKg: number;
   safeExerciseIdx: number;
   safeSetIdx: number;
   totalSetsForCurrent: number;
+  isInfinitySets?: boolean;
   adviceSentenceParts: CoachAdvicePart[];
   loggedSlots: Record<string, { setLogId: string }>;
   currentRecordedSetId: string | null;
@@ -44,6 +46,7 @@ interface ActiveSetCardProps {
   onRepsChange: (next: number) => void;
   onEstimatedChange: (next: boolean) => void;
   onOpenInfo: (exercise: Exercise) => void;
+  onOpenExerciseList: () => void;
   onDeleteCurrentSet: (setLogId: string) => void;
   restIsRunning: boolean;
   restDurationSeconds: number;
@@ -53,12 +56,14 @@ interface ActiveSetCardProps {
 
 export function ActiveSetCard({
   slotKey,
+  slotPrefix,
   direction,
   currentExercise,
-  currentSplitExercise,
+  weightStepKg,
   safeExerciseIdx,
   safeSetIdx,
   totalSetsForCurrent,
+  isInfinitySets = false,
   adviceSentenceParts,
   loggedSlots,
   currentRecordedSetId,
@@ -69,6 +74,7 @@ export function ActiveSetCard({
   onRepsChange,
   onEstimatedChange,
   onOpenInfo,
+  onOpenExerciseList,
   onDeleteCurrentSet,
   restIsRunning,
   restDurationSeconds,
@@ -77,6 +83,19 @@ export function ActiveSetCard({
 }: ActiveSetCardProps) {
   const { preferences } = usePreferences();
   const goalAccent = getExerciseGoalAccent(safeExerciseIdx);
+  const [confirmDeleteSlot, setConfirmDeleteSlot] = useState<string | null>(null);
+
+  const isConfirmingDelete = Boolean(
+    currentRecordedSetId && confirmDeleteSlot === `${slotKey}:${currentRecordedSetId}`
+  );
+
+  const setTotalDisplay = isInfinitySets ? '∞' : String(totalSetsForCurrent);
+  const visibleDotCount = isInfinitySets
+    ? Math.min(6, Math.max(safeSetIdx + 1, 1))
+    : totalSetsForCurrent;
+  const dotStartIdx = isInfinitySets
+    ? Math.max(0, safeSetIdx + 1 - visibleDotCount)
+    : 0;
 
   return (
     <div className="flex-1 min-h-0 relative overflow-hidden flex flex-col justify-between gap-2.5">
@@ -105,11 +124,12 @@ export function ActiveSetCard({
                   className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-surface border border-line"
                 >
                   <span className="text-[12px] font-semibold text-ink tabular-nums">
-                    Set {safeSetIdx + 1}/{totalSetsForCurrent}
+                    Set {safeSetIdx + 1}/{setTotalDisplay}
                   </span>
                   <div className="flex items-center gap-1" aria-hidden="true">
-                    {Array.from({ length: totalSetsForCurrent }).map((_, idx) => {
-                      const done = Boolean(loggedSlots[`${currentSplitExercise.id}:${idx}`]);
+                    {Array.from({ length: visibleDotCount }).map((_, offset) => {
+                      const idx = dotStartIdx + offset;
+                      const done = Boolean(loggedSlots[`${slotPrefix}:${idx}`]);
                       const active = idx === safeSetIdx;
                       return (
                         <span
@@ -124,14 +144,25 @@ export function ActiveSetCard({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => currentExercise && onOpenInfo(currentExercise)}
-                aria-label={`Form guide for ${currentExercise?.name ?? 'exercise'}`}
-                className="w-12 h-12 min-w-12 min-h-12 -mr-2 rounded-full flex items-center justify-center text-muted hover:text-ink transition-colors shrink-0"
-              >
-                <Info className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => currentExercise && onOpenInfo(currentExercise)}
+                  aria-label={`Form guide for ${currentExercise?.name ?? 'exercise'}`}
+                  className="w-10 h-10 min-w-10 min-h-10 rounded-full flex items-center justify-center text-muted hover:text-ink transition-colors shrink-0"
+                >
+                  <Info className="w-5 h-5" />
+                </button>
+                <button
+                  type="button"
+                  data-testid="open-exercise-list-btn"
+                  onClick={onOpenExerciseList}
+                  aria-label="Exercise list"
+                  className="h-9 min-h-[36px] px-3.5 rounded-full bg-surface border border-line hover:border-accent/50 flex items-center justify-center text-muted hover:text-ink transition-colors shrink-0"
+                >
+                  <ListChecks className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             <h2
@@ -230,7 +261,7 @@ export function ActiveSetCard({
                 {/* Next set preview */}
                 <div className="text-[12px] text-muted tabular-nums flex items-center gap-1.5">
                   <span>
-                    Next Set {safeSetIdx + 1}/{totalSetsForCurrent}:
+                    Next Set {safeSetIdx + 1}/{setTotalDisplay}:
                   </span>
                   <span className="font-semibold text-ink">
                     <UnitDisplay
@@ -249,7 +280,7 @@ export function ActiveSetCard({
                 <TactileNumberPicker
                   mode="weight"
                   value={weightKg}
-                  stepKg={Number(currentSplitExercise.weight_step_kg ?? 2.5)}
+                  stepKg={Number(weightStepKg || 2.5)}
                   onChange={onWeightChange}
                   headerRight={
                     preferences.show_kg && preferences.show_lbs ? (
@@ -321,18 +352,43 @@ export function ActiveSetCard({
                 {currentRecordedSetId && (
                   <div className="flex items-center justify-between gap-2 px-1">
                     <span className="text-[12px] font-medium text-positive">
-                      Set logged
+                      {isConfirmingDelete ? 'Confirm delete?' : 'Set logged'}
                     </span>
-                    <button
-                      type="button"
-                      data-testid="delete-current-set-btn"
-                      onClick={() => onDeleteCurrentSet(currentRecordedSetId)}
-                      aria-label="Delete logged set"
-                      className="min-h-12 px-3 -my-2 rounded-xl text-danger text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-danger/10 transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                      <span>Delete</span>
-                    </button>
+                    {isConfirmingDelete ? (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteSlot(null)}
+                          className="min-h-10 px-3 rounded-xl border border-line bg-surface text-muted text-[12px] font-medium hover:text-ink"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="confirm-delete-current-set-btn"
+                          onClick={() => {
+                            setConfirmDeleteSlot(null);
+                            onDeleteCurrentSet(currentRecordedSetId);
+                          }}
+                          className="min-h-10 px-3 rounded-xl bg-danger text-on-danger text-[12px] font-semibold"
+                        >
+                          Confirm Delete
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid="delete-current-set-btn"
+                        onClick={() =>
+                          setConfirmDeleteSlot(`${slotKey}:${currentRecordedSetId}`)
+                        }
+                        aria-label="Delete logged set"
+                        className="min-h-12 px-3 -my-2 rounded-xl text-danger text-[12px] font-medium inline-flex items-center gap-1.5 hover:bg-danger/10 transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        <span>Delete</span>
+                      </button>
+                    )}
                   </div>
                 )}
               </>

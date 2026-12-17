@@ -489,7 +489,6 @@ export function NutritionView() {
   return (
     <AppShell
       title="Nutrition"
-      subtitle={preferences.nutrition_mode === 'meal_plan' ? 'Meal Plan' : 'Macros'}
       rightSlot={
         <Link
           href="/settings?section=nutrition"

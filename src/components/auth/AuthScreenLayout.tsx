@@ -89,11 +89,11 @@ export function AuthScreenLayout({ children }: AuthScreenLayoutProps) {
       {/* Form column */}
       <section className="flex flex-col justify-between px-6 py-8 sm:px-10 pt-[max(env(safe-area-inset-top),2rem)] pb-[max(env(safe-area-inset-bottom),2rem)]">
         {/* Mobile top brand bar */}
-        <div className="flex items-center gap-2.5 lg:hidden">
-          <CoachLogo size={34} />
+        <div className="flex items-center justify-center gap-2.5 lg:hidden">
+          <CoachLogo size={36} />
           <span
             translate="no"
-            className="font-display text-[16px] font-semibold tracking-[-0.02em] text-ink"
+            className="font-display text-[17px] font-semibold tracking-[-0.02em] text-ink"
           >
             COACH
           </span>

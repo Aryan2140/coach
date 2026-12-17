@@ -14,6 +14,7 @@ import { isCardioFinisherActive } from '@/lib/cardio';
 import { selectBestInRangePreFill } from '@/lib/progressionQueries';
 import {
   adjustRestDuration,
+  clampRestSeconds,
   computeRestRemainingMs,
   computeRestRemainingSeconds,
   formatRestClock,
@@ -27,6 +28,7 @@ import {
 import { ActiveSetCard } from '@/components/workout/ActiveSetCard';
 import { ExerciseInfoModal } from '@/components/workout/ExerciseInfoModal';
 import { ExerciseLibraryModal } from '@/components/workout/ExerciseLibraryModal';
+import { ExerciseListModal } from '@/components/workout/ExerciseListModal';
 import { ExerciseSwitcherDrawer } from '@/components/workout/ExerciseSwitcherDrawer';
 import { LoggedSetsDrawer, type LoggedExerciseGroup } from '@/components/workout/LoggedSetsDrawer';
 import { OfflineSyncBanner } from '@/components/workout/OfflineSyncBanner';
@@ -39,11 +41,20 @@ import {
   calculateNextSessionTarget,
 } from '@/lib/progressionEngine';
 import { getTodayIsoDate, isSplitScheduledOnDate } from '@/lib/schedule';
+import { lbsToKg } from '@/lib/units';
 import {
+  buildExerciseListItems,
   getActiveSplitQueue,
+  getRememberedExerciseDefault,
+  getResumeSetIndex,
   getTargetSetsForSplitExercise,
+  hydrateTodaySplitLoggedSlots,
+  isSessionFromTodayOrActive,
+  saveRememberedExerciseDefault,
+  toLocalIsoDate,
+  type ExerciseListItem,
 } from '@/lib/workoutHelpers';
-import type { Exercise, SetLog, Split } from '@/types/database';
+import type { Exercise, SetLog, Split, SplitExercise } from '@/types/database';
 
 export function WorkoutView() {
   const {
@@ -82,6 +93,12 @@ export function WorkoutView() {
     setLoggedSlots,
     slotOverrides,
     setSlotOverrides,
+    switchedExerciseId,
+    setSwitchedExerciseId,
+    switchedSetIdx,
+    setSwitchedSetIdx,
+    exerciseSetCursors,
+    setExerciseSetCursors,
     resetCursor,
   } = useWorkoutSession();
   const { openLogUnscheduled } = useQuickActions();
@@ -89,10 +106,12 @@ export function WorkoutView() {
 
   const [direction, setDirection] = useState(1);
   const [deleteToast, setDeleteToast] = useState<string | null>(null);
+  const [manualSessionReset, setManualSessionReset] = useState(false);
 
   const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
   const [switchSheetOpen, setSwitchSheetOpen] = useState(false);
   const [loggedSheetOpen, setLoggedSheetOpen] = useState(false);
+  const [exerciseListOpen, setExerciseListOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [builderOpen, setBuilderOpen] = useState(false);
   const [editingSplit, setEditingSplit] = useState<Split | null>(null);
@@ -137,24 +156,6 @@ export function WorkoutView() {
     };
   }, [restTimer, userId]);
 
-  const handleAdjustRestSeconds = (deltaSeconds: number) => {
-    const now = Date.now();
-    const next = adjustRestDuration(restTimer, deltaSeconds, now);
-    setRestNowMs(now);
-    setRestTimer(next);
-    writeRestTimerState(userId, next);
-    if (next.startedAtMs === null) {
-      setSkipConfirmOpen(false);
-    }
-  };
-
-  const handleClearRestTimer = () => {
-    const stopped = stopRestTimer(restTimer);
-    setRestTimer(stopped);
-    writeRestTimerState(userId, stopped);
-    setSkipConfirmOpen(false);
-  };
-
   const exercisesById = useMemo(
     () => new Map(exercises.map((e) => [e.id, e])),
     [exercises]
@@ -176,13 +177,113 @@ export function WorkoutView() {
     [activeSplit, sessionMode, splitExercises]
   );
 
+  // Merge today's synced history slots with in-memory loggedSlots so switching exercises,
+  // reloading, or checking another split never loses set completion state.
+  const effectiveLoggedSlots = useMemo(() => {
+    if (manualSessionReset) return loggedSlots;
+    const hydrated = hydrateTodaySplitLoggedSlots(
+      activeQueue,
+      historyByExercise,
+      todayIso,
+      activeWorkoutLogId
+    );
+    // Also hydrate unscheduled sets logged today for any switched exercise
+    const unscheduledSlots: typeof loggedSlots = {};
+    for (const [exId, sessions] of Object.entries(historyByExercise)) {
+      let count = 0;
+      const todayUnschedSets: Array<{
+        setLogId: string;
+        weightKg: number;
+        reps: number;
+        isEstimated: boolean;
+        loggedAt: string;
+        setNumber: number;
+      }> = [];
+      for (const sess of sessions) {
+        if (!isSessionFromTodayOrActive(sess, todayIso, activeWorkoutLogId)) continue;
+        for (const s of sess.sets) {
+          if (!s.setLogId || s.isWarmup) continue;
+          if (s.splitExerciseId !== null && s.splitExerciseId !== undefined) continue;
+          todayUnschedSets.push({
+            setLogId: s.setLogId,
+            weightKg: Number(s.weightKg),
+            reps: s.reps,
+            isEstimated: s.isEstimated,
+            loggedAt: s.loggedAt ?? sess.startedAt,
+            setNumber: s.setNumber,
+          });
+        }
+      }
+      todayUnschedSets.sort(
+        (a, b) =>
+          new Date(a.loggedAt).getTime() - new Date(b.loggedAt).getTime() ||
+          a.setNumber - b.setNumber
+      );
+      for (const s of todayUnschedSets) {
+        const key = `unscheduled:${exId}:${count}`;
+        unscheduledSlots[key] = {
+          setLogId: s.setLogId,
+          weightKg: s.weightKg,
+          reps: s.reps,
+          isEstimated: s.isEstimated,
+          loggedAt: s.loggedAt,
+        };
+        count += 1;
+      }
+    }
+    return { ...hydrated, ...unscheduledSlots, ...loggedSlots };
+  }, [
+    activeQueue,
+    activeWorkoutLogId,
+    historyByExercise,
+    loggedSlots,
+    manualSessionReset,
+    todayIso,
+  ]);
+
+  // Resolve switched (unscheduled / infinity sets) exercise if active
+  const switchedExercise = useMemo(
+    () => (switchedExerciseId ? exercisesById.get(switchedExerciseId) ?? null : null),
+    [exercisesById, switchedExerciseId]
+  );
+
+  // If the switched exercise already exists in any split, inherit its config (weights/reps/rest/advice)
+  const matchedSplitExerciseForSwitched = useMemo<SplitExercise | null>(() => {
+    if (!switchedExercise) return null;
+    const inActiveSplit =
+      activeSplit &&
+      splitExercises.find(
+        (se) => se.split_id === activeSplit.id && se.exercise_id === switchedExercise.id && se.is_active
+      );
+    if (inActiveSplit) return inActiveSplit;
+    const inAnyActiveSplit = splitExercises.find(
+      (se) => se.exercise_id === switchedExercise.id && se.is_active
+    );
+    if (inAnyActiveSplit) return inAnyActiveSplit;
+    return splitExercises.find((se) => se.exercise_id === switchedExercise.id) ?? null;
+  }, [activeSplit, splitExercises, switchedExercise]);
+
+  const rememberedForSwitched = useMemo(
+    () =>
+      switchedExercise && !matchedSplitExerciseForSwitched
+        ? getRememberedExerciseDefault(userId, switchedExercise.id)
+        : null,
+    [matchedSplitExerciseForSwitched, switchedExercise, userId]
+  );
+
+  const isSwitchedMode = Boolean(switchedExercise);
+
   const safeExerciseIdx = Math.min(exerciseIdx, Math.max(0, activeQueue.length - 1));
   const currentSplitExercise = activeQueue[safeExerciseIdx] ?? null;
-  const currentExercise = currentSplitExercise
+  const splitCurrentExercise = currentSplitExercise
     ? exercisesById.get(currentSplitExercise.exercise_id) ?? null
     : null;
 
-  const totalSetsForCurrent = currentSplitExercise
+  const currentExercise = isSwitchedMode ? switchedExercise : splitCurrentExercise;
+
+  const totalSetsForCurrent = isSwitchedMode
+    ? Math.max(switchedSetIdx + 1, 1)
+    : currentSplitExercise
     ? getTargetSetsForSplitExercise(
         currentSplitExercise,
         sessionMode,
@@ -190,21 +291,53 @@ export function WorkoutView() {
       )
     : 1;
 
-  const safeSetIdx = Math.min(setIdx, Math.max(0, totalSetsForCurrent - 1));
+  const safeSetIdx = isSwitchedMode
+    ? Math.max(0, switchedSetIdx)
+    : Math.min(setIdx, Math.max(0, totalSetsForCurrent - 1));
+
+  // Effective progression parameters for current view (split exercise OR switched exercise)
+  const defaultUnitStepKg =
+    preferences.primary_mass_unit === 'lbs' ? Number(lbsToKg(5).toFixed(3)) : 2.5;
+
+  const effectiveRepMin = isSwitchedMode
+    ? matchedSplitExerciseForSwitched?.rep_min ?? rememberedForSwitched?.repMin ?? 8
+    : currentSplitExercise?.rep_min ?? 8;
+
+  const effectiveRepMax = isSwitchedMode
+    ? matchedSplitExerciseForSwitched?.rep_max ?? rememberedForSwitched?.repMax ?? 10
+    : currentSplitExercise?.rep_max ?? 10;
+
+  const effectiveWeightStepKg = isSwitchedMode
+    ? Number(
+        matchedSplitExerciseForSwitched?.weight_step_kg ??
+          rememberedForSwitched?.weightStepKg ??
+          defaultUnitStepKg
+      )
+    : Number(currentSplitExercise?.weight_step_kg ?? defaultUnitStepKg);
+
+  const effectiveTargetSetsForAdvice = isSwitchedMode
+    ? matchedSplitExerciseForSwitched
+      ? getTargetSetsForSplitExercise(
+          matchedSplitExerciseForSwitched,
+          sessionMode,
+          activeSplit?.short_enabled
+        )
+      : 3
+    : totalSetsForCurrent;
 
   const currentTarget = useMemo(() => {
-    if (!currentSplitExercise || !currentExercise) return null;
-    const completedHistory = (historyByExercise[currentSplitExercise.exercise_id] ?? []).filter(
+    if (!currentExercise) return null;
+    const completedHistory = (historyByExercise[currentExercise.id] ?? []).filter(
       (sess) => sess.workoutLogId !== activeWorkoutLogId
     );
     return calculateNextSessionTarget(
       {
-        exerciseId: currentSplitExercise.exercise_id,
+        exerciseId: currentExercise.id,
         exerciseName: currentExercise.name,
-        targetSets: totalSetsForCurrent,
-        repMin: currentSplitExercise.rep_min,
-        repMax: currentSplitExercise.rep_max,
-        weightStepKg: Number(currentSplitExercise.weight_step_kg),
+        targetSets: effectiveTargetSetsForAdvice,
+        repMin: effectiveRepMin,
+        repMax: effectiveRepMax,
+        weightStepKg: effectiveWeightStepKg,
       },
       completedHistory,
       safeSetIdx + 1
@@ -212,53 +345,94 @@ export function WorkoutView() {
   }, [
     activeWorkoutLogId,
     currentExercise,
-    currentSplitExercise,
+    effectiveRepMax,
+    effectiveRepMin,
+    effectiveTargetSetsForAdvice,
+    effectiveWeightStepKg,
     historyByExercise,
     safeSetIdx,
-    totalSetsForCurrent,
   ]);
 
   const adviceSentenceParts = useMemo(() => {
-    if (!currentTarget || !currentSplitExercise) return [];
+    if (!currentTarget || !currentExercise) return [];
+    const adviceIdx = isSwitchedMode
+      ? Math.min(safeSetIdx, Math.max(0, currentTarget.targetRepsPerSet.length - 1))
+      : safeSetIdx;
     return buildCoachAdviceSentence(
       currentTarget,
       {
-        repMin: currentSplitExercise.rep_min,
-        repMax: currentSplitExercise.rep_max,
-        weightStepKg: Number(currentSplitExercise.weight_step_kg),
+        repMin: effectiveRepMin,
+        repMax: effectiveRepMax,
+        weightStepKg: effectiveWeightStepKg,
       },
-      safeSetIdx,
+      adviceIdx,
       preferences
     );
-  }, [currentSplitExercise, currentTarget, preferences, safeSetIdx]);
+  }, [
+    currentExercise,
+    currentTarget,
+    effectiveRepMax,
+    effectiveRepMin,
+    effectiveWeightStepKg,
+    isSwitchedMode,
+    preferences,
+    safeSetIdx,
+  ]);
 
-  const currentSlotKey = currentSplitExercise
-    ? `${currentSplitExercise.id}:${safeSetIdx}`
-    : 'none';
+  const slotPrefix = isSwitchedMode && switchedExercise
+    ? `unscheduled:${switchedExercise.id}`
+    : currentSplitExercise?.id ?? 'none';
+
+  const currentSlotKey =
+    slotPrefix !== 'none' ? `${slotPrefix}:${safeSetIdx}` : 'none';
 
   const targetRepsForThisSet = currentTarget
-    ? currentTarget.targetRepsPerSet[safeSetIdx] ?? currentSplitExercise?.rep_min ?? 8
-    : currentSplitExercise?.rep_min ?? 8;
+    ? currentTarget.targetRepsPerSet[
+        Math.min(safeSetIdx, Math.max(0, currentTarget.targetRepsPerSet.length - 1))
+      ] ?? effectiveRepMin
+    : effectiveRepMin;
 
   const preFill = useMemo(() => {
-    if (!currentSplitExercise) {
+    if (!currentExercise) {
       return { weightKg: 0, reps: 8, source: 'empty_default' as const };
     }
-    const completedHistory = (
-      historyByExercise[currentSplitExercise.exercise_id] ?? []
-    ).filter((sess) => sess.workoutLogId !== activeWorkoutLogId);
-    return selectBestInRangePreFill(completedHistory, {
-      repMin: currentSplitExercise.rep_min,
-      repMax: currentSplitExercise.rep_max,
-      weightStepKg: Number(currentSplitExercise.weight_step_kg),
+    const completedHistory = (historyByExercise[currentExercise.id] ?? []).filter(
+      (sess) => sess.workoutLogId !== activeWorkoutLogId
+    );
+    const result = selectBestInRangePreFill(completedHistory, {
+      repMin: effectiveRepMin,
+      repMax: effectiveRepMax,
+      weightStepKg: effectiveWeightStepKg,
     });
-  }, [activeWorkoutLogId, currentSplitExercise, historyByExercise]);
+    if (
+      result.source === 'empty_default' &&
+      isSwitchedMode &&
+      rememberedForSwitched &&
+      typeof rememberedForSwitched.weightKg === 'number'
+    ) {
+      return {
+        weightKg: rememberedForSwitched.weightKg,
+        reps: rememberedForSwitched.reps ?? effectiveRepMin,
+        source: 'most_recent' as const,
+      };
+    }
+    return result;
+  }, [
+    activeWorkoutLogId,
+    currentExercise,
+    effectiveRepMax,
+    effectiveRepMin,
+    effectiveWeightStepKg,
+    historyByExercise,
+    isSwitchedMode,
+    rememberedForSwitched,
+  ]);
 
   const slotOverride = slotOverrides[currentSlotKey];
-  const currentRecorded = loggedSlots[currentSlotKey];
+  const currentRecorded = effectiveLoggedSlots[currentSlotKey];
   const prevSetRecorded =
-    currentSplitExercise && safeSetIdx > 0
-      ? loggedSlots[`${currentSplitExercise.id}:${safeSetIdx - 1}`]
+    slotPrefix !== 'none' && safeSetIdx > 0
+      ? effectiveLoggedSlots[`${slotPrefix}:${safeSetIdx - 1}`]
       : undefined;
 
   const weightKg =
@@ -277,6 +451,12 @@ export function WorkoutView() {
       ...prev,
       [currentSlotKey]: { ...prev[currentSlotKey], weightKg: nextWeight },
     }));
+    if (isSwitchedMode && switchedExercise && !matchedSplitExerciseForSwitched) {
+      saveRememberedExerciseDefault(userId, switchedExercise.id, {
+        weightKg: Number(nextWeight.toFixed(3)),
+        weightStepKg: effectiveWeightStepKg,
+      });
+    }
   };
 
   const setReps = (nextReps: number) => {
@@ -284,6 +464,11 @@ export function WorkoutView() {
       ...prev,
       [currentSlotKey]: { ...prev[currentSlotKey], reps: nextReps },
     }));
+    if (isSwitchedMode && switchedExercise && !matchedSplitExerciseForSwitched) {
+      saveRememberedExerciseDefault(userId, switchedExercise.id, {
+        reps: nextReps,
+      });
+    }
   };
 
   const setIsEstimated = (nextEstimated: boolean) => {
@@ -293,10 +478,35 @@ export function WorkoutView() {
     }));
   };
 
-  const canGoBack = safeExerciseIdx > 0 || safeSetIdx > 0;
+  const handleAdjustRestSeconds = (deltaSeconds: number) => {
+    const now = Date.now();
+    const next = adjustRestDuration(restTimer, deltaSeconds, now);
+    setRestNowMs(now);
+    setRestTimer(next);
+    writeRestTimerState(userId, next);
+    if (next.startedAtMs === null) {
+      setSkipConfirmOpen(false);
+    }
+    if (isSwitchedMode && switchedExercise && !matchedSplitExerciseForSwitched) {
+      saveRememberedExerciseDefault(userId, switchedExercise.id, {
+        restSeconds: next.durationSeconds,
+      });
+    }
+  };
+
+  const handleClearRestTimer = () => {
+    const stopped = stopRestTimer(restTimer);
+    setRestTimer(stopped);
+    writeRestTimerState(userId, stopped);
+    setSkipConfirmOpen(false);
+  };
+
+  const canGoBack = isSwitchedMode
+    ? safeSetIdx > 0
+    : safeExerciseIdx > 0 || safeSetIdx > 0;
 
   const resetEstimateIfUnlogged = (targetSlotKey: string | null) => {
-    if (!targetSlotKey || loggedSlots[targetSlotKey]) return;
+    if (!targetSlotKey || effectiveLoggedSlots[targetSlotKey]) return;
     setSlotOverrides((prev) => {
       if (!prev[targetSlotKey]?.isEstimated) return prev;
       return {
@@ -304,6 +514,75 @@ export function WorkoutView() {
         [targetSlotKey]: { ...prev[targetSlotKey], isEstimated: false },
       };
     });
+  };
+
+  const handleSwitchToExercise = (ex: Exercise) => {
+    if (restIsRunning) {
+      handleClearRestTimer();
+    }
+    // Check how many unscheduled sets were already logged today for this exercise
+    let nextUnschedIdx = 0;
+    while (effectiveLoggedSlots[`unscheduled:${ex.id}:${nextUnschedIdx}`]) {
+      nextUnschedIdx += 1;
+    }
+
+    // Apply exercise's predefined split rest time or remembered rest time when idle
+    const splitMatch =
+      (activeSplit &&
+        splitExercises.find(
+          (se) => se.split_id === activeSplit.id && se.exercise_id === ex.id && se.is_active
+        )) ||
+      splitExercises.find((se) => se.exercise_id === ex.id && se.is_active) ||
+      splitExercises.find((se) => se.exercise_id === ex.id) ||
+      null;
+
+    const preferredRest =
+      splitMatch?.rest_seconds ?? getRememberedExerciseDefault(userId, ex.id)?.restSeconds;
+    if (typeof preferredRest === 'number' && preferredRest > 0) {
+      const nextRest: RestTimerState = {
+        durationSeconds: clampRestSeconds(preferredRest),
+        startedAtMs: null,
+      };
+      setRestTimer(nextRest);
+      writeRestTimerState(userId, nextRest);
+    }
+
+    setDirection(1);
+    resetEstimateIfUnlogged(`unscheduled:${ex.id}:${nextUnschedIdx}`);
+    setSwitchedExerciseId(ex.id);
+    setSwitchedSetIdx(nextUnschedIdx);
+    setSessionCompleted(false);
+    setLibraryOpen(false);
+  };
+
+  const handleJumpToSplitExercise = (
+    idx: number,
+    nextSetIdx: number,
+    slotKey: string
+  ) => {
+    if (restIsRunning) {
+      handleClearRestTimer();
+    }
+    const targetEx = activeQueue[idx];
+    if (targetEx && targetEx.rest_seconds > 0) {
+      const nextRest: RestTimerState = {
+        durationSeconds: clampRestSeconds(targetEx.rest_seconds),
+        startedAtMs: null,
+      };
+      setRestTimer(nextRest);
+      writeRestTimerState(userId, nextRest);
+    }
+    setDirection(idx >= safeExerciseIdx ? 1 : -1);
+    resetEstimateIfUnlogged(slotKey);
+    setSwitchedExerciseId(null);
+    setExerciseIdx(idx);
+    setSetIdx(nextSetIdx);
+    if (targetEx) {
+      setExerciseSetCursors((prev) => ({ ...prev, [targetEx.id]: nextSetIdx }));
+    }
+    setSessionCompleted(false);
+    setSwitchSheetOpen(false);
+    setExerciseListOpen(false);
   };
 
   const handlePrev = () => {
@@ -317,10 +596,22 @@ export function WorkoutView() {
     }
     if (!canGoBack) return;
     setDirection(-1);
+
+    if (isSwitchedMode && switchedExercise) {
+      const prevS = Math.max(0, safeSetIdx - 1);
+      resetEstimateIfUnlogged(`unscheduled:${switchedExercise.id}:${prevS}`);
+      setSwitchedSetIdx(prevS);
+      return;
+    }
+
     if (safeSetIdx > 0) {
       const se = activeQueue[safeExerciseIdx];
-      resetEstimateIfUnlogged(se ? `${se.id}:${safeSetIdx - 1}` : null);
-      setSetIdx(safeSetIdx - 1);
+      const prevS = safeSetIdx - 1;
+      resetEstimateIfUnlogged(se ? `${se.id}:${prevS}` : null);
+      setSetIdx(prevS);
+      if (se) {
+        setExerciseSetCursors((prev) => ({ ...prev, [se.id]: prevS }));
+      }
     } else if (safeExerciseIdx > 0) {
       const prevEx = activeQueue[safeExerciseIdx - 1];
       const prevTotalSets = getTargetSetsForSplitExercise(
@@ -332,6 +623,7 @@ export function WorkoutView() {
       resetEstimateIfUnlogged(`${prevEx.id}:${targetS}`);
       setExerciseIdx(safeExerciseIdx - 1);
       setSetIdx(targetS);
+      setExerciseSetCursors((prev) => ({ ...prev, [prevEx.id]: targetS }));
     }
   };
 
@@ -340,8 +632,11 @@ export function WorkoutView() {
       setSkipConfirmOpen(true);
       return;
     }
-    if (!activeSplit || !currentSplitExercise || !currentExercise) return;
+    if (!currentExercise) return;
+    if (!isSwitchedMode && (!activeSplit || !currentSplitExercise)) return;
+
     const nowIso = new Date().toISOString();
+    setManualSessionReset(false);
 
     let wLogId = activeWorkoutLogId;
     if (!wLogId) {
@@ -353,10 +648,13 @@ export function WorkoutView() {
         payload: {
           id: wLogId,
           user_id: userId,
-          split_id: activeSplit.id,
-          title: activeSplit.name,
-          session_type:
-            sessionMode === 'short' && activeSplit.short_enabled ? 'short' : 'regular',
+          split_id: activeSplit ? activeSplit.id : null,
+          title: activeSplit ? activeSplit.name : currentExercise.name,
+          session_type: activeSplit
+            ? sessionMode === 'short' && activeSplit.short_enabled
+              ? 'short'
+              : 'regular'
+            : 'unscheduled',
           started_at: nowIso,
         },
       });
@@ -370,8 +668,8 @@ export function WorkoutView() {
       id: setId,
       user_id: userId,
       workout_log_id: wLogId,
-      exercise_id: currentSplitExercise.exercise_id,
-      split_exercise_id: currentSplitExercise.id,
+      exercise_id: currentExercise.id,
+      split_exercise_id: isSwitchedMode ? null : currentSplitExercise!.id,
       set_number: setNumber,
       weight_kg: cleanWeight,
       reps,
@@ -381,14 +679,22 @@ export function WorkoutView() {
       logged_at: nowIso,
     };
 
+    const nextSlotRecord = {
+      setLogId: setId,
+      weightKg: cleanWeight,
+      reps,
+      isEstimated,
+      loggedAt: nowIso,
+    };
+
+    const nextEffectiveSlots = {
+      ...effectiveLoggedSlots,
+      [currentSlotKey]: nextSlotRecord,
+    };
+
     setLoggedSlots((prev) => ({
       ...prev,
-      [currentSlotKey]: {
-        setLogId: setId,
-        weightKg: cleanWeight,
-        reps,
-        isEstimated,
-      },
+      [currentSlotKey]: nextSlotRecord,
     }));
     recordSetLog(optimisticSet);
 
@@ -399,8 +705,8 @@ export function WorkoutView() {
         id: setId,
         user_id: userId,
         workout_log_id: wLogId,
-        exercise_id: currentSplitExercise.exercise_id,
-        split_exercise_id: currentSplitExercise.id,
+        exercise_id: currentExercise.id,
+        split_exercise_id: isSwitchedMode ? null : currentSplitExercise!.id,
         set_number: setNumber,
         weight_kg: cleanWeight,
         reps,
@@ -411,9 +717,38 @@ export function WorkoutView() {
     });
 
     setDirection(1);
+
+    // Switched / Unscheduled infinity-sets flow: always advance to next set out of infinity
+    if (isSwitchedMode && switchedExercise) {
+      if (!matchedSplitExerciseForSwitched) {
+        saveRememberedExerciseDefault(userId, switchedExercise.id, {
+          weightKg: cleanWeight,
+          reps,
+          restSeconds: restTimer.durationSeconds,
+          weightStepKg: effectiveWeightStepKg,
+          repMin: effectiveRepMin,
+          repMax: effectiveRepMax,
+        });
+      }
+      const nextUnschedSetIdx = safeSetIdx + 1;
+      resetEstimateIfUnlogged(`unscheduled:${switchedExercise.id}:${nextUnschedSetIdx}`);
+      setSwitchedSetIdx(nextUnschedSetIdx);
+      const nowMs = Date.now();
+      const started = startRestTimer(restTimer, nowMs);
+      setRestNowMs(nowMs);
+      setRestTimer(started);
+      writeRestTimerState(userId, started);
+      return;
+    }
+
+    // Standard split exercise progression
+    if (!currentSplitExercise) return;
+
     if (safeSetIdx + 1 < totalSetsForCurrent) {
-      resetEstimateIfUnlogged(`${currentSplitExercise.id}:${safeSetIdx + 1}`);
-      setSetIdx(safeSetIdx + 1);
+      const nextS = safeSetIdx + 1;
+      resetEstimateIfUnlogged(`${currentSplitExercise.id}:${nextS}`);
+      setSetIdx(nextS);
+      setExerciseSetCursors((prev) => ({ ...prev, [currentSplitExercise.id]: nextS }));
       const nowMs = Date.now();
       const started = startRestTimer(restTimer, nowMs);
       setRestNowMs(nowMs);
@@ -421,9 +756,25 @@ export function WorkoutView() {
       writeRestTimerState(userId, started);
     } else if (safeExerciseIdx + 1 < activeQueue.length) {
       const nextEx = activeQueue[safeExerciseIdx + 1];
-      resetEstimateIfUnlogged(nextEx ? `${nextEx.id}:0` : null);
+      const nextTotalSets = getTargetSetsForSplitExercise(
+        nextEx,
+        sessionMode,
+        activeSplit?.short_enabled
+      );
+      const nextResumeIdx = getResumeSetIndex(
+        nextEx.id,
+        nextTotalSets,
+        nextEffectiveSlots,
+        exerciseSetCursors[nextEx.id]
+      );
+      resetEstimateIfUnlogged(`${nextEx.id}:${nextResumeIdx}`);
       setExerciseIdx(safeExerciseIdx + 1);
-      setSetIdx(0);
+      setSetIdx(nextResumeIdx);
+      setExerciseSetCursors((prev) => ({
+        ...prev,
+        [currentSplitExercise.id]: safeSetIdx,
+        [nextEx.id]: nextResumeIdx,
+      }));
       const nowMs = Date.now();
       const started = startRestTimer(restTimer, nowMs);
       setRestNowMs(nowMs);
@@ -482,51 +833,139 @@ export function WorkoutView() {
   };
 
   const sessionVolumeKg = useMemo(
-    () => Object.values(loggedSlots).reduce((sum, s) => sum + s.weightKg * s.reps, 0),
-    [loggedSlots]
+    () => Object.values(effectiveLoggedSlots).reduce((sum, s) => sum + s.weightKg * s.reps, 0),
+    [effectiveLoggedSlots]
   );
 
+  // Logged sets drawer on workout page strictly shows sets logged today or in the active workout session
   const loggedExerciseGroups = useMemo<LoggedExerciseGroup[]>(() => {
     const groups: LoggedExerciseGroup[] = [];
 
     for (const [exerciseId, sessions] of Object.entries(historyByExercise)) {
       const exName = exercisesById.get(exerciseId)?.name ?? 'Exercise';
       for (const sess of sessions) {
+        if (!isSessionFromTodayOrActive(sess, todayIso, activeWorkoutLogId)) continue;
+
+        const isCurrent = Boolean(activeWorkoutLogId && sess.workoutLogId === activeWorkoutLogId);
         const setsWithIds = sess.sets
-          .filter((s): s is typeof s & { setLogId: string } => Boolean(s.setLogId))
+          .filter((s): s is typeof s & { setLogId: string } => {
+            if (!s.setLogId) return false;
+            if (isCurrent) return true;
+            const dateIso = toLocalIsoDate(s.loggedAt ?? sess.startedAt);
+            return dateIso === todayIso;
+          })
           .sort((a, b) => a.setNumber - b.setNumber);
         if (setsWithIds.length === 0) continue;
+
         groups.push({
           key: `${exerciseId}:${sess.workoutLogId}`,
           exerciseId,
           exerciseName: exName,
           workoutLogId: sess.workoutLogId,
-          startedAt: sess.startedAt,
-          isCurrentSession: sess.workoutLogId === activeWorkoutLogId,
+          startedAt: setsWithIds[setsWithIds.length - 1]?.loggedAt ?? sess.startedAt,
+          isCurrentSession: isCurrent,
           sets: setsWithIds.map((s) => ({
             setLogId: s.setLogId,
             setNumber: s.setNumber,
             weightKg: s.weightKg,
             reps: s.reps,
             isEstimated: s.isEstimated,
+            loggedAt: s.loggedAt,
           })),
         });
       }
     }
 
-    return groups
-      .sort((a, b) => {
-        if (a.isCurrentSession !== b.isCurrentSession) return a.isCurrentSession ? -1 : 1;
-        return new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime();
-      })
-      .slice(0, 30);
-  }, [activeWorkoutLogId, exercisesById, historyByExercise]);
+    return groups.sort(
+      (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
+    );
+  }, [activeWorkoutLogId, exercisesById, historyByExercise, todayIso]);
+
+  const todayLoggedSetCount = useMemo(
+    () => loggedExerciseGroups.reduce((sum, g) => sum + g.sets.length, 0),
+    [loggedExerciseGroups]
+  );
+
+  // Minimal Exercise List items: all split exercises in order + unscheduled recorded in between
+  const exerciseListItems = useMemo(
+    () =>
+      buildExerciseListItems({
+        activeQueue,
+        activeSplitShortEnabled: activeSplit?.short_enabled,
+        sessionMode,
+        exercisesById,
+        loggedSlots: effectiveLoggedSlots,
+        historyByExercise,
+        todayIso,
+        activeWorkoutLogId,
+      }),
+    [
+      activeQueue,
+      activeSplit?.short_enabled,
+      activeWorkoutLogId,
+      effectiveLoggedSlots,
+      exercisesById,
+      historyByExercise,
+      sessionMode,
+      todayIso,
+    ]
+  );
+
+  const activeExerciseListKey = isSwitchedMode && switchedExercise
+    ? `unscheduled:${switchedExercise.id}`
+    : currentSplitExercise
+    ? `split:${currentSplitExercise.id}`
+    : null;
+
+  const handleSelectExerciseListItem = (item: ExerciseListItem) => {
+    if (item.kind === 'split' && typeof item.splitQueueIdx === 'number') {
+      const se = activeQueue[item.splitQueueIdx];
+      if (!se) return;
+      const total = getTargetSetsForSplitExercise(
+        se,
+        sessionMode,
+        activeSplit?.short_enabled
+      );
+      const nextSIdx = getResumeSetIndex(
+        se.id,
+        total,
+        effectiveLoggedSlots,
+        exerciseSetCursors[se.id]
+      );
+      handleJumpToSplitExercise(item.splitQueueIdx, nextSIdx, `${se.id}:${nextSIdx}`);
+      return;
+    }
+
+    const ex = exercisesById.get(item.exerciseId);
+    if (ex) {
+      setExerciseListOpen(false);
+      handleSwitchToExercise(ex);
+    }
+  };
+
+  // Badge map for Switch Exercise modal showing which exercises already exist in splits
+  const switchExerciseBadges = useMemo(() => {
+    const map = new Map<string, string>();
+    const splitNameById = new Map(splits.map((s) => [s.id, s.name]));
+    for (const se of splitExercises) {
+      if (!se.is_active) continue;
+      if (!map.has(se.exercise_id) || se.split_id === activeSplit?.id) {
+        const sName = splitNameById.get(se.split_id);
+        map.set(se.exercise_id, sName ? sName : 'In Split');
+      }
+    }
+    return map;
+  }, [activeSplit?.id, splitExercises, splits]);
 
   const headerSubtitle = isOffline
     ? `Offline${pendingWorkoutSyncCount > 0 ? ` · ${pendingWorkoutSyncCount} queued` : ''}`
     : pendingWorkoutSyncCount > 0
     ? `Syncing ${pendingWorkoutSyncCount}…`
     : undefined;
+
+  const canRenderWorkoutCard = Boolean(
+    isSwitchedMode ? switchedExercise : activeSplit && activeQueue.length > 0 && currentSplitExercise
+  );
 
   return (
     <AppShell
@@ -548,7 +987,21 @@ export function WorkoutView() {
                   aria-pressed={sessionMode === m}
                   onClick={() => {
                     setSessionMode(m);
-                    setSetIdx(0);
+                    if (currentSplitExercise) {
+                      const nextTotal = getTargetSetsForSplitExercise(
+                        currentSplitExercise,
+                        m,
+                        activeSplit?.short_enabled
+                      );
+                      setSetIdx(
+                        getResumeSetIndex(
+                          currentSplitExercise.id,
+                          nextTotal,
+                          effectiveLoggedSlots,
+                          exerciseSetCursors[currentSplitExercise.id]
+                        )
+                      );
+                    }
                   }}
                   className={`min-h-[40px] min-w-[54px] px-2 rounded-lg text-[12px] font-medium transition-colors ${
                     sessionMode === m
@@ -571,12 +1024,12 @@ export function WorkoutView() {
         </div>
       }
     >
-      {!activeSplit || activeQueue.length === 0 ? (
+      {!canRenderWorkoutCard ? (
         <div className="h-full flex items-center justify-center">
           <SmartEmptyState
             icon={<Dumbbell className="w-5 h-5" />}
             title={activeSplit ? `${activeSplit.name} has no active exercises` : 'No split active'}
-            hint="Create or import a split, or log any exercise now."
+            hint="Create or import a split, or switch to any exercise now."
             className="w-full max-w-sm"
             actions={[
               {
@@ -589,29 +1042,30 @@ export function WorkoutView() {
                 },
               },
               {
+                label: 'Switch Exercise',
+                variant: 'outline',
+                onClick: () => setLibraryOpen(true),
+              },
+              {
                 label: 'Import Split',
                 variant: 'outline',
                 icon: <Share2 className="w-4 h-4 text-accent" />,
                 onClick: () => setShareMode('import'),
               },
-              {
-                label: 'Quick Log',
-                variant: 'outline',
-                onClick: openLogUnscheduled,
-              },
             ]}
           />
         </div>
-      ) : sessionCompleted ? (
+      ) : sessionCompleted && !isSwitchedMode ? (
         <WorkoutSessionComplete
-          splitName={activeSplit.name}
-          loggedCount={Object.keys(loggedSlots).length}
+          splitName={activeSplit?.name ?? 'Workout'}
+          loggedCount={todayLoggedSetCount || Object.keys(effectiveLoggedSlots).length}
           sessionVolumeKg={sessionVolumeKg}
           pendingWorkoutSyncCount={pendingWorkoutSyncCount}
           isOffline={isOffline}
           onReviewLast={handlePrev}
           onOpenLogged={() => setLoggedSheetOpen(true)}
           onNewSession={() => {
+            setManualSessionReset(true);
             setActiveWorkoutLogId(null);
             setLoggedSlots({});
             setSlotOverrides({});
@@ -628,17 +1082,19 @@ export function WorkoutView() {
             onRetrySync={() => void triggerWorkoutSync()}
           />
 
-          {currentSplitExercise && (
+          {currentExercise && (
             <ActiveSetCard
               slotKey={currentSlotKey}
+              slotPrefix={slotPrefix}
               direction={direction}
               currentExercise={currentExercise}
-              currentSplitExercise={currentSplitExercise}
-              safeExerciseIdx={safeExerciseIdx}
+              weightStepKg={effectiveWeightStepKg}
+              safeExerciseIdx={isSwitchedMode ? 0 : safeExerciseIdx}
               safeSetIdx={safeSetIdx}
               totalSetsForCurrent={totalSetsForCurrent}
+              isInfinitySets={isSwitchedMode}
               adviceSentenceParts={adviceSentenceParts}
-              loggedSlots={loggedSlots}
+              loggedSlots={effectiveLoggedSlots}
               currentRecordedSetId={currentRecorded?.setLogId ?? null}
               weightKg={weightKg}
               reps={reps}
@@ -647,6 +1103,7 @@ export function WorkoutView() {
               onRepsChange={setReps}
               onEstimatedChange={setIsEstimated}
               onOpenInfo={setInfoExercise}
+              onOpenExerciseList={() => setExerciseListOpen(true)}
               onDeleteCurrentSet={(setId) =>
                 handleDeleteSetsById(
                   [setId],
@@ -664,7 +1121,8 @@ export function WorkoutView() {
             canGoBack={canGoBack}
             safeExerciseIdx={safeExerciseIdx}
             queueLength={activeQueue.length}
-            loggedCount={Object.keys(loggedSlots).length}
+            loggedCount={todayLoggedSetCount}
+            isSwitchedExercise={isSwitchedMode}
             onPrev={handlePrev}
             onNext={handleLogAndAdvance}
             onOpenSwitch={() => setSwitchSheetOpen(true)}
@@ -679,7 +1137,9 @@ export function WorkoutView() {
         isOpen={skipConfirmOpen && restIsRunning}
         onClose={() => setSkipConfirmOpen(false)}
         title="Skip rest timer?"
-        subtitle={`${formatRestClock(restRemainingSeconds)} remaining before Set ${safeSetIdx + 1}/${totalSetsForCurrent}`}
+        subtitle={`${formatRestClock(restRemainingSeconds)} remaining before Set ${safeSetIdx + 1}/${
+          isSwitchedMode ? '∞' : totalSetsForCurrent
+        }`}
         closeLabel="Cancel skip rest"
       >
         <div className="space-y-4">
@@ -711,6 +1171,15 @@ export function WorkoutView() {
         onClose={() => setInfoExercise(null)}
       />
 
+      <ExerciseListModal
+        isOpen={exerciseListOpen}
+        onClose={() => setExerciseListOpen(false)}
+        splitName={activeSplit ? `${activeSplit.name} · Exercises` : 'Exercise List'}
+        items={exerciseListItems}
+        activeItemKey={activeExerciseListKey}
+        onSelectItem={handleSelectExerciseListItem}
+      />
+
       <LoggedSetsDrawer
         isOpen={loggedSheetOpen}
         onClose={() => setLoggedSheetOpen(false)}
@@ -726,29 +1195,41 @@ export function WorkoutView() {
         activeQueue={activeQueue}
         safeExerciseIdx={safeExerciseIdx}
         sessionMode={sessionMode}
-        loggedSlots={loggedSlots}
+        loggedSlots={effectiveLoggedSlots}
+        exerciseSetCursors={exerciseSetCursors}
+        switchedExerciseName={switchedExercise?.name ?? null}
         exercisesById={exercisesById}
         onSessionModeChange={(m) => {
           setSessionMode(m);
-          setSetIdx(0);
+          if (currentSplitExercise) {
+            const nextTotal = getTargetSetsForSplitExercise(
+              currentSplitExercise,
+              m,
+              activeSplit?.short_enabled
+            );
+            setSetIdx(
+              getResumeSetIndex(
+                currentSplitExercise.id,
+                nextTotal,
+                effectiveLoggedSlots,
+                exerciseSetCursors[currentSplitExercise.id]
+              )
+            );
+          }
         }}
         onSelectSplit={(splitId) => {
-          if (splitId !== activeSplit?.id) {
-            setActiveWorkoutLogId(null);
-            setLoggedSlots({});
-            setSlotOverrides({});
+          if (splitId === activeSplit?.id) {
+            setSwitchedExerciseId(null);
+            return;
           }
+          setManualSessionReset(false);
+          setActiveWorkoutLogId(null);
+          setLoggedSlots({});
+          setSlotOverrides({});
           setActiveSplitOverrideId(splitId);
           resetCursor();
         }}
-        onJumpExercise={(idx, nextSetIdx, slotKey) => {
-          setDirection(idx >= safeExerciseIdx ? 1 : -1);
-          resetEstimateIfUnlogged(slotKey);
-          setExerciseIdx(idx);
-          setSetIdx(nextSetIdx);
-          setSessionCompleted(false);
-          setSwitchSheetOpen(false);
-        }}
+        onJumpExercise={handleJumpToSplitExercise}
         onEditSplit={() => {
           setSwitchSheetOpen(false);
           setEditingSplit(activeSplit);
@@ -768,7 +1249,11 @@ export function WorkoutView() {
         isOpen={libraryOpen}
         onClose={() => setLibraryOpen(false)}
         exercises={exercises}
-        onSelectExercise={setInfoExercise}
+        title={`Switch Exercise (${exercises.length})`}
+        subtitle="Pick any exercise to train with ∞ sets"
+        badgeByExerciseId={switchExerciseBadges}
+        selectedExerciseId={switchedExerciseId}
+        onSelectExercise={handleSwitchToExercise}
       />
 
       {builderOpen && (

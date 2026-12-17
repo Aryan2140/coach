@@ -225,7 +225,7 @@ function QuickUnscheduledExerciseBody({ onClose }: { onClose: () => void }) {
         disabled={!effectiveExerciseId}
         className="w-full h-12 rounded-xl bg-accent text-on-accent text-[14px] font-semibold transition-transform active:scale-95 disabled:opacity-50"
       >
-        Log Unscheduled Set
+        Log Set
       </button>
     </form>
   );
@@ -244,7 +244,7 @@ export function QuickUnscheduledExerciseSheet({
     <ModalSheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Log Unscheduled Set"
+      title="Log Set"
       subtitle="Recorded offline-first · Syncs automatically"
       icon={<Dumbbell className="w-4 h-4 text-accent" />}
       bodyClassName="flex-1 overflow-y-auto p-4 space-y-3"

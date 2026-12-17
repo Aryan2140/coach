@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Edit3, Layers, Plus, RotateCcw, Share2, Trash2, Upload } from 'lucide-react';
+import { Edit3, History, Layers, Plus, RotateCcw, Share2, Trash2, Upload } from 'lucide-react';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
+import { AllLoggedSetsModal } from '@/components/settings/AllLoggedSetsModal';
 import { OverflowMenu } from '@/components/ui/OverflowMenu';
 import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
 import { accentColorVar } from '@/lib/accentColors';
@@ -35,6 +36,7 @@ export function SplitsListSection({
   const [confirmDefaultsStep, setConfirmDefaultsStep] = useState(false);
   const [defaultsBusy, setDefaultsBusy] = useState(false);
   const [defaultsError, setDefaultsError] = useState<string | null>(null);
+  const [allLoggedOpen, setAllLoggedOpen] = useState(false);
 
   const hasDefaults = hasAnyDefaultSplits(splits);
 
@@ -121,6 +123,26 @@ export function SplitsListSection({
             <span>New Split</span>
           </button>
         </div>
+      </div>
+
+      {/* Searchable history of all logged sets across all dates */}
+      <div className="rounded-xl bg-elevated/70 border border-line px-3 py-2.5 flex items-center justify-between gap-2 flex-wrap">
+        <div className="min-w-0">
+          <p className="text-[12px] font-medium text-ink">
+            Logged Sets History
+          </p>
+          <p className="text-[11px] text-muted">
+            Search, browse by date, or delete past sets
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setAllLoggedOpen(true)}
+          className="min-h-11 px-3.5 rounded-xl border border-line bg-surface text-ink text-[12px] font-semibold inline-flex items-center gap-1.5 hover:border-accent/50 transition-colors"
+        >
+          <History className="w-3.5 h-3.5 text-accent" />
+          <span>View All Sets</span>
+        </button>
       </div>
 
       {/* Quick button with double confirmation to remove or re-add default splits */}
@@ -296,6 +318,10 @@ export function SplitsListSection({
           })}
         </div>
       )}
+      <AllLoggedSetsModal
+        isOpen={allLoggedOpen}
+        onClose={() => setAllLoggedOpen(false)}
+      />
     </section>
   );
 }

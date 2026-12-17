@@ -56,6 +56,9 @@ export interface PersistedActiveSession {
   exerciseIdx: number;
   setIdx: number;
   sessionCompleted: boolean;
+  switchedExerciseId?: string | null;
+  switchedSetIdx?: number;
+  exerciseSetCursors?: Record<string, number>;
   loggedSlots: Record<
     string,
     {
@@ -63,6 +66,7 @@ export interface PersistedActiveSession {
       weightKg: number;
       reps: number;
       isEstimated: boolean;
+      loggedAt?: string;
     }
   >;
 }

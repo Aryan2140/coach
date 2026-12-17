@@ -7,6 +7,8 @@ export interface LoggedSetInput {
   reps: number;
   isEstimated: boolean;
   isWarmup?: boolean;
+  loggedAt?: string;
+  splitExerciseId?: string | null;
 }
 
 export interface ExerciseSessionHistory {

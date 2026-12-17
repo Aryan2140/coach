@@ -3,7 +3,7 @@
 import React from 'react';
 import { Share2, Zap } from 'lucide-react';
 import { ModalSheet } from '@/components/ui/ModalSheet';
-import { getTargetSetsForSplitExercise } from '@/lib/workoutHelpers';
+import { getResumeSetIndex, getTargetSetsForSplitExercise } from '@/lib/workoutHelpers';
 import type { Exercise, Split, SplitExercise } from '@/types/database';
 
 export function ExerciseSwitcherDrawer({
@@ -15,6 +15,8 @@ export function ExerciseSwitcherDrawer({
   safeExerciseIdx,
   sessionMode,
   loggedSlots,
+  exerciseSetCursors,
+  switchedExerciseName,
   exercisesById,
   onSessionModeChange,
   onSelectSplit,
@@ -31,6 +33,8 @@ export function ExerciseSwitcherDrawer({
   safeExerciseIdx: number;
   sessionMode: 'regular' | 'short';
   loggedSlots: Record<string, { setLogId: string }>;
+  exerciseSetCursors?: Record<string, number>;
+  switchedExerciseName?: string | null;
   exercisesById: Map<string, Exercise>;
   onSessionModeChange: (mode: 'regular' | 'short') => void;
   onSelectSplit: (splitId: string) => void;
@@ -43,10 +47,17 @@ export function ExerciseSwitcherDrawer({
     <ModalSheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Switch Exercise or Split"
-      closeLabel="Close switcher"
+      title="Jump to Exercise or Split"
+      closeLabel="Close exercise jumper"
       bodyClassName="flex-1 overflow-y-auto p-4 space-y-3.5"
     >
+      {switchedExerciseName && (
+        <div className="rounded-xl bg-accent-tint border border-accent/35 px-3.5 py-2.5 text-[12px] text-ink">
+          <span className="font-semibold text-accent">Switched exercise:</span>{' '}
+          {switchedExerciseName} (∞ sets). Tap any split exercise below to return to your split.
+        </div>
+      )}
+
       {activeSplit?.short_enabled && (
         <div
           role="group"
@@ -102,17 +113,23 @@ export function ExerciseSwitcherDrawer({
           const doneCount = Array.from({ length: count }).filter((_, sIdx) =>
             Boolean(loggedSlots[`${se.id}:${sIdx}`])
           ).length;
+          const isActiveRow = !switchedExerciseName && idx === safeExerciseIdx;
 
           return (
             <button
               key={se.id}
               type="button"
               onClick={() => {
-                const nextSIdx = Math.min(doneCount, Math.max(0, count - 1));
+                const nextSIdx = getResumeSetIndex(
+                  se.id,
+                  count,
+                  loggedSlots,
+                  exerciseSetCursors?.[se.id]
+                );
                 onJumpExercise(idx, nextSIdx, `${se.id}:${nextSIdx}`);
               }}
               className={`w-full min-h-12 rounded-xl border px-3.5 py-2.5 flex items-center justify-between text-left ${
-                idx === safeExerciseIdx
+                isActiveRow
                   ? 'bg-accent-tint border-accent/45'
                   : 'bg-elevated border-line'
               }`}
@@ -126,7 +143,7 @@ export function ExerciseSwitcherDrawer({
                 </div>
               </div>
               <span className="text-[12px] font-medium text-accent shrink-0">
-                {idx === safeExerciseIdx ? 'Active' : 'Jump'}
+                {isActiveRow ? 'Active' : 'Jump'}
               </span>
             </button>
           );
@@ -157,7 +174,7 @@ export function ExerciseSwitcherDrawer({
         className="w-full h-12 rounded-xl bg-accent-tint border border-accent/35 text-[13px] font-semibold text-accent inline-flex items-center justify-center gap-1.5"
       >
         <Zap className="w-4 h-4" />
-        <span>Log Unscheduled</span>
+        <span>Log Set</span>
       </button>
     </ModalSheet>
   );

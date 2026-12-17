@@ -20,6 +20,7 @@ import { createClient } from '@/lib/supabase/client';
 import { getTodayIsoDate } from '@/lib/schedule';
 import { saveSplitWithExercises } from '@/lib/splitMutations';
 import { lbsToKg } from '@/lib/units';
+import { getRememberedExerciseDefault } from '@/lib/workoutHelpers';
 import type {
   AccentColor,
   Exercise,
@@ -128,6 +129,17 @@ export function SplitBuilderModal({
   );
 
   const handleAddExercise = (ex: Exercise) => {
+    const remembered = getRememberedExerciseDefault(userId, ex.id);
+    const defaultStep =
+      preferences.primary_mass_unit === 'lbs' ? Number(lbsToKg(5).toFixed(3)) : 2.5;
+    const inferredReps = remembered?.reps && remembered.reps > 0 ? Math.round(remembered.reps) : null;
+    const repMin =
+      remembered?.repMin ??
+      (inferredReps ? Math.max(1, inferredReps - 1) : 8);
+    const repMax =
+      remembered?.repMax ??
+      (inferredReps ? Math.max(repMin, inferredReps + 1) : Math.max(repMin, 10));
+
     setDrafts((prev) => [
       ...prev,
       {
@@ -137,11 +149,10 @@ export function SplitBuilderModal({
         target_sets: 3,
         short_target_sets: 2,
         include_in_short: true,
-        rep_min: 8,
-        rep_max: 10,
-        weight_step_kg:
-          preferences.primary_mass_unit === 'lbs' ? Number(lbsToKg(5).toFixed(3)) : 2.5,
-        rest_seconds: 120,
+        rep_min: repMin,
+        rep_max: repMax,
+        weight_step_kg: remembered?.weightStepKg ?? defaultStep,
+        rest_seconds: remembered?.restSeconds ?? 120,
         is_active: true,
         notes: null,
       },

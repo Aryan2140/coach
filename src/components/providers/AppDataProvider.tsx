@@ -62,6 +62,8 @@ function applySetLog(
     reps: s.reps,
     isEstimated: s.is_estimated,
     isWarmup: s.is_warmup,
+    loggedAt: s.logged_at,
+    splitExerciseId: s.split_exercise_id ?? null,
   };
   const existing = prev[s.exercise_id] ?? [];
   const idx = existing.findIndex((sess) => sess.workoutLogId === s.workout_log_id);
@@ -183,6 +185,7 @@ export interface LoggedSlotRecord {
   weightKg: number;
   reps: number;
   isEstimated: boolean;
+  loggedAt?: string;
 }
 
 export type SlotOverride = { weightKg?: number; reps?: number; isEstimated?: boolean };
@@ -198,6 +201,12 @@ interface WorkoutSessionContextValue {
   setLoggedSlots: React.Dispatch<React.SetStateAction<Record<string, LoggedSlotRecord>>>;
   slotOverrides: Record<string, SlotOverride>;
   setSlotOverrides: React.Dispatch<React.SetStateAction<Record<string, SlotOverride>>>;
+  switchedExerciseId: string | null;
+  setSwitchedExerciseId: React.Dispatch<React.SetStateAction<string | null>>;
+  switchedSetIdx: number;
+  setSwitchedSetIdx: React.Dispatch<React.SetStateAction<number>>;
+  exerciseSetCursors: Record<string, number>;
+  setExerciseSetCursors: React.Dispatch<React.SetStateAction<Record<string, number>>>;
   pendingFocusExerciseId: string | null;
   setPendingFocusExerciseId: React.Dispatch<React.SetStateAction<string | null>>;
   resetCursor: () => void;
@@ -359,12 +368,19 @@ export function AppDataProvider({
   const [sessionCompleted, setSessionCompleted] = useState(false);
   const [loggedSlots, setLoggedSlots] = useState<Record<string, LoggedSlotRecord>>({});
   const [slotOverrides, setSlotOverrides] = useState<Record<string, SlotOverride>>({});
+  const [switchedExerciseId, setSwitchedExerciseId] = useState<string | null>(null);
+  const [switchedSetIdx, setSwitchedSetIdx] = useState(0);
+  const [exerciseSetCursors, setExerciseSetCursors] = useState<Record<string, number>>({});
   const [pendingFocusExerciseId, setPendingFocusExerciseId] = useState<string | null>(null);
+  const sessionHydratedRef = useRef(false);
 
   const resetCursor = useCallback(() => {
     setExerciseIdx(0);
     setSetIdx(0);
     setSessionCompleted(false);
+    setSwitchedExerciseId(null);
+    setSwitchedSetIdx(0);
+    setExerciseSetCursors({});
   }, []);
 
   const scheduleRetryRef = useRef<() => void>(() => {});
@@ -459,7 +475,19 @@ export function AppDataProvider({
         );
         setExerciseIdx((prev) => (prev === 0 ? savedSession.exerciseIdx : prev));
         setSetIdx((prev) => (prev === 0 ? savedSession.setIdx : prev));
+        if (savedSession.switchedExerciseId) {
+          setSwitchedExerciseId((prev) => prev ?? savedSession.switchedExerciseId ?? null);
+          setSwitchedSetIdx((prev) =>
+            prev === 0 ? savedSession.switchedSetIdx ?? 0 : prev
+          );
+        }
+        if (savedSession.exerciseSetCursors) {
+          setExerciseSetCursors((prev) =>
+            Object.keys(prev).length === 0 ? savedSession.exerciseSetCursors ?? {} : prev
+          );
+        }
       }
+      sessionHydratedRef.current = true;
     };
 
     void bootstrapAsync();
@@ -688,7 +716,7 @@ export function AppDataProvider({
 
   // Keep lightweight active-session recovery synced while logged slots exist, deleting when completed
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !sessionHydratedRef.current) return;
     if (sessionCompleted || Object.keys(loggedSlots).length === 0) {
       writePersistedActiveSession(userId, null);
       return;
@@ -702,9 +730,21 @@ export function AppDataProvider({
       exerciseIdx,
       setIdx,
       sessionCompleted,
+      switchedExerciseId,
+      switchedSetIdx,
+      exerciseSetCursors,
       loggedSlots,
     });
-  }, [exerciseIdx, loggedSlots, sessionCompleted, setIdx, userId]);
+  }, [
+    exerciseIdx,
+    exerciseSetCursors,
+    loggedSlots,
+    sessionCompleted,
+    setIdx,
+    switchedExerciseId,
+    switchedSetIdx,
+    userId,
+  ]);
 
   const dataValue = useMemo<AppDataContextValue>(
     () => ({
@@ -797,6 +837,12 @@ export function AppDataProvider({
       setLoggedSlots,
       slotOverrides,
       setSlotOverrides,
+      switchedExerciseId,
+      setSwitchedExerciseId,
+      switchedSetIdx,
+      setSwitchedSetIdx,
+      exerciseSetCursors,
+      setExerciseSetCursors,
       pendingFocusExerciseId,
       setPendingFocusExerciseId,
       resetCursor,
@@ -807,6 +853,9 @@ export function AppDataProvider({
       sessionCompleted,
       loggedSlots,
       slotOverrides,
+      switchedExerciseId,
+      switchedSetIdx,
+      exerciseSetCursors,
       pendingFocusExerciseId,
       resetCursor,
     ]

@@ -49,6 +49,7 @@ import { useNutritionPhase } from '@/lib/useNutritionPhase';
 import { useUndoToast } from '@/lib/useUndoToast';
 import {
   getActiveSplitQueue,
+  getResumeSetIndex,
   getTargetSetsForSplitExercise,
 } from '@/lib/workoutHelpers';
 import type { NutritionLog } from '@/types/database';
@@ -81,7 +82,14 @@ export function HomeView() {
     upsertSplit,
     addExercises,
   } = useAppData();
-  const { setExerciseIdx, setSetIdx, setSessionCompleted } = useWorkoutSession();
+  const {
+    setExerciseIdx,
+    setSetIdx,
+    setSessionCompleted,
+    setSwitchedExerciseId,
+    loggedSlots,
+    exerciseSetCursors,
+  } = useWorkoutSession();
   const { openLogMacros, openCreateSplit } = useQuickActions();
   const { undoState, showUndo, clearUndo } = useUndoToast(4000);
 
@@ -166,13 +174,26 @@ export function HomeView() {
       return;
     }
     setActiveSplitOverrideId(selectedSplit.id);
+    setSwitchedExerciseId(null);
     if (focusExerciseId) {
       const idx = activeSplitExercises.findIndex(
         (se) => se.exercise_id === focusExerciseId
       );
       if (idx >= 0) {
+        const se = activeSplitExercises[idx];
+        const totalSets = getTargetSetsForSplitExercise(
+          se,
+          sessionMode,
+          selectedSplit.short_enabled
+        );
+        const resumeIdx = getResumeSetIndex(
+          se.id,
+          totalSets,
+          loggedSlots,
+          exerciseSetCursors[se.id]
+        );
         setExerciseIdx(idx);
-        setSetIdx(0);
+        setSetIdx(resumeIdx);
         setSessionCompleted(false);
       }
     }

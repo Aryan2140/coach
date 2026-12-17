@@ -1,16 +1,38 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { Check, Flame, Utensils } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  Camera,
+  Check,
+  Flame,
+  ImagePlus,
+  RotateCcw,
+  ScanBarcode,
+  Sparkles,
+  Trash2,
+  Utensils,
+  X,
+} from 'lucide-react';
+import { BarcodeScannerOverlay } from '@/components/nutrition/BarcodeScannerOverlay';
 import { MacroInputsGrid } from '@/components/nutrition/MacroInputsGrid';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
 import {
+  computeBarcodePortionMacros,
+  type BarcodeLookupResult,
+  type BarcodeProductNutrition,
+} from '@/lib/barcodeLookup';
+import {
+  compressImageFileToBase64,
+  type CompressedPhotoResult,
+} from '@/lib/imageCompression';
+import {
   readClientMacroEstimateCache,
   writeClientMacroEstimateCache,
 } from '@/lib/macroEstimateCache';
+import type { ImageAnalysisMode } from '@/lib/macroEstimator';
 import {
   displayEnergyFromKcal,
   kcalFromDisplayEnergy,
@@ -36,6 +58,14 @@ interface BreakdownItem {
   fat_g: number;
 }
 
+const SERVING_PRESETS = [0.5, 1, 1.5, 2] as const;
+const GRAM_PRESETS = [50, 100, 150, 200] as const;
+
+function formatKb(bytes: number): string {
+  const kb = Math.max(1, Math.round(bytes / 1024));
+  return `${kb} KB`;
+}
+
 function QuickNutritionBody({
   defaultTab,
   onClose,
@@ -43,6 +73,7 @@ function QuickNutritionBody({
   defaultTab: NutritionSheetTab;
   onClose: () => void;
 }) {
+  void defaultTab;
   const { userId, meals, mealIngredients, foodItems, upsertNutritionLog } =
     useAppData();
   const { preferences } = usePreferences();
@@ -63,6 +94,25 @@ function QuickNutritionBody({
   const [hasEstimate, setHasEstimate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Camera / Photo Upload state (kept strictly in memory, never saved to disk/gallery/storage)
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const [photoDraft, setPhotoDraft] = useState<CompressedPhotoResult | null>(null);
+  const [photoMode, setPhotoMode] = useState<ImageAnalysisMode>('food');
+  const [compressingPhoto, setCompressingPhoto] = useState(false);
+
+  // Live Barcode Scanner + Product Review state
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [barcodeLoading, setBarcodeLoading] = useState(false);
+  const [barcodeProduct, setBarcodeProduct] =
+    useState<BarcodeProductNutrition | null>(null);
+  const [barcodeFallback, setBarcodeFallback] = useState<{
+    barcode: string;
+    reason: string;
+    productName?: string;
+  } | null>(null);
+  const [portionMode, setPortionMode] = useState<'servings' | 'grams'>('grams');
+  const [portionAmount, setPortionAmount] = useState<number>(100);
 
   const todayIso = getTodayIsoDate();
 
@@ -88,6 +138,136 @@ function QuickNutritionBody({
       }),
     [foodById, mealIngredients, meals]
   );
+
+  const barcodeComputed = useMemo(() => {
+    if (!barcodeProduct) return null;
+    return computeBarcodePortionMacros(barcodeProduct, portionMode, portionAmount);
+  }, [barcodeProduct, portionAmount, portionMode]);
+
+  const openPhotoPicker = (mode: ImageAnalysisMode) => {
+    setError(null);
+    setPhotoMode(mode);
+    if (photoInputRef.current) {
+      photoInputRef.current.value = '';
+      photoInputRef.current.click();
+    }
+  };
+
+  const handlePhotoFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setCompressingPhoto(true);
+    setError(null);
+    try {
+      const compressed = await compressImageFileToBase64(file);
+      setPhotoDraft(compressed);
+      if (photoMode !== 'barcode_portion') {
+        setBarcodeFallback(null);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not process this photo. Try retaking or choosing another image.'
+      );
+    } finally {
+      setCompressingPhoto(false);
+    }
+  };
+
+  const handleRemovePhoto = () => {
+    setPhotoDraft(null);
+    if (photoMode === 'barcode_portion') {
+      setPhotoMode('food');
+    }
+  };
+
+  const handleBarcodeDetected = async (barcode: string) => {
+    setScannerOpen(false);
+    setBarcodeLoading(true);
+    setBarcodeFallback(null);
+    setBarcodeProduct(null);
+    setPhotoDraft(null);
+    setError(null);
+
+    try {
+      const res = await fetch(
+        `/api/barcode-lookup?barcode=${encodeURIComponent(barcode)}`,
+        { method: 'GET' }
+      );
+      const data = (await res.json().catch(() => null)) as
+        | (BarcodeLookupResult & { error?: string })
+        | null;
+
+      if (!res.ok) {
+        setBarcodeFallback({
+          barcode,
+          reason:
+            (data && typeof data.error === 'string' && data.error) ||
+            'Could not look up this barcode right now.',
+        });
+        return;
+      }
+
+      if (data?.found && data.product) {
+        setBarcodeProduct(data.product);
+        if (data.product.serving_quantity && data.product.serving_quantity > 0) {
+          setPortionMode('servings');
+          setPortionAmount(1);
+        } else {
+          setPortionMode('grams');
+          setPortionAmount(100);
+        }
+      } else {
+        setBarcodeFallback({
+          barcode,
+          productName: data?.productName,
+          reason:
+            data?.reason ||
+            'Product not found or missing nutrition facts in our databases.',
+        });
+      }
+    } catch {
+      setBarcodeFallback({
+        barcode,
+        reason: 'Unable to reach barcode database. Snap the nutrition label instead.',
+      });
+    } finally {
+      setBarcodeLoading(false);
+    }
+  };
+
+  const handleApplyBarcodeToEstimate = () => {
+    if (!barcodeProduct || !barcodeComputed) return;
+    const label = barcodeProduct.brand
+      ? `${barcodeProduct.brand} ${barcodeProduct.product_name}`
+      : barcodeProduct.product_name;
+
+    applyEstimatePayload({
+      meal_name: label.slice(0, 80),
+      kcal: barcodeComputed.kcal,
+      protein_g: barcodeComputed.protein_g,
+      carbs_g: barcodeComputed.carbs_g,
+      fat_g: barcodeComputed.fat_g,
+      fibre_g: barcodeComputed.fibre_g,
+      breakdown: [
+        {
+          item: label.slice(0, 80),
+          portion: barcodeComputed.portionLabel,
+          kcal: barcodeComputed.kcal,
+          protein_g: barcodeComputed.protein_g,
+          carbs_g: barcodeComputed.carbs_g,
+          fat_g: barcodeComputed.fat_g,
+        },
+      ],
+    });
+    setMacroEstimated(false);
+    setBarcodeProduct(null);
+  };
 
   const handleQuickSavedMeal = async (
     meal: Meal,
@@ -148,16 +328,24 @@ function QuickNutritionBody({
 
   const handleEstimateMacros = async () => {
     const trimmed = mealDescription.trim();
-    if (!trimmed) {
-      setError('Enter a meal description to estimate macros.');
+    const hasPhoto = Boolean(photoDraft);
+    if (!trimmed && !hasPhoto) {
+      setError('Enter a meal description or attach a photo to estimate macros.');
       return;
     }
 
-    const cached = readClientMacroEstimateCache(trimmed);
-    if (cached) {
-      setError(null);
-      applyEstimatePayload(cached);
-      return;
+    const useBarcodeContext = Boolean(
+      barcodeProduct && photoDraft && photoMode === 'barcode_portion'
+    );
+
+    // Client LRU cache is strictly for text-only requests
+    if (!hasPhoto && !useBarcodeContext && trimmed) {
+      const cached = readClientMacroEstimateCache(trimmed);
+      if (cached) {
+        setError(null);
+        applyEstimatePayload(cached);
+        return;
+      }
     }
 
     setEstimating(true);
@@ -166,7 +354,26 @@ function QuickNutritionBody({
       const res = await fetch('/api/estimate-macros', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ description: trimmed }),
+        body: JSON.stringify({
+          description: trimmed || undefined,
+          imageBase64: photoDraft?.base64,
+          imageMimeType: photoDraft?.mimeType,
+          imageMode: photoDraft ? photoMode : undefined,
+          barcodeContext: useBarcodeContext && barcodeProduct
+            ? {
+                product_name: barcodeProduct.product_name,
+                brand: barcodeProduct.brand,
+                serving_size: barcodeProduct.serving_size,
+                serving_quantity: barcodeProduct.serving_quantity,
+                serving_unit: barcodeProduct.serving_unit,
+                kcal_per_100g: barcodeProduct.kcal_per_100g,
+                protein_per_100g: barcodeProduct.protein_per_100g,
+                carbs_per_100g: barcodeProduct.carbs_per_100g,
+                fat_per_100g: barcodeProduct.fat_per_100g,
+                fibre_per_100g: barcodeProduct.fibre_per_100g,
+              }
+            : undefined,
+        }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) {
@@ -178,8 +385,17 @@ function QuickNutritionBody({
       }
 
       if (data && typeof data === 'object') {
-        writeClientMacroEstimateCache(trimmed, data);
+        if (!hasPhoto && !useBarcodeContext && trimmed) {
+          writeClientMacroEstimateCache(trimmed, data);
+        }
         applyEstimatePayload(data);
+        // Discard image immediately from client memory after receiving JSON estimate
+        setPhotoDraft(null);
+        if (useBarcodeContext) {
+          setBarcodeProduct(null);
+          setPhotoMode('food');
+        }
+        setBarcodeFallback(null);
       }
     } catch {
       setError('Unable to estimate macros right now. You can still log macros manually.');
@@ -223,7 +439,7 @@ function QuickNutritionBody({
         carbs_g: Math.max(0, macroCarbs || 0),
         fat_g: Math.max(0, macroFat || 0),
         micros,
-        is_estimated: nutritionTab === 'describe' ? true : macroEstimated,
+        is_estimated: nutritionTab === 'describe' ? macroEstimated : macroEstimated,
       });
 
       upsertNutritionLog(created);
@@ -234,6 +450,9 @@ function QuickNutritionBody({
       setSaving(false);
     }
   };
+
+  const canEstimate =
+    !estimating && !compressingPhoto && (Boolean(mealDescription.trim()) || Boolean(photoDraft));
 
   return (
     <>
@@ -317,12 +536,317 @@ function QuickNutritionBody({
         </div>
       ) : nutritionTab === 'describe' ? (
         <form onSubmit={handleQuickCustomNutrition} className="space-y-3">
+          {/* Hidden file input for Camera / Photo Upload (never writes to gallery or server storage) */}
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/*"
+            onChange={(e) => void handlePhotoFileChange(e)}
+            className="hidden"
+            aria-hidden="true"
+          />
+
+          {/* Compact Action Row: Photo / Label + Live Barcode Scanner */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              data-testid="describe-photo-btn"
+              disabled={compressingPhoto || estimating}
+              onClick={() => openPhotoPicker('food')}
+              className="h-10 px-3 rounded-xl bg-control border border-line hover:border-accent/50 text-ink text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+            >
+              <Camera className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {compressingPhoto ? 'Preparing…' : 'Photo / Label'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="describe-barcode-btn"
+              disabled={barcodeLoading || estimating}
+              onClick={() => {
+                setError(null);
+                setScannerOpen(true);
+              }}
+              className="h-10 px-3 rounded-xl bg-control border border-line hover:border-accent/50 text-ink text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+            >
+              <ScanBarcode className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {barcodeLoading ? 'Looking up…' : 'Scan Barcode'}
+              </span>
+            </button>
+          </div>
+
+          {/* Graceful Fallback Card for Missing or Incomplete Barcode Products */}
+          {barcodeFallback && (
+            <div
+              data-testid="barcode-fallback-card"
+              className="rounded-xl bg-control border border-line-strong p-3 space-y-2.5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-ink">
+                    {barcodeFallback.productName || `Barcode ${barcodeFallback.barcode}`}
+                  </p>
+                  <p className="text-[11px] text-muted mt-0.5">
+                    {barcodeFallback.reason}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBarcodeFallback(null)}
+                  aria-label="Dismiss barcode notice"
+                  className="w-7 h-7 rounded-lg flex items-center justify-center text-muted hover:text-ink shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => openPhotoPicker('nutrition_label')}
+                  className="h-10 px-3 rounded-xl bg-accent text-on-accent text-[12px] font-semibold inline-flex items-center justify-center gap-1.5"
+                >
+                  <Camera className="w-3.5 h-3.5 shrink-0" />
+                  <span>Snap Nutrition Label</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBarcodeFallback(null);
+                    setNutritionTab('custom');
+                  }}
+                  className="h-10 px-3 rounded-xl bg-surface border border-line text-ink text-[12px] font-medium hover:border-line-strong"
+                >
+                  Enter Manually
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Barcode Product Review & Portion Selection Card */}
+          {barcodeProduct && barcodeComputed && (
+            <div
+              data-testid="barcode-review-card"
+              className="rounded-xl bg-control border border-accent/40 p-3 space-y-3"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[14px] font-semibold text-ink truncate">
+                      {barcodeProduct.product_name}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded bg-accent-tint text-accent text-[10px] font-semibold">
+                      Barcode
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-muted tabular-nums mt-0.5">
+                    {barcodeProduct.brand ? `${barcodeProduct.brand} · ` : ''}
+                    Per 100{barcodeProduct.serving_unit}: {Math.round(barcodeProduct.kcal_per_100g)} kcal · P
+                    {barcodeProduct.protein_per_100g} C{barcodeProduct.carbs_per_100g} F
+                    {barcodeProduct.fat_per_100g}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBarcodeProduct(null);
+                    if (photoMode === 'barcode_portion') {
+                      setPhotoDraft(null);
+                      setPhotoMode('food');
+                    }
+                  }}
+                  aria-label="Clear scanned product"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-muted hover:text-ink shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Servings vs Grams/ml Toggle */}
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface border border-line">
+                <button
+                  type="button"
+                  disabled={!barcodeProduct.serving_quantity}
+                  onClick={() => {
+                    setPortionMode('servings');
+                    setPortionAmount(1);
+                  }}
+                  className={`h-8 rounded-lg text-[11px] font-semibold transition-colors disabled:opacity-40 ${
+                    portionMode === 'servings'
+                      ? 'bg-accent text-on-accent'
+                      : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  Servings
+                  {barcodeProduct.serving_quantity
+                    ? ` (${barcodeProduct.serving_quantity}${barcodeProduct.serving_unit})`
+                    : ''}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPortionMode('grams');
+                    setPortionAmount(barcodeProduct.serving_quantity || 100);
+                  }}
+                  className={`h-8 rounded-lg text-[11px] font-semibold transition-colors ${
+                    portionMode === 'grams'
+                      ? 'bg-accent text-on-accent'
+                      : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  Exact {barcodeProduct.serving_unit === 'ml' ? 'ml' : 'Grams'}
+                </button>
+              </div>
+
+              {/* Quick Preset Chips */}
+              <div className="grid grid-cols-4 gap-1.5">
+                {(portionMode === 'servings' ? SERVING_PRESETS : GRAM_PRESETS).map(
+                  (preset) => {
+                    const active = Math.abs(portionAmount - preset) < 0.001;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setPortionAmount(preset)}
+                        className={`h-9 rounded-lg border text-[12px] font-semibold tabular-nums transition-colors ${
+                          active
+                            ? 'bg-accent-tint border-accent text-accent'
+                            : 'bg-surface border-line text-ink hover:border-line-strong'
+                        }`}
+                      >
+                        {portionMode === 'servings'
+                          ? `${preset}x`
+                          : `${preset}${barcodeProduct.serving_unit}`}
+                      </button>
+                    );
+                  }
+                )}
+              </div>
+
+              {/* Exact Numeric Input + Live Scaled Summary */}
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-surface border border-line px-3 h-11">
+                <label
+                  htmlFor="barcode-portion-amount"
+                  className="text-[12px] font-medium text-muted"
+                >
+                  {portionMode === 'servings'
+                    ? 'Servings'
+                    : `Amount (${barcodeProduct.serving_unit})`}
+                </label>
+                <input
+                  id="barcode-portion-amount"
+                  type="number"
+                  inputMode="decimal"
+                  step={portionMode === 'servings' ? 0.25 : 5}
+                  min={0}
+                  max={5000}
+                  value={portionAmount}
+                  onChange={(e) =>
+                    setPortionAmount(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  className="w-24 bg-transparent text-right text-[14px] font-semibold text-ink tabular-nums focus:outline-none"
+                />
+              </div>
+
+              <div className="rounded-lg bg-surface/80 border border-line px-3 py-2 flex items-center justify-between text-[12px] tabular-nums">
+                <span className="text-muted">{barcodeComputed.portionLabel}</span>
+                <span className="font-semibold text-ink">
+                  {barcodeComputed.kcal} kcal · P{barcodeComputed.protein_g} C
+                  {barcodeComputed.carbs_g} F{barcodeComputed.fat_g}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => openPhotoPicker('barcode_portion')}
+                  className="h-10 px-2.5 rounded-xl bg-surface border border-line hover:border-accent/50 text-ink text-[12px] font-medium inline-flex items-center justify-center gap-1.5"
+                >
+                  <ImagePlus className="w-3.5 h-3.5 text-accent shrink-0" />
+                  <span className="truncate">Snap Plate Photo</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={portionAmount <= 0}
+                  onClick={handleApplyBarcodeToEstimate}
+                  className="h-10 px-3 rounded-xl bg-accent text-on-accent text-[12px] font-semibold disabled:opacity-50"
+                >
+                  Use Portion
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Full In-Modal Image Preview with Retake / Remove / Confirm & Send */}
+          {photoDraft && (
+            <div
+              data-testid="photo-preview-card"
+              className="rounded-xl bg-control border border-accent/40 p-2.5 space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-semibold text-accent">
+                  {photoMode === 'barcode_portion' && barcodeProduct
+                    ? `Portion photo for ${barcodeProduct.product_name}`
+                    : photoMode === 'nutrition_label'
+                      ? 'Nutrition label ready'
+                      : 'Photo ready for Gemini'}
+                </span>
+                <span className="text-muted tabular-nums">
+                  {photoDraft.width}×{photoDraft.height} · {formatKb(photoDraft.byteLength)}
+                </span>
+              </div>
+
+              <div className="w-full rounded-lg overflow-hidden bg-canvas border border-line flex items-center justify-center max-h-56">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photoDraft.previewDataUrl}
+                  alt="Captured meal preview"
+                  className="w-full max-h-56 object-contain"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  disabled={estimating}
+                  onClick={handleRemovePhoto}
+                  className="h-9 rounded-lg bg-surface border border-line text-muted hover:text-danger text-[12px] font-medium inline-flex items-center justify-center gap-1"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Remove</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={estimating}
+                  onClick={() => openPhotoPicker(photoMode)}
+                  className="h-9 rounded-lg bg-surface border border-line text-ink hover:border-line-strong text-[12px] font-medium inline-flex items-center justify-center gap-1"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Retake</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={estimating}
+                  onClick={() => void handleEstimateMacros()}
+                  className="h-9 rounded-lg bg-accent text-on-accent text-[12px] font-semibold inline-flex items-center justify-center gap-1 disabled:opacity-50"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{estimating ? 'Sending…' : 'Confirm'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Optional Text Prompt */}
           <div className="space-y-2">
             <label
               htmlFor="describe-meal-input"
               className="block text-[12px] font-medium text-muted"
             >
-              Describe Meal
+              {photoDraft ? 'Add Optional Note (optional)' : 'Describe Meal'}
             </label>
             <textarea
               id="describe-meal-input"
@@ -330,16 +854,24 @@ function QuickNutritionBody({
               maxLength={499}
               value={mealDescription}
               onChange={(e) => setMealDescription(e.target.value)}
-              placeholder="200g chicken breast, 150g cooked basmati rice, 1 tbsp olive oil…"
+              placeholder={
+                photoDraft
+                  ? 'Optional context, e.g. "half the bowl" or "cooked in 1 tbsp olive oil"…'
+                  : '200g chicken breast, 150g cooked basmati rice, 1 tbsp olive oil…'
+              }
               className="w-full rounded-xl bg-control border border-line px-3 py-2 text-[13px] text-ink placeholder:text-muted/70 focus:outline-none focus:border-accent resize-none"
             />
             <button
               type="button"
-              disabled={estimating || !mealDescription.trim()}
+              disabled={!canEstimate}
               onClick={() => void handleEstimateMacros()}
               className="w-full h-10 rounded-xl bg-control border border-line hover:border-accent/45 text-ink text-[13px] font-semibold transition-colors disabled:opacity-50"
             >
-              {estimating ? 'Estimating…' : 'Estimate Macros'}
+              {estimating
+                ? 'Estimating…'
+                : photoDraft
+                  ? 'Confirm & Estimate Macros'
+                  : 'Estimate Macros'}
             </button>
           </div>
 
@@ -486,6 +1018,12 @@ function QuickNutritionBody({
           </button>
         </form>
       )}
+
+      <BarcodeScannerOverlay
+        isOpen={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetected={(code) => void handleBarcodeDetected(code)}
+      />
     </>
   );
 }

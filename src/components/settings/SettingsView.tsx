@@ -3,10 +3,11 @@
 import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
-import { Check, Flame, Layers, Palette, Scale, User } from 'lucide-react';
+import { Check, Flame, Layers, Palette, Scale, TrendingUp, User } from 'lucide-react';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { AccountSection } from '@/components/settings/AccountSection';
+import { ProgressPreferencesSection } from '@/components/settings/ProgressPreferencesSection';
 import { SplitsListSection } from '@/components/settings/SplitsListSection';
 import { ThemePreferencesSection } from '@/components/settings/ThemePreferencesSection';
 import { UnitPreferencesSection } from '@/components/settings/UnitPreferencesSection';
@@ -43,12 +44,13 @@ const SplitBuilderModal = dynamic(
   { ssr: false }
 );
 
-type SettingsTab = 'units' | 'themes' | 'nutrition' | 'splits' | 'account';
+type SettingsTab = 'units' | 'themes' | 'nutrition' | 'splits' | 'progress' | 'account';
 const VALID_SETTINGS_TABS = new Set<SettingsTab>([
   'units',
   'themes',
   'nutrition',
   'splits',
+  'progress',
   'account',
 ]);
 
@@ -96,6 +98,7 @@ export function SettingsView() {
     { id: 'themes', label: 'Themes', icon: Palette },
     { id: 'nutrition', label: 'Nutrition', icon: Flame },
     { id: 'splits', label: 'Splits', icon: Layers },
+    { id: 'progress', label: 'Progress', icon: TrendingUp },
     { id: 'account', label: 'Account', icon: User },
   ];
 
@@ -126,7 +129,7 @@ export function SettingsView() {
         <div
           role="tablist"
           aria-label="Settings sections"
-          className="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-surface border border-line"
+          className="grid grid-cols-6 gap-1 p-1 rounded-2xl bg-surface border border-line"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -138,7 +141,7 @@ export function SettingsView() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
-                className={`min-h-12 rounded-xl text-[11px] sm:text-[12px] font-medium flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-colors px-1 ${
+                className={`min-h-12 rounded-xl text-[10px] sm:text-[12px] font-medium flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-colors px-1 ${
                   active
                     ? 'bg-elevated border border-line-strong text-accent font-semibold'
                     : 'text-muted hover:text-ink'
@@ -171,6 +174,7 @@ export function SettingsView() {
             onDeletedSplit={removeSplit}
           />
         )}
+        {activeTab === 'progress' && <ProgressPreferencesSection />}
         {activeTab === 'account' && <AccountSection />}
       </div>
 

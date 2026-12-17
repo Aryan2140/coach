@@ -3,10 +3,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowLeftRight,
   ArrowRight,
   ChevronUp,
-  Layers,
-  ListChecks,
+  History,
   Repeat,
 } from 'lucide-react';
 
@@ -15,6 +15,7 @@ export function WorkoutSlideControls({
   safeExerciseIdx,
   queueLength,
   loggedCount,
+  isSwitchedExercise = false,
   onPrev,
   onNext,
   onOpenSwitch,
@@ -26,6 +27,7 @@ export function WorkoutSlideControls({
   safeExerciseIdx: number;
   queueLength: number;
   loggedCount: number;
+  isSwitchedExercise?: boolean;
   onPrev: () => void;
   onNext: () => void;
   onOpenSwitch: () => void;
@@ -93,7 +95,9 @@ export function WorkoutSlideControls({
           className="min-h-12 h-12 px-5 rounded-full bg-surface border border-line-strong text-[13px] font-medium text-ink tabular-nums inline-flex items-center gap-2 hover:border-accent/50 transition-colors"
         >
           <span>
-            Exercises {safeExerciseIdx + 1}/{queueLength}
+            {isSwitchedExercise
+              ? 'Switched · ∞'
+              : `Exercises ${safeExerciseIdx + 1}/${queueLength}`}
           </span>
           <ChevronUp
             className={`w-4 h-4 text-muted transition-transform duration-200 ${
@@ -105,7 +109,7 @@ export function WorkoutSlideControls({
         {menuOpen && (
           <div
             role="menu"
-            className="absolute bottom-full mb-2 z-40 w-[230px] rounded-2xl bg-surface border border-line-strong [box-shadow:var(--shadow-nav)] p-1.5 space-y-0.5"
+            className="absolute bottom-full mb-2 z-40 w-[236px] rounded-2xl bg-surface border border-line-strong [box-shadow:var(--shadow-nav)] p-1.5 space-y-0.5"
           >
             <button
               type="button"
@@ -118,11 +122,26 @@ export function WorkoutSlideControls({
             >
               <span className="flex items-center gap-2.5">
                 <Repeat className="w-4 h-4 text-accent" />
-                <span>Switch Exercise</span>
+                <span>Jump to Exercise</span>
               </span>
-              <span className="text-[12px] text-muted tabular-nums">
-                {safeExerciseIdx + 1}/{queueLength}
-              </span>
+              {queueLength > 0 && (
+                <span className="text-[12px] text-muted tabular-nums">
+                  {safeExerciseIdx + 1}/{queueLength}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenLibrary();
+              }}
+              className="w-full min-h-12 px-3 rounded-xl text-left text-[13px] font-medium text-ink flex items-center gap-2.5 hover:bg-elevated transition-colors"
+            >
+              <ArrowLeftRight className="w-4 h-4 text-secondary" />
+              <span>Switch Exercise</span>
             </button>
 
             {onOpenUnscheduled && (
@@ -137,7 +156,7 @@ export function WorkoutSlideControls({
               >
                 <span className="flex items-center gap-2.5">
                   <span className="w-4 h-4 text-accent font-bold flex items-center justify-center">+</span>
-                  <span>Add Exercise</span>
+                  <span>Log Set</span>
                 </span>
               </button>
             )}
@@ -153,25 +172,12 @@ export function WorkoutSlideControls({
               className="w-full min-h-12 px-3 rounded-xl text-left text-[13px] font-medium text-ink flex items-center justify-between hover:bg-elevated transition-colors"
             >
               <span className="flex items-center gap-2.5">
-                <ListChecks className="w-4 h-4 text-positive" />
+                <History className="w-4 h-4 text-positive" />
                 <span>Logged Sets</span>
               </span>
               <span className="text-[12px] text-muted tabular-nums">
                 {loggedCount}
               </span>
-            </button>
-
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setMenuOpen(false);
-                onOpenLibrary();
-              }}
-              className="w-full min-h-12 px-3 rounded-xl text-left text-[13px] font-medium text-ink flex items-center gap-2.5 hover:bg-elevated transition-colors"
-            >
-              <Layers className="w-4 h-4 text-muted" />
-              <span>Exercise Library</span>
             </button>
           </div>
         )}
