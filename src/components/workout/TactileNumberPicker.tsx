@@ -154,14 +154,11 @@ export function TactileNumberPicker({
     >
       <div className="flex items-center justify-between px-0.5 mb-2 min-h-[24px]">
         <span
-          className={`text-[12px] inline-flex items-center gap-1.5 ${
+          className={`text-[12px] ${
             isUpgraded ? 'font-semibold text-positive' : 'font-medium text-muted'
           }`}
         >
-          <span>{isWeight ? `Weight (${primaryUnit})` : 'Reps'}</span>
-          {isUpgraded && (
-            <Sparkles className="w-3.5 h-3.5 text-positive" aria-hidden="true" />
-          )}
+          {isWeight ? `Weight (${primaryUnit})` : 'Reps'}
         </span>
         {headerRight}
       </div>
@@ -191,9 +188,11 @@ export function TactileNumberPicker({
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 overflow-hidden"
             >
-              <Sparkles className="w-3 h-3 text-positive absolute left-[18%] bottom-1.5 animate-sparkle-up-1" />
-              <Sparkles className="w-2.5 h-2.5 text-positive absolute right-[20%] bottom-1 animate-sparkle-up-2" />
-              <Sparkles className="w-2.5 h-2.5 text-positive absolute left-[32%] bottom-2 animate-sparkle-up-3" />
+              <Sparkles className="w-2 h-2 text-positive/90 absolute left-[10%] bottom-1 animate-sparkle-up-1" />
+              <Sparkles className="w-1.5 h-1.5 text-positive/80 absolute left-[24%] bottom-2 animate-sparkle-up-4" />
+              <Sparkles className="w-2 h-2 text-positive/85 absolute left-[38%] bottom-0.5 animate-sparkle-up-3" />
+              <Sparkles className="w-1.5 h-1.5 text-positive/80 absolute right-[26%] bottom-1.5 animate-sparkle-up-5" />
+              <Sparkles className="w-2 h-2 text-positive/90 absolute right-[12%] bottom-1 animate-sparkle-up-2" />
             </div>
           )}
 
