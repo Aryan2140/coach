@@ -222,7 +222,6 @@ export function PhaseSetupModal({
       isOpen={isOpen}
       onClose={onClose}
       title="Nutrition Phase"
-      subtitle="Choose a preset or build a custom block"
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         {error && (

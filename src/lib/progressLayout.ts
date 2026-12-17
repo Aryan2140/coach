@@ -1,4 +1,9 @@
-export type ProgressChartId = 'strength' | 'correlation' | 'volume' | 'cardio';
+export type ProgressChartId =
+  | 'consistency'
+  | 'strength'
+  | 'correlation'
+  | 'volume'
+  | 'cardio';
 
 export interface ProgressChartMeta {
   id: ProgressChartId;
@@ -7,6 +12,11 @@ export interface ProgressChartMeta {
 }
 
 export const PROGRESS_CHARTS_META: Record<ProgressChartId, ProgressChartMeta> = {
+  consistency: {
+    id: 'consistency',
+    label: '4-Week Consistency',
+    description: '28-day workout, cardio & macro adherence grid',
+  },
   strength: {
     id: 'strength',
     label: 'Strength Progression',
@@ -30,6 +40,7 @@ export const PROGRESS_CHARTS_META: Record<ProgressChartId, ProgressChartMeta> = 
 };
 
 export const DEFAULT_PROGRESS_CHART_ORDER: ProgressChartId[] = [
+  'consistency',
   'strength',
   'correlation',
   'volume',
@@ -39,7 +50,6 @@ export const DEFAULT_PROGRESS_CHART_ORDER: ProgressChartId[] = [
 export interface ProgressLayoutPreferences {
   order: ProgressChartId[];
   expanded: Record<ProgressChartId, boolean>;
-  consistencyExpanded: boolean;
 }
 
 const VALID_CHART_IDS = new Set<ProgressChartId>(DEFAULT_PROGRESS_CHART_ORDER);
@@ -50,17 +60,17 @@ export function createDefaultProgressLayout(): ProgressLayoutPreferences {
   return {
     order: [...DEFAULT_PROGRESS_CHART_ORDER],
     expanded: {
+      consistency: true,
       strength: false,
       correlation: false,
       volume: false,
       cardio: false,
     },
-    consistencyExpanded: true,
   };
 }
 
 export function normalizeProgressLayout(
-  raw: Partial<ProgressLayoutPreferences> | null | undefined
+  raw: (Partial<ProgressLayoutPreferences> & { consistencyExpanded?: boolean }) | null | undefined
 ): ProgressLayoutPreferences {
   const defaults = createDefaultProgressLayout();
   if (!raw || typeof raw !== 'object') return defaults;
@@ -75,6 +85,11 @@ export function normalizeProgressLayout(
       }
     }
   }
+  // Ensure 'consistency' is inserted at the top if migrating from an older saved order
+  if (!seen.has('consistency')) {
+    seen.add('consistency');
+    order.unshift('consistency');
+  }
   for (const fallbackId of DEFAULT_PROGRESS_CHART_ORDER) {
     if (!seen.has(fallbackId)) {
       order.push(fallbackId);
@@ -82,18 +97,26 @@ export function normalizeProgressLayout(
   }
 
   const rawExpanded =
-    raw.expanded && typeof raw.expanded === 'object' ? raw.expanded : ({} as Record<string, unknown>);
+    raw.expanded && typeof raw.expanded === 'object'
+      ? (raw.expanded as Record<string, unknown>)
+      : ({} as Record<string, unknown>);
+
+  const consistencyExpanded =
+    typeof rawExpanded.consistency === 'boolean'
+      ? rawExpanded.consistency
+      : typeof raw.consistencyExpanded === 'boolean'
+      ? raw.consistencyExpanded
+      : true;
 
   return {
     order,
     expanded: {
+      consistency: consistencyExpanded,
       strength: Boolean(rawExpanded.strength),
       correlation: Boolean(rawExpanded.correlation),
       volume: Boolean(rawExpanded.volume),
       cardio: Boolean(rawExpanded.cardio),
     },
-    consistencyExpanded:
-      typeof raw.consistencyExpanded === 'boolean' ? raw.consistencyExpanded : true,
   };
 }
 
@@ -106,7 +129,9 @@ export function readProgressLayout(userId: string): ProgressLayoutPreferences {
   try {
     const raw = window.localStorage.getItem(getProgressLayoutStorageKey(userId));
     if (!raw) return createDefaultProgressLayout();
-    return normalizeProgressLayout(JSON.parse(raw) as Partial<ProgressLayoutPreferences>);
+    return normalizeProgressLayout(
+      JSON.parse(raw) as Partial<ProgressLayoutPreferences> & { consistencyExpanded?: boolean }
+    );
   } catch {
     return createDefaultProgressLayout();
   }

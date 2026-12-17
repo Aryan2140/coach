@@ -128,12 +128,12 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: '/favicon.ico?v=6', sizes: 'any' },
-      { url: '/icons/icon-192.png?v=6', sizes: '192x192', type: 'image/png' },
-      { url: '/icons/icon-512.png?v=6', sizes: '512x512', type: 'image/png' },
+      { url: '/favicon.ico?v=7', sizes: 'any' },
+      { url: '/icons/icon-192.png?v=7', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png?v=7', sizes: '512x512', type: 'image/png' },
     ],
-    shortcut: ['/favicon.ico?v=6'],
-    apple: [{ url: '/icons/apple-touch-icon.png?v=6', sizes: '180x180', type: 'image/png' }],
+    shortcut: ['/favicon.ico?v=7'],
+    apple: [{ url: '/icons/apple-touch-icon.png?v=7', sizes: '180x180', type: 'image/png' }],
   },
 };
 

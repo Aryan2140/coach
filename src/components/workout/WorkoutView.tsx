@@ -1250,7 +1250,6 @@ export function WorkoutView() {
         onClose={() => setLibraryOpen(false)}
         exercises={exercises}
         title={`Switch Exercise (${exercises.length})`}
-        subtitle="Pick any exercise to train with ∞ sets"
         badgeByExerciseId={switchExerciseBadges}
         selectedExerciseId={switchedExerciseId}
         onSelectExercise={handleSwitchToExercise}

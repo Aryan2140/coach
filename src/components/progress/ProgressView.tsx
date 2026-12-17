@@ -99,14 +99,6 @@ export function ProgressView() {
     setLayout(writeProgressLayout(userId, next));
   };
 
-  const toggleConsistency = () => {
-    const next: ProgressLayoutPreferences = {
-      ...layout,
-      consistencyExpanded: !layout.consistencyExpanded,
-    };
-    setLayout(writeProgressLayout(userId, next));
-  };
-
   useEffect(() => {
     void ensureExtendedHistoryLoaded();
   }, [ensureExtendedHistoryLoaded]);
@@ -427,6 +419,100 @@ export function ProgressView() {
 
   const renderChartSection = (chartId: ProgressChartId) => {
     const isExpanded = Boolean(layout.expanded[chartId]);
+
+    if (chartId === 'consistency') {
+      return (
+        <section
+          key="consistency"
+          className="rounded-2xl bg-surface border border-line overflow-hidden"
+        >
+          <button
+            type="button"
+            aria-expanded={isExpanded}
+            onClick={() => toggleChart('consistency')}
+            className="w-full h-12 px-4 flex items-center justify-between text-left hover:bg-control/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+          >
+            <span className="inline-flex items-center gap-2">
+              <CalendarDays className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+              <span className="text-[14px] font-semibold text-ink">
+                4-Week Consistency
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-2 text-[12px] text-muted tabular-nums">
+              <span>{activeConsistencyDays}/28 active</span>
+              {isExpanded ? (
+                <ChevronUp className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-4 h-4" aria-hidden="true" />
+              )}
+            </span>
+          </button>
+
+          {isExpanded && (
+            <div className="px-4 pb-4 pt-3 border-t border-line space-y-3">
+              <div className="grid grid-cols-7 gap-1.5">
+                {consistencyDays.map((day) => {
+                  const score =
+                    (day.hasWorkout ? 1 : 0) +
+                    (day.hasCardio ? 1 : 0) +
+                    (day.hitMacros ? 1 : 0);
+                  return (
+                    <div
+                      key={day.dateIso}
+                      title={`${day.dateIso}: ${[
+                        day.hasWorkout ? 'Workout' : null,
+                        day.hasCardio ? 'Cardio' : null,
+                        day.hitMacros ? 'Macros' : null,
+                      ]
+                        .filter(Boolean)
+                        .join(', ') || 'Rest'}`}
+                      className={`aspect-square rounded-lg border flex flex-col items-center justify-center gap-0.5 ${
+                        score === 0
+                          ? 'bg-control border-line'
+                          : 'bg-surface border-line-strong'
+                      }`}
+                    >
+                      <div className="flex items-center gap-0.5">
+                        {day.hasWorkout && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-accent" />
+                        )}
+                        {day.hasCardio && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--tone-slate)]" />
+                        )}
+                        {day.hitMacros && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--tone-ochre)]" />
+                        )}
+                        {score === 0 && (
+                          <span className="w-1 h-1 rounded-full bg-line-strong" />
+                        )}
+                      </div>
+                      <span className="text-[10px] text-muted tabular-nums">
+                        {day.dateIso.slice(8)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-accent inline-block" />
+                  Workout
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[var(--tone-slate)] inline-block" />
+                  Cardio
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[var(--tone-ochre)] inline-block" />
+                  Macros met
+                </span>
+              </div>
+            </div>
+          )}
+        </section>
+      );
+    }
 
     if (chartId === 'strength') {
       return (
@@ -1184,94 +1270,6 @@ export function ProgressView() {
       }
     >
       <div className="space-y-3">
-        {/* Pinned Top View: 4-Week Consistency Grid */}
-        <section className="rounded-2xl bg-surface border border-line overflow-hidden">
-          <button
-            type="button"
-            aria-expanded={layout.consistencyExpanded}
-            onClick={toggleConsistency}
-            className="w-full h-12 px-4 flex items-center justify-between text-left hover:bg-control/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
-          >
-            <span className="inline-flex items-center gap-2">
-              <CalendarDays className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-              <span className="text-[14px] font-semibold text-ink">
-                4-Week Consistency
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-2 text-[12px] text-muted tabular-nums">
-              <span>{activeConsistencyDays}/28 active</span>
-              {layout.consistencyExpanded ? (
-                <ChevronUp className="w-4 h-4" aria-hidden="true" />
-              ) : (
-                <ChevronDown className="w-4 h-4" aria-hidden="true" />
-              )}
-            </span>
-          </button>
-
-          {layout.consistencyExpanded && (
-            <div className="px-4 pb-4 pt-3 border-t border-line space-y-3">
-              <div className="grid grid-cols-7 gap-1.5">
-                {consistencyDays.map((day) => {
-                  const score =
-                    (day.hasWorkout ? 1 : 0) +
-                    (day.hasCardio ? 1 : 0) +
-                    (day.hitMacros ? 1 : 0);
-                  return (
-                    <div
-                      key={day.dateIso}
-                      title={`${day.dateIso}: ${[
-                        day.hasWorkout ? 'Workout' : null,
-                        day.hasCardio ? 'Cardio' : null,
-                        day.hitMacros ? 'Macros' : null,
-                      ]
-                        .filter(Boolean)
-                        .join(', ') || 'Rest'}`}
-                      className={`aspect-square rounded-lg border flex flex-col items-center justify-center gap-0.5 ${
-                        score === 0
-                          ? 'bg-control border-line'
-                          : 'bg-surface border-line-strong'
-                      }`}
-                    >
-                      <div className="flex items-center gap-0.5">
-                        {day.hasWorkout && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-accent" />
-                        )}
-                        {day.hasCardio && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--tone-slate)]" />
-                        )}
-                        {day.hitMacros && (
-                          <span className="w-1.5 h-1.5 rounded-full bg-[var(--tone-ochre)]" />
-                        )}
-                        {score === 0 && (
-                          <span className="w-1 h-1 rounded-full bg-line-strong" />
-                        )}
-                      </div>
-                      <span className="text-[10px] text-muted tabular-nums">
-                        {day.dateIso.slice(8)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-accent inline-block" />
-                  Workout
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[var(--tone-slate)] inline-block" />
-                  Cardio
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[var(--tone-ochre)] inline-block" />
-                  Macros met
-                </span>
-              </div>
-            </div>
-          )}
-        </section>
-
         {/* Global Timeframe Selector */}
         <div
           role="tablist"
@@ -1299,7 +1297,7 @@ export function ProgressView() {
           })}
         </div>
 
-        {/* User-Ordered, Minimised-by-Default Progression Charts */}
+        {/* User-Ordered Progression & Consistency Cards */}
         {layout.order.map((chartId) => renderChartSection(chartId))}
       </div>
 
@@ -1308,7 +1306,6 @@ export function ProgressView() {
         onClose={() => setExerciseSearchOpen(false)}
         exercises={sortedExercisesForPicker}
         title="Select Exercise"
-        subtitle="Tap an exercise to view its strength progression"
         badgeByExerciseId={sessionBadgeByExerciseId}
         selectedExerciseId={effectiveExerciseId}
         onSelectExercise={(ex) => {

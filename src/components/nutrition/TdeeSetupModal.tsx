@@ -156,7 +156,6 @@ export function TdeeSetupModal({
       isOpen={isOpen}
       onClose={onClose}
       title="Set Up Your Macros"
-      subtitle="Science-based Katch-McArdle TDEE estimator"
       icon={<Calculator className="w-4 h-4 text-accent shrink-0" />}
       maxWidthClass="max-w-lg"
     >

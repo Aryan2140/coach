@@ -58,15 +58,10 @@ export function ProgressPreferencesSection() {
 
   return (
     <section className="rounded-2xl bg-surface border border-line p-4 space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-[14px] font-semibold text-ink">
-            Progress Charts Layout
-          </h2>
-          <p className="text-[12px] text-muted mt-0.5">
-            Drag or use arrows to reorder progression charts. 4-Week Consistency stays pinned at the top.
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[14px] font-semibold text-ink">
+          Progress Charts Layout
+        </h2>
         <button
           type="button"
           onClick={handleReset}

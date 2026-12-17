@@ -245,7 +245,6 @@ export function QuickUnscheduledExerciseSheet({
       isOpen={isOpen}
       onClose={onClose}
       title="Log Set"
-      subtitle="Recorded offline-first · Syncs automatically"
       icon={<Dumbbell className="w-4 h-4 text-accent" />}
       bodyClassName="flex-1 overflow-y-auto p-4 space-y-3"
     >

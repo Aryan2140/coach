@@ -105,7 +105,6 @@ export function SettingsView() {
   return (
     <AppShell
       title="Settings"
-      subtitle="Preferences"
       rightSlot={
         isSaving ? (
           <span className="text-[12px] font-medium text-accent">

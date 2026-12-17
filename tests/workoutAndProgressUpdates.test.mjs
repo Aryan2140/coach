@@ -309,25 +309,47 @@ test('buildExerciseListItems marks completed/partial/missed and interleaves unsc
   );
 });
 
-test('progressLayout defaults all progression charts to minimised and supports reordering', () => {
+test('progressLayout defaults consistency to top & open, progression charts to minimised, and supports reordering', () => {
   const def = createDefaultProgressLayout();
-  assert.equal(def.consistencyExpanded, true);
   assert.deepEqual(def.expanded, {
+    consistency: true,
     strength: false,
     correlation: false,
     volume: false,
     cardio: false,
   });
-  assert.deepEqual(def.order, ['strength', 'correlation', 'volume', 'cardio']);
+  assert.deepEqual(def.order, [
+    'consistency',
+    'strength',
+    'correlation',
+    'volume',
+    'cardio',
+  ]);
 
-  const reordered = moveProgressChart(def.order, 3, -1);
-  assert.deepEqual(reordered, ['strength', 'correlation', 'cardio', 'volume']);
+  // Moving consistency down
+  const movedConsistency = moveProgressChart(def.order, 0, 1);
+  assert.deepEqual(movedConsistency, [
+    'strength',
+    'consistency',
+    'correlation',
+    'volume',
+    'cardio',
+  ]);
 
+  // Migrating legacy saved order without consistency puts consistency at top and respects consistencyExpanded
   const normalized = normalizeProgressLayout({
     order: ['cardio', 'cardio', 'strength'],
     expanded: { strength: true, cardio: false, correlation: false, volume: false },
+    consistencyExpanded: false,
   });
-  assert.deepEqual(normalized.order, ['cardio', 'strength', 'correlation', 'volume']);
+  assert.deepEqual(normalized.order, [
+    'consistency',
+    'cardio',
+    'strength',
+    'correlation',
+    'volume',
+  ]);
+  assert.equal(normalized.expanded.consistency, false);
   assert.equal(normalized.expanded.strength, true);
   assert.equal(normalized.expanded.volume, false);
 });

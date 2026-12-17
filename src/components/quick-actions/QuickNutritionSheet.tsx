@@ -1044,7 +1044,6 @@ export function QuickNutritionSheet({
       isOpen={isOpen}
       onClose={onClose}
       title="Log Macros"
-      subtitle={`Today · ${getTodayIsoDate()}`}
       icon={<Flame className="w-4 h-4 text-danger" />}
       bodyClassName="flex-1 overflow-y-auto p-4 space-y-4"
     >
