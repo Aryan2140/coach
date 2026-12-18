@@ -1,9 +1,22 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { ChevronUp, Minus, Plus } from 'lucide-react';
+import { Minus, Plus } from 'lucide-react';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { kgToLbs, lbsToKg } from '@/lib/units';
+
+function FourPointSparkle({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M12 0C12.7 8.4 15.6 11.3 24 12C15.6 12.7 12.7 15.6 12 24C11.3 15.6 8.4 12.7 0 12C8.4 11.3 11.3 8.4 12 0Z" />
+    </svg>
+  );
+}
 
 interface TactileNumberPickerProps {
   mode: 'weight' | 'reps';
@@ -11,7 +24,7 @@ interface TactileNumberPickerProps {
   value: number;
   /** Step in base kg when mode === 'weight' */
   stepKg?: number;
-  /** Highlights this picker in bright theme positive color with subtle upward chevrons when progression bumped it up */
+  /** Highlights this picker in bright theme positive color with shiny 4-point sparkles moving upwards */
   isUpgraded?: boolean;
   headerRight?: React.ReactNode;
   onChange: (nextBaseValue: number) => void;
@@ -188,26 +201,16 @@ export function TactileNumberPicker({
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 overflow-hidden"
             >
-              <ChevronUp
-                strokeWidth={2.75}
-                className="w-2.5 h-2.5 text-positive/85 absolute left-[10%] bottom-1 animate-sparkle-up-1"
-              />
-              <ChevronUp
-                strokeWidth={2.75}
-                className="w-2 h-2 text-positive/75 absolute left-[24%] bottom-2 animate-sparkle-up-4"
-              />
-              <ChevronUp
-                strokeWidth={2.75}
-                className="w-2.5 h-2.5 text-positive/80 absolute left-[38%] bottom-0.5 animate-sparkle-up-3"
-              />
-              <ChevronUp
-                strokeWidth={2.75}
-                className="w-2 h-2 text-positive/75 absolute right-[26%] bottom-1.5 animate-sparkle-up-5"
-              />
-              <ChevronUp
-                strokeWidth={2.75}
-                className="w-2.5 h-2.5 text-positive/85 absolute right-[12%] bottom-1 animate-sparkle-up-2"
-              />
+              <FourPointSparkle className="w-2.5 h-2.5 text-positive absolute left-[6%] -bottom-1 animate-sparkle-up-1" />
+              <FourPointSparkle className="w-2 h-2 text-positive/90 absolute left-[15%] -bottom-1 animate-sparkle-up-7" />
+              <FourPointSparkle className="w-3 h-3 text-positive absolute left-[24%] -bottom-1 animate-sparkle-up-4" />
+              <FourPointSparkle className="w-2 h-2 text-positive/85 absolute left-[34%] -bottom-1 animate-sparkle-up-3" />
+              <FourPointSparkle className="w-2.5 h-2.5 text-positive/95 absolute left-[45%] -bottom-1 animate-sparkle-up-9" />
+              <FourPointSparkle className="w-2 h-2 text-positive/85 absolute left-[56%] -bottom-1 animate-sparkle-up-5" />
+              <FourPointSparkle className="w-3 h-3 text-positive absolute left-[67%] -bottom-1 animate-sparkle-up-8" />
+              <FourPointSparkle className="w-2 h-2 text-positive/90 absolute left-[77%] -bottom-1 animate-sparkle-up-2" />
+              <FourPointSparkle className="w-2.5 h-2.5 text-positive absolute left-[86%] -bottom-1 animate-sparkle-up-6" />
+              <FourPointSparkle className="w-2 h-2 text-positive/95 absolute left-[93%] -bottom-1 animate-sparkle-up-10" />
             </div>
           )}
 

@@ -190,6 +190,7 @@ export function HomeView() {
       splitName: targetSplit.name,
       plan: targetSplit.progression_plan ?? null,
       exercises: items,
+      currentDateIso: todayIso,
     });
     return generateDailyPriorityGoal(items, preferences, {
       splitId: targetSplit.id,

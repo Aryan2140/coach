@@ -386,6 +386,7 @@ export function WorkoutView() {
       splitName: activeSplit.name,
       plan: activeSplit.progression_plan ?? null,
       exercises: exerciseInputs,
+      currentDateIso: todayIso,
     });
   }, [
     activeQueue,
@@ -445,6 +446,7 @@ export function WorkoutView() {
       {
         isTargeted: true,
         todayLoggedSets,
+        currentDateIso: todayIso,
       }
     );
   }, [

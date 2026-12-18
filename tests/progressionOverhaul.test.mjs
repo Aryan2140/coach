@@ -576,3 +576,165 @@ test('generateDailyPriorityGoal aligns Today Focus with the split active wave an
   assert.match(goal.headline, /50 kg x 7/);
   assert.equal(goal.headline.includes('—'), false);
 });
+
+test('modern hypertrophy: near-ceiling dual straight sets (8, 7 in 6-8) and overshoot (9, 7) step up weight on both sets', () => {
+  const cfg2 = {
+    exerciseId: 'incline-press',
+    exerciseName: 'Incline Press',
+    targetSets: 2,
+    repMin: 6,
+    repMax: 8,
+    weightStepKg: 2.5,
+  };
+
+  // Set 1 = 8 (repMax) and Set 2 = 7 (repMax - 1) on same 60kg -> step up BOTH sets to 62.5kg x 6
+  const nearTop = calculateNextSessionTarget(cfg2, [
+    {
+      workoutLogId: 'w1',
+      startedAt: '2026-12-10T10:00:00Z',
+      sets: [
+        { setNumber: 1, weightKg: 60, reps: 8, isEstimated: false },
+        { setNumber: 2, weightKg: 60, reps: 7, isEstimated: false },
+      ],
+    },
+  ]);
+  assert.equal(nearTop.action, 'increase_weight');
+  assert.deepEqual(nearTop.targetWeightsPerSet, [62.5, 62.5]);
+  assert.deepEqual(nearTop.targetRepsPerSet, [6, 6]);
+
+  // 3 straight sets with overshoot on Set 1 (9 in 6-8) and 7, 7 on Sets 2-3 -> step up all sets
+  const overshoot3 = calculateNextSessionTarget(
+    { ...cfg2, targetSets: 3 },
+    [
+      {
+        workoutLogId: 'w1',
+        startedAt: '2026-12-10T10:00:00Z',
+        sets: [
+          { setNumber: 1, weightKg: 60, reps: 9, isEstimated: false },
+          { setNumber: 2, weightKg: 60, reps: 7, isEstimated: false },
+          { setNumber: 3, weightKg: 60, reps: 7, isEstimated: false },
+        ],
+      },
+    ]
+  );
+  assert.equal(overshoot3.action, 'increase_weight');
+  assert.deepEqual(overshoot3.targetWeightsPerSet, [62.5, 62.5, 62.5]);
+  assert.deepEqual(overshoot3.targetRepsPerSet, [6, 6, 6]);
+});
+
+test('modern hypertrophy: severely under-range set (4 reps in 6-8) auto-regulates load down 1 step', () => {
+  const cfg = {
+    exerciseId: 'bench',
+    exerciseName: 'Bench Press',
+    targetSets: 2,
+    repMin: 6,
+    repMax: 8,
+    weightStepKg: 2.5,
+  };
+  const res = calculateNextSessionTarget(cfg, [
+    {
+      workoutLogId: 'w1',
+      startedAt: '2026-12-10T10:00:00Z',
+      sets: [
+        { setNumber: 1, weightKg: 80, reps: 6, isEstimated: false },
+        { setNumber: 2, weightKg: 80, reps: 4, isEstimated: false },
+      ],
+    },
+  ]);
+  // Set 1 is in range and targeted for +1 rep (6 -> 7); Set 2 fell 2 below repMin -> trims 1 step to 77.5 x 6
+  assert.equal(res.setTargets[0].targetWeightKg, 80);
+  assert.equal(res.setTargets[0].targetReps, 7);
+  assert.equal(res.setTargets[1].action, 'rescale');
+  assert.equal(res.setTargets[1].targetWeightKg, 77.5);
+  assert.equal(res.setTargets[1].targetReps, 6);
+});
+
+test('modern hypertrophy: detraining layoff guard holds after 14+ days and re-acclimates (-10%) after 28+ days', () => {
+  const cfg = {
+    exerciseId: 'squat',
+    exerciseName: 'Hack Squat',
+    targetSets: 2,
+    repMin: 6,
+    repMax: 8,
+    weightStepKg: 2.5,
+  };
+  const history = [
+    {
+      workoutLogId: 'w1',
+      startedAt: '2026-11-20T10:00:00Z',
+      sets: [
+        { setNumber: 1, weightKg: 100, reps: 8, isEstimated: false },
+        { setNumber: 2, weightKg: 100, reps: 8, isEstimated: false },
+      ],
+    },
+  ];
+
+  // 16 days later -> welcome-back hold (no PR jump on day 1 back)
+  const holdBack = calculateNextSessionTarget(cfg, history, {
+    currentDateIso: '2026-12-06',
+  });
+  assert.equal(holdBack.action, 'maintain');
+  assert.equal(holdBack.isExerciseTargeted, false);
+  assert.deepEqual(holdBack.targetWeightsPerSet, [100, 100]);
+
+  // 30 days later -> -10% re-acclimation deload to 90kg x 6
+  const reacclimate = calculateNextSessionTarget(cfg, history, {
+    currentDateIso: '2026-12-20',
+  });
+  assert.equal(reacclimate.action, 'deload');
+  assert.deepEqual(reacclimate.targetWeightsPerSet, [90, 90]);
+  assert.deepEqual(reacclimate.targetRepsPerSet, [6, 6]);
+});
+
+test('modern hypertrophy: SFR cooldown gives low-fatigue isolations a 1-session cooldown vs 2-session for compounds', () => {
+  const flat = [
+    { setNumber: 1, weightKg: 15, reps: 10, isEstimated: false },
+    { setNumber: 2, weightKg: 15, reps: 10, isEstimated: false },
+  ];
+  const evalIso = evaluateSplitProgression({
+    splitId: 'sp-iso',
+    splitName: 'Arms',
+    exercises: [
+      {
+        config: {
+          exerciseId: 'ex-curl',
+          exerciseName: 'Cable Curl',
+          targetSets: 2,
+          repMin: 10,
+          repMax: 15,
+          weightStepKg: 1,
+        },
+        primaryMuscle: 'Biceps',
+        equipment: 'Cable',
+        movementPattern: 'Isolation',
+        sortOrder: 0,
+        sessions: [
+          { workoutLogId: 'w1', startedAt: '2026-12-04T10:00:00Z', sets: flat },
+          { workoutLogId: 'w0', startedAt: '2026-12-01T10:00:00Z', sets: flat },
+        ],
+      },
+      {
+        config: {
+          exerciseId: 'ex-pushdown',
+          exerciseName: 'Tricep Pushdown',
+          targetSets: 2,
+          repMin: 10,
+          repMax: 15,
+          weightStepKg: 1,
+        },
+        primaryMuscle: 'Triceps',
+        equipment: 'Cable',
+        movementPattern: 'Isolation',
+        sortOrder: 1,
+        sessions: [
+          { workoutLogId: 'w1', startedAt: '2026-12-04T10:00:00Z', sets: flat },
+          { workoutLogId: 'w0', startedAt: '2026-12-01T10:00:00Z', sets: flat },
+        ],
+      },
+    ],
+  });
+
+  // Low-fatigue Cable Curl missed Wave 0 -> 1-session cooldown (faster recovery than heavy compounds)
+  assert.equal(evalIso.targetsByExerciseId['ex-curl'].action, 'cooldown');
+  assert.equal(evalIso.targetsByExerciseId['ex-curl'].cooldownRemainingSessions, 1);
+});

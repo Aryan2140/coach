@@ -1,7 +1,19 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Edit3, History, Layers, Plus, RotateCcw, Share2, Trash2, Upload } from 'lucide-react';
+import {
+  CheckCircle2,
+  Edit3,
+  History,
+  Layers,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Share2,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { AllLoggedSetsModal } from '@/components/settings/AllLoggedSetsModal';
@@ -10,8 +22,9 @@ import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
 import { accentColorVar } from '@/lib/accentColors';
 import { hasAnyDefaultSplits } from '@/lib/defaultProgramMeta';
 import { formatRecurrenceSummary } from '@/lib/schedule';
+import { computeSplitPlanHash } from '@/lib/splitProgressionPlanner';
 import { createClient } from '@/lib/supabase/client';
-import type { Split, SplitExercise } from '@/types/database';
+import type { Split, SplitExercise, SplitProgressionPlan } from '@/types/database';
 
 export function SplitsListSection({
   splits,
@@ -30,13 +43,46 @@ export function SplitsListSection({
   onExportSplit: (split: Split) => void;
   onDeletedSplit: (splitId: string) => void;
 }) {
-  const { userId, exercises, addSplitsBatch, removeSplitsBatch } = useAppData();
+  const { userId, exercises, upsertSplit, addSplitsBatch, removeSplitsBatch } = useAppData();
   const { updatePreferences } = usePreferences();
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmDefaultsStep, setConfirmDefaultsStep] = useState(false);
   const [defaultsBusy, setDefaultsBusy] = useState(false);
   const [defaultsError, setDefaultsError] = useState<string | null>(null);
   const [allLoggedOpen, setAllLoggedOpen] = useState(false);
+  const [planningSplitIds, setPlanningSplitIds] = useState<Record<string, boolean>>({});
+
+  const handlePlanSplit = async (split: Split, force = false) => {
+    if (planningSplitIds[split.id]) return;
+    setPlanningSplitIds((prev) => ({ ...prev, [split.id]: true }));
+    try {
+      const res = await fetch('/api/plan-split-progression', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ splitId: split.id, force }),
+      });
+      if (!res.ok) return;
+      const json = (await res.json()) as {
+        plan?: SplitProgressionPlan;
+        planHash?: string;
+      };
+      if (json.plan && json.planHash) {
+        upsertSplit({
+          ...split,
+          progression_plan: json.plan,
+          progression_plan_hash: json.planHash,
+        });
+      }
+    } catch {
+      // Non-fatal
+    } finally {
+      setPlanningSplitIds((prev) => {
+        const next = { ...prev };
+        delete next[split.id];
+        return next;
+      });
+    }
+  };
 
   const hasDefaults = hasAnyDefaultSplits(splits);
 
@@ -233,8 +279,35 @@ export function SplitsListSection({
         <div className="space-y-2.5">
           {splits.map((s) => {
             const rows = splitExercises.filter((se) => se.split_id === s.id);
-            const activeCount = rows.filter((r) => r.is_active).length;
+            const activeRows = rows.filter((r) => r.is_active);
+            const activeCount = activeRows.length;
             const archivedCount = rows.length - activeCount;
+
+            const expectedHash =
+              activeCount > 0
+                ? computeSplitPlanHash(
+                    activeRows.map((se) => ({
+                      exerciseId: se.exercise_id,
+                      sortOrder: se.sort_order,
+                      targetSets: se.target_sets,
+                      repMin: se.rep_min,
+                      repMax: se.rep_max,
+                      weightStepKg: Number(se.weight_step_kg) || 2.5,
+                    }))
+                  )
+                : null;
+
+            const isPlanning = Boolean(planningSplitIds[s.id]);
+            const hasCurrentPlan = Boolean(
+              expectedHash &&
+                s.progression_plan &&
+                s.progression_plan_hash === expectedHash
+            );
+            const isGeminiPlan =
+              hasCurrentPlan && s.progression_plan?.source === 'gemini';
+            const waveCount = hasCurrentPlan
+              ? s.progression_plan?.waves.length ?? 0
+              : 0;
 
             return (
               <div
@@ -243,7 +316,7 @@ export function SplitsListSection({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: accentColorVar(s.accent_color) }}
@@ -255,6 +328,52 @@ export function SplitsListSection({
                         <span className="px-2 py-0.5 rounded bg-accent-tint text-positive text-[11px] font-medium">
                           Short
                         </span>
+                      )}
+                      {activeCount > 0 && (
+                        <button
+                          type="button"
+                          disabled={isPlanning}
+                          onClick={() => void handlePlanSplit(s, hasCurrentPlan)}
+                          title={
+                            s.progression_plan?.strategySummary ??
+                            'Generate AI progression plan for this split'
+                          }
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-medium transition-colors disabled:opacity-70 ${
+                            isPlanning
+                              ? 'bg-surface border-accent/40 text-accent animate-pulse'
+                              : isGeminiPlan
+                                ? 'bg-accent-tint border-accent/35 text-positive'
+                                : hasCurrentPlan
+                                  ? 'bg-surface border-line-strong text-muted hover:text-ink'
+                                  : 'bg-surface border-line text-muted hover:border-accent/50 hover:text-ink'
+                          }`}
+                        >
+                          {isPlanning ? (
+                            <>
+                              <RefreshCw className="w-3 h-3 animate-spin" />
+                              <span>Planning…</span>
+                            </>
+                          ) : isGeminiPlan ? (
+                            <>
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>
+                                AI Plan{waveCount > 0 ? ` · ${waveCount}w` : ''}
+                              </span>
+                            </>
+                          ) : hasCurrentPlan ? (
+                            <>
+                              <Sparkles className="w-3 h-3" />
+                              <span>
+                                Auto Plan{waveCount > 0 ? ` · ${waveCount}w` : ''}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles className="w-3 h-3" />
+                              <span>Plan Pending</span>
+                            </>
+                          )}
+                        </button>
                       )}
                     </div>
                     <div className="text-[12px] text-muted mt-1 tabular-nums">
@@ -272,6 +391,16 @@ export function SplitsListSection({
                         icon: <Edit3 className="w-4 h-4" />,
                         onSelect: () => onEditSplit(s),
                       },
+                      ...(activeCount > 0
+                        ? [
+                            {
+                              id: 'replan',
+                              label: isPlanning ? 'Planning…' : 'Refresh AI Plan',
+                              icon: <Sparkles className="w-4 h-4 text-accent" />,
+                              onSelect: () => void handlePlanSplit(s, true),
+                            },
+                          ]
+                        : []),
                       {
                         id: 'export',
                         label: 'Export JSON',

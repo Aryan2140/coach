@@ -93,6 +93,8 @@ export interface CalculateTargetOptions {
   todayLoggedSets?: LoggedSetInput[];
   /** Consecutive missed targeted attempts tracked by split-level wave simulation. */
   missedAttemptCount?: number;
+  /** Current local YYYY-MM-DD date; enables science-based detraining/layoff guards (14d+ hold, 28d+ re-acclimation). */
+  currentDateIso?: string;
 }
 
 interface AlignedSetSlot {
@@ -100,6 +102,18 @@ interface AlignedSetSlot {
   weightKg: number;
   reps: number;
   isEstimated: boolean;
+}
+
+function daysSinceTimestamp(isoTimestamp: string, currentDateIso?: string): number | null {
+  if (!currentDateIso) return null;
+  const lastMs = new Date(isoTimestamp).getTime();
+  const [y, m, d] = currentDateIso.split('-').map((n) => Number.parseInt(n, 10));
+  if (!Number.isFinite(lastMs) || !Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) {
+    return null;
+  }
+  const nowMs = Date.UTC(y, m - 1, d, 12, 0, 0);
+  const diffDays = Math.floor((nowMs - lastMs) / 86_400_000);
+  return diffDays >= 0 ? diffDays : 0;
 }
 
 function roundWeight(value: number): number {
@@ -580,6 +594,88 @@ export function calculateNextSessionTarget(
     };
   }
 
+  // 3b. Science-based detraining / layoff guard (when currentDateIso is supplied)
+  const layoffDays = daysSinceTimestamp(reference.startedAt, options.currentDateIso);
+  if (layoffDays !== null && layoffDays >= 28) {
+    const setTargets: SetProgressionTarget[] = Array.from({ length: targetSets }, (_, idx) => {
+      const prevW = prevWeightsPerSet[idx];
+      const reacclimateW =
+        prevW !== null && prevW > 0 ? roundToStep(prevW * 0.9, stepKg) : prevW;
+      return {
+        setIndex: idx,
+        targetWeightKg: reacclimateW,
+        previousWeightKg: prevW,
+        targetReps: repMin,
+        previousReps: hasPrevForSlot[idx] ? prevRepsPerSet[idx] : 0,
+        hasPreviousSet: hasPrevForSlot[idx],
+        action: 'deload',
+        isTargetedSet: false,
+        reason: 'Re-acclimate at -10% load after a 4+ week break.',
+      };
+    });
+    const primaryW = setTargets[0]?.targetWeightKg ?? null;
+    return {
+      exerciseId: config.exerciseId,
+      exerciseName: config.exerciseName,
+      action: 'deload',
+      targetWeightKg: primaryW,
+      previousWeightKg: prevWeightsPerSet[0] ?? null,
+      targetWeightsPerSet: setTargets.map((s) => s.targetWeightKg),
+      previousWeightsPerSet: prevWeightsPerSet,
+      targetRepsPerSet: setTargets.map((s) => s.targetReps),
+      previousRepsPerSet: setTargets.map((s) => s.previousReps),
+      setTargets,
+      targetedSetIndices: [],
+      isExerciseTargeted: false,
+      cooldownRemainingSessions: 0,
+      sessionImprovementAchieved: false,
+      isCloseToJump: false,
+      repsRemainingToJump: targetSets * Math.max(0, repMax - repMin),
+      isStalled: false,
+      stalledSessionsCount: 0,
+      lastCleanSessionAt: reference.startedAt,
+      rationale: `Re-acclimate after a ${layoffDays}-day break (-10% load to limit DOMS).`,
+    };
+  }
+
+  if (layoffDays !== null && layoffDays >= 14) {
+    const setTargets: SetProgressionTarget[] = Array.from({ length: targetSets }, (_, idx) => ({
+      setIndex: idx,
+      targetWeightKg: prevWeightsPerSet[idx],
+      previousWeightKg: prevWeightsPerSet[idx],
+      targetReps: prevRepsPerSet[idx],
+      previousReps: hasPrevForSlot[idx] ? prevRepsPerSet[idx] : 0,
+      hasPreviousSet: hasPrevForSlot[idx],
+      action: 'maintain',
+      isTargetedSet: false,
+      reason: 'Welcome back. Match prior sets cleanly before pushing.',
+    }));
+    return {
+      exerciseId: config.exerciseId,
+      exerciseName: config.exerciseName,
+      action: 'maintain',
+      targetWeightKg: prevWeightsPerSet[0] ?? null,
+      previousWeightKg: prevWeightsPerSet[0] ?? null,
+      targetWeightsPerSet: prevWeightsPerSet,
+      previousWeightsPerSet: prevWeightsPerSet,
+      targetRepsPerSet: [...prevRepsPerSet],
+      previousRepsPerSet: setTargets.map((s) => s.previousReps),
+      setTargets,
+      targetedSetIndices: [],
+      isExerciseTargeted: false,
+      cooldownRemainingSessions: 0,
+      sessionImprovementAchieved: false,
+      isCloseToJump: false,
+      repsRemainingToJump: Array.from({ length: targetSets }, (_, idx) =>
+        hasPrevForSlot[idx] ? Math.max(0, repMax - prevRepsPerSet[idx]) : Math.max(0, repMax - repMin)
+      ).reduce((sum, r) => sum + r, 0),
+      isStalled: false,
+      stalledSessionsCount: 0,
+      lastCleanSessionAt: reference.startedAt,
+      rationale: `Welcome back after ${layoffDays} days. Match prior sets cleanly before pushing.`,
+    };
+  }
+
   // Compute stall metrics (split-aware missed attempts when provided, otherwise standalone plateau counter)
   const standaloneStallCount = countStandaloneConsecutiveStalls(
     cleanSessions,
@@ -655,6 +751,24 @@ export function calculateNextSessionTarget(
   const allSlotsPresentAndAtMax =
     hasPrevForSlot.every(Boolean) &&
     prevRepsPerSet.every((r) => r >= repMax);
+
+  // Modern low-volume hypertrophy rule:
+  // - If doing 2 straight working sets and Set 1 hit repMax while Set 2 hit repMax - 1 (e.g. 8, 7 in 6-8),
+  //   both sets are at/near ceiling so step up weight on BOTH sets rather than waiting an extra week for 1 rep.
+  // - Or on any set count, if Set 1 overshot repMax (> repMax) and every other set is >= repMax - 1, step up all sets.
+  const nearCeilingDualSetJump =
+    !mixedWeights &&
+    hasPrevForSlot.every(Boolean) &&
+    targetSets === 2 &&
+    repMax - repMin >= 2 &&
+    prevRepsPerSet[0] >= repMax &&
+    prevRepsPerSet[1] >= repMax - 1;
+
+  const overshootAllSetsJump =
+    !mixedWeights &&
+    hasPrevForSlot.every(Boolean) &&
+    prevRepsPerSet[0] > repMax &&
+    prevRepsPerSet.every((r) => r >= repMax - 1);
 
   // 5. Cooldown after a missed targeted attempt: hold steady, do not push
   if (cooldownRemainingSessions > 0) {
@@ -734,10 +848,16 @@ export function calculateNextSessionTarget(
     };
   }
 
-  // 7. TARGETED EXERCISE: Straight-set full mastery -> step up load across all sets
-  if (!mixedWeights && allSlotsPresentAndAtMax) {
+  // 7. TARGETED EXERCISE: Straight-set full mastery, dual-set near-ceiling dominance, or overshoot -> step up load across all sets
+  if (!mixedWeights && (allSlotsPresentAndAtMax || nearCeilingDualSetJump || overshootAllSetsJump)) {
     const baseWeight = prevWeightsPerSet[0] ?? 0;
     const nextWeight = roundWeight(baseWeight + stepKg);
+    const jumpReason = allSlotsPresentAndAtMax
+      ? `All ${targetSets} sets hit ${repMax} reps. Step up load and reset to ${repMin}.`
+      : overshootAllSetsJump
+      ? `Overshot ${repMax} reps cleanly. Step up load and reset to ${repMin}.`
+      : `Both sets near top of ${repMin}-${repMax} range. Step up load together and reset to ${repMin}.`;
+
     const setTargets: SetProgressionTarget[] = Array.from({ length: targetSets }, (_, idx) => ({
       setIndex: idx,
       targetWeightKg: nextWeight,
@@ -747,7 +867,7 @@ export function calculateNextSessionTarget(
       hasPreviousSet: true,
       action: 'increase_weight',
       isTargetedSet: true,
-      reason: `All ${targetSets} sets hit ${repMax} reps. Step up load and reset to ${repMin}.`,
+      reason: jumpReason,
     }));
 
     return {
@@ -770,7 +890,7 @@ export function calculateNextSessionTarget(
       isStalled: false,
       stalledSessionsCount: 0,
       lastCleanSessionAt: reference.startedAt,
-      rationale: `All ${targetSets} sets hit ${repMax} reps. Step up load and reset to ${repMin}.`,
+      rationale: jumpReason,
     };
   }
 
@@ -821,6 +941,22 @@ export function calculateNextSessionTarget(
     const prevR = prevRepsPerSet[idx];
     const hasPrev = hasPrevForSlot[idx];
 
+    // Auto-regulation for severely under-range sets (2+ reps below repMin -> load too heavy for hypertrophy zone)
+    if (hasPrev && prevR <= repMin - 2 && prevW !== null && prevW > stepKg) {
+      const easedW = roundWeight(Math.max(stepKg, prevW - stepKg));
+      return {
+        setIndex: idx,
+        targetWeightKg: easedW,
+        previousWeightKg: prevW,
+        targetReps: repMin,
+        previousReps: prevR,
+        hasPreviousSet: true,
+        action: 'rescale',
+        isTargetedSet: false,
+        reason: `Set ${idx + 1} fell below ${repMin} reps. Trim 1 step to ${easedW} kg x ${repMin}.`,
+      };
+    }
+
     if (!targetedIndexSet.has(idx)) {
       return {
         setIndex: idx,
@@ -855,7 +991,7 @@ export function calculateNextSessionTarget(
       };
     }
 
-    const nextR = Math.min(repMax, prevR + 1);
+    const nextR = prevR < repMin ? repMin : Math.min(repMax, prevR + 1);
     return {
       setIndex: idx,
       targetWeightKg: prevW,
@@ -939,6 +1075,8 @@ export interface SplitProgressionInput {
   splitName: string;
   plan?: SplitProgressionPlan | null;
   exercises: SplitExerciseEvaluationInput[];
+  /** Current local YYYY-MM-DD date; enables detraining/layoff guards. */
+  currentDateIso?: string;
 }
 
 export interface SplitProgressionEvaluation {
@@ -1180,8 +1318,9 @@ export function evaluateSplitProgression(
         } else {
           const misses = (consecutiveMisses.get(exId) ?? 0) + 1;
           consecutiveMisses.set(exId, misses);
-          // Missed progression target -> 2-session cooldown so we rotate focus elsewhere
-          cooldownRemaining.set(exId, 2);
+          // SFR-aware cooldown: low-fatigue isolations recover faster (1 session), compounds need 2 sessions
+          const fatigueCost = plan.exerciseMeta[exId]?.fatigueCost ?? 'moderate';
+          cooldownRemaining.set(exId, fatigueCost === 'low' ? 1 : 2);
         }
       } else if (improved) {
         consecutiveMisses.set(exId, 0);
@@ -1220,6 +1359,9 @@ export function evaluateSplitProgression(
       .find((s) => getWorkingSetsRaw(s).length > 0);
     if (!latestSess) continue;
     if (getWorkingSetsRaw(latestSess).some((s) => s.isEstimated)) continue;
+    // Skip exercises returning from a 14+ day layoff from competing for today's progression wave
+    const layoffDays = daysSinceTimestamp(latestSess.startedAt, input.currentDateIso);
+    if (layoffDays !== null && layoffDays >= 14) continue;
     eligibleToday.add(exId);
   }
 
@@ -1254,6 +1396,7 @@ export function evaluateSplitProgression(
       progressionStyle: meta?.progressionStyle ?? 'double_progression',
       todayLoggedSets: item.todayLoggedSets,
       missedAttemptCount: misses,
+      currentDateIso: input.currentDateIso,
     });
   }
 
