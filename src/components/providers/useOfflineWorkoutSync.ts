@@ -70,6 +70,11 @@ export function useOfflineWorkoutSync(params: {
           scheduleRetryRef.current();
         }, delayMs);
       }
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message ? err.message : 'Unable to sync workouts right now.';
+      console.warn('[useOfflineWorkoutSync] Sync error:', msg);
+      setWorkoutSyncNote(msg);
     } finally {
       setIsSyncingWorkouts(false);
     }
