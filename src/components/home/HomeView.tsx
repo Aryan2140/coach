@@ -442,9 +442,7 @@ export function HomeView() {
         >
           <CoachPriorityWidget
             splitsCount={splits.length}
-            selectedSplit={selectedSplit}
             dailyGoal={dailyGoal}
-            onTrainGoal={handleOpenCoachWorkout}
             onCreateSplit={openCreateSplit}
             onImportSplit={() => setShareMode('import')}
           />
