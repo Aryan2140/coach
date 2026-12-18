@@ -21,7 +21,7 @@ export function CoachLogo({ size = 32, framed = true, className = '' }: CoachLog
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/icons/logo.png?v=7"
+        src="/icons/logo.png?v=8"
         alt="COACH"
         width={size}
         height={size}
