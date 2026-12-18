@@ -6,6 +6,11 @@ import {
   planSplitProgressionWithFallback,
   type SplitPlanExerciseInput,
 } from '@/lib/splitProgressionPlanner';
+import {
+  buildGeminiRateLimitHeaders,
+  consumeGeminiDailyQuota,
+  GEMINI_DAILY_LIMIT,
+} from '@/lib/geminiRateLimit';
 import { createClient } from '@/lib/supabase/server';
 import type { Split, SplitProgressionPlan } from '@/types/database';
 
@@ -148,6 +153,23 @@ export async function POST(request: Request) {
       process.env.GEMINI_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY
     )?.trim();
 
+    let responseHeaders: Record<string, string> = NO_STORE_HEADERS;
+    if (planExercises.length > 0 && apiKey) {
+      const quota = await consumeGeminiDailyQuota(supabase, GEMINI_DAILY_LIMIT);
+      responseHeaders = {
+        ...NO_STORE_HEADERS,
+        ...buildGeminiRateLimitHeaders(quota),
+      };
+      if (!quota.allowed) {
+        return NextResponse.json(
+          {
+            error: `You have reached your daily limit of ${GEMINI_DAILY_LIMIT} AI requests. Try again after UTC midnight.`,
+          },
+          { status: 429, headers: responseHeaders }
+        );
+      }
+    }
+
     const plan =
       planExercises.length > 0
         ? await planSplitProgressionWithFallback(
@@ -190,7 +212,7 @@ export async function POST(request: Request) {
         cached: false,
         split: updatedSplit ?? null,
       },
-      { status: 200, headers: NO_STORE_HEADERS }
+      { status: 200, headers: responseHeaders }
     );
   } catch (err) {
     console.error('[plan-split-progression] Unexpected error:', err);

@@ -11,6 +11,11 @@ import {
   type MacroEstimateImageInput,
   type SupportedImageMimeType,
 } from '@/lib/macroEstimator';
+import {
+  buildGeminiRateLimitHeaders,
+  consumeGeminiDailyQuota,
+  GEMINI_DAILY_LIMIT,
+} from '@/lib/geminiRateLimit';
 import { createClient } from '@/lib/supabase/server';
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
@@ -179,6 +184,20 @@ export async function POST(request: Request) {
       );
     }
 
+    const quota = await consumeGeminiDailyQuota(supabase, GEMINI_DAILY_LIMIT);
+    const rateLimitHeaders = {
+      ...NO_STORE_HEADERS,
+      ...buildGeminiRateLimitHeaders(quota),
+    };
+    if (!quota.allowed) {
+      return NextResponse.json(
+        {
+          error: `You have reached your daily limit of ${GEMINI_DAILY_LIMIT} AI requests. Try again after UTC midnight or log macros manually.`,
+        },
+        { status: 429, headers: rateLimitHeaders }
+      );
+    }
+
     try {
       const result = await estimateMealMacrosWithFallback(
         {
@@ -192,7 +211,7 @@ export async function POST(request: Request) {
       if (isTextOnly) {
         writeServerMacroEstimateCache(description, result);
       }
-      return NextResponse.json(result, { status: 200, headers: NO_STORE_HEADERS });
+      return NextResponse.json(result, { status: 200, headers: rateLimitHeaders });
     } catch (err) {
       const status =
         (err as Error & { status?: number }).status === 429 ? 429 : 503;
@@ -203,7 +222,7 @@ export async function POST(request: Request) {
               ? 'AI estimation quota reached. Please try again shortly or log macros manually.'
               : 'Meal estimation service is temporarily unavailable. Please try again shortly or log macros manually.',
         },
-        { status, headers: NO_STORE_HEADERS }
+        { status, headers: rateLimitHeaders }
       );
     }
   } catch {

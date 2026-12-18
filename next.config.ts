@@ -18,6 +18,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  serverExternalPackages: ['web-push'],
   turbopack: {
     rules: {
       '*.css': {

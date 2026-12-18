@@ -388,3 +388,102 @@ export interface NutritionPhase {
   created_at: string;
 }
 
+export type PushPlatform = 'ios_pwa' | 'android' | 'desktop' | 'web';
+
+export type NotificationType =
+  | 'meal_reminder'
+  | 'split_reminder'
+  | 'rest_timer'
+  | 'eod_nudge'
+  | 'protein_checkin'
+  | 'phase_review'
+  | 'hydration'
+  | 'test';
+
+export type PhaseReviewCadence = 'weekly' | 'biweekly';
+
+export interface PushSubscriptionRow {
+  id: string;
+  user_id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  user_agent: string | null;
+  platform: PushPlatform;
+  device_label: string | null;
+  is_active: boolean;
+  last_success_at: string | null;
+  last_error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NotificationPreferences {
+  user_id: string;
+  enabled: boolean;
+  timezone: string;
+  quiet_hours_enabled: boolean;
+  quiet_hours_start: string;
+  quiet_hours_end: string;
+
+  meal_reminders_enabled: boolean;
+  meal_reminder_offset_minutes: number;
+  meal_skip_if_logged: boolean;
+  muted_meal_ids: string[];
+
+  split_reminder_enabled: boolean;
+  split_reminder_time: string;
+  split_include_rest_days: boolean;
+
+  rest_timer_enabled: boolean;
+  rest_timer_respect_quiet_hours: boolean;
+
+  eod_nudge_enabled: boolean;
+  eod_nudge_time: string;
+  eod_nudge_min_kcal_percent: number;
+
+  protein_checkin_enabled: boolean;
+  protein_checkin_time: string;
+  protein_checkin_min_percent: number;
+
+  phase_review_enabled: boolean;
+  phase_review_cadence: PhaseReviewCadence;
+  phase_review_weekday: number;
+  phase_review_time: string;
+
+  hydration_enabled: boolean;
+  hydration_interval_minutes: number;
+  hydration_window_start: string;
+  hydration_window_end: string;
+  hydration_daily_target_ml: number | null;
+
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface PushNotificationPayload {
+  title: string;
+  body: string;
+  url: string;
+  tag: string;
+  type: NotificationType;
+  icon?: string;
+  badge?: string;
+  renotify?: boolean;
+  requireInteraction?: boolean;
+}
+
+export interface ScheduledPushJob {
+  id: string;
+  user_id: string;
+  job_type: 'rest_timer';
+  dedupe_key: string;
+  fire_at: string;
+  payload: PushNotificationPayload;
+  status: 'pending' | 'sent' | 'cancelled' | 'failed';
+  sent_at: string | null;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+}
+

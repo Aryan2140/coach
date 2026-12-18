@@ -13,6 +13,10 @@ import { useQuickActions } from '@/components/providers/QuickActionProvider';
 import { isCardioFinisherActive } from '@/lib/cardio';
 import { selectBestInRangePreFill } from '@/lib/progressionQueries';
 import {
+  cancelRestTimerPush,
+  scheduleRestTimerPush,
+} from '@/lib/notifications';
+import {
   adjustRestDuration,
   clampRestSeconds,
   computeRestRemainingMs,
@@ -140,6 +144,9 @@ export function WorkoutView() {
         setRestTimer(stopped);
         writeRestTimerState(userId, stopped);
         setSkipConfirmOpen(false);
+        if (document.visibilityState === 'visible') {
+          void cancelRestTimerPush();
+        }
       }
     };
 
@@ -632,6 +639,13 @@ export function WorkoutView() {
     writeRestTimerState(userId, next);
     if (next.startedAtMs === null) {
       setSkipConfirmOpen(false);
+      void cancelRestTimerPush();
+    } else {
+      void scheduleRestTimerPush({
+        endsAtMs: next.startedAtMs + next.durationSeconds * 1000,
+        exerciseName: currentExercise?.name ?? 'Workout',
+        nextSetLabel: `Set ${safeSetIdx + 1}/${isSwitchedMode ? '∞' : totalSetsForCurrent} is ready.`,
+      });
     }
     if (isSwitchedMode && switchedExercise && !matchedSplitExerciseForSwitched) {
       saveRememberedExerciseDefault(userId, switchedExercise.id, {
@@ -645,6 +659,7 @@ export function WorkoutView() {
     setRestTimer(stopped);
     writeRestTimerState(userId, stopped);
     setSkipConfirmOpen(false);
+    void cancelRestTimerPush();
   };
 
   const canGoBack = isSwitchedMode
@@ -884,6 +899,13 @@ export function WorkoutView() {
       setRestNowMs(nowMs);
       setRestTimer(started);
       writeRestTimerState(userId, started);
+      if (started.startedAtMs !== null) {
+        void scheduleRestTimerPush({
+          endsAtMs: started.startedAtMs + started.durationSeconds * 1000,
+          exerciseName: switchedExercise.name,
+          nextSetLabel: `Set ${nextUnschedSetIdx + 1}/∞ is ready.`,
+        });
+      }
       return;
     }
 
@@ -900,6 +922,13 @@ export function WorkoutView() {
       setRestNowMs(nowMs);
       setRestTimer(started);
       writeRestTimerState(userId, started);
+      if (started.startedAtMs !== null) {
+        void scheduleRestTimerPush({
+          endsAtMs: started.startedAtMs + started.durationSeconds * 1000,
+          exerciseName: currentExercise.name,
+          nextSetLabel: `Set ${nextS + 1}/${totalSetsForCurrent} is ready.`,
+        });
+      }
     } else if (safeExerciseIdx + 1 < activeQueue.length) {
       const nextEx = activeQueue[safeExerciseIdx + 1];
       const nextTotalSets = getTargetSetsForSplitExercise(
@@ -926,6 +955,14 @@ export function WorkoutView() {
       setRestNowMs(nowMs);
       setRestTimer(started);
       writeRestTimerState(userId, started);
+      if (started.startedAtMs !== null) {
+        const nextExName = exercisesById.get(nextEx.exercise_id)?.name ?? 'Next Exercise';
+        void scheduleRestTimerPush({
+          endsAtMs: started.startedAtMs + started.durationSeconds * 1000,
+          exerciseName: nextExName,
+          nextSetLabel: `Set ${nextResumeIdx + 1}/${nextTotalSets} is ready.`,
+        });
+      }
     } else {
       handleClearRestTimer();
       queueWorkoutSyncOp({
