@@ -282,7 +282,7 @@ test('splitShare: serializes and validates portable split JSON', () => {
   }
 });
 
-test('progressionEngine: partial rep_max sets (8, 7, 6) hold weight and apply set-aware fatigue curve', () => {
+test('progressionEngine: partial rep_max sets (8, 7, 6) focus +1 rep on Set 2 only, shifting to Set 3 only if Set 2 misses', () => {
   const strengthConfig = {
     exerciseId: 'ex-bench',
     exerciseName: 'Barbell Bench Press',
@@ -291,24 +291,33 @@ test('progressionEngine: partial rep_max sets (8, 7, 6) hold weight and apply se
     repMax: 8,
     weightStepKg: 2.5,
   };
-  const res = calculateNextSessionTarget(
-    strengthConfig,
-    [
-      {
-        workoutLogId: 'w1',
-        startedAt: '2026-12-01T10:00:00Z',
-        sets: [
-          { setNumber: 1, weightKg: 80, reps: 8, isEstimated: false },
-          { setNumber: 2, weightKg: 80, reps: 7, isEstimated: false },
-          { setNumber: 3, weightKg: 80, reps: 6, isEstimated: false },
-        ],
-      },
-    ],
-    2
-  );
+  const history = [
+    {
+      workoutLogId: 'w1',
+      startedAt: '2026-12-01T10:00:00Z',
+      sets: [
+        { setNumber: 1, weightKg: 80, reps: 8, isEstimated: false },
+        { setNumber: 2, weightKg: 80, reps: 7, isEstimated: false },
+        { setNumber: 3, weightKg: 80, reps: 6, isEstimated: false },
+      ],
+    },
+  ];
+  const res = calculateNextSessionTarget(strengthConfig, history);
   assert.equal(res.action, 'add_reps');
   assert.equal(res.targetWeightKg, 80);
-  assert.deepEqual(res.targetRepsPerSet, [8, 8, 7]);
+  // Only Set 2 (index 1) is pushed from 7 -> 8; Set 1 holds at 8 and Set 3 holds at 6
+  assert.deepEqual(res.targetRepsPerSet, [8, 8, 6]);
+  assert.deepEqual(res.targetedSetIndices, [1]);
+
+  // If Set 2 misses today (stays at 7), progression shifts dynamically to Set 3 (6 -> 7)
+  const afterMiss = calculateNextSessionTarget(strengthConfig, history, {
+    todayLoggedSets: [
+      { setNumber: 1, weightKg: 80, reps: 8, isEstimated: false },
+      { setNumber: 2, weightKg: 80, reps: 7, isEstimated: false },
+    ],
+  });
+  assert.deepEqual(afterMiss.targetRepsPerSet, [8, 7, 7]);
+  assert.deepEqual(afterMiss.targetedSetIndices, [2]);
 });
 
 test('progressionEngine: full working-set mastery (8, 8, 8) triggers +weight_step_kg and resets to rep_min', () => {

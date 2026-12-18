@@ -39,6 +39,8 @@ import { SplitShareModal } from '@/components/settings/SplitShareModal';
 import {
   buildCoachAdviceSentence,
   calculateNextSessionTarget,
+  evaluateSplitProgression,
+  type LoggedSetInput,
 } from '@/lib/progressionEngine';
 import { getTodayIsoDate, isSplitScheduledOnDate } from '@/lib/schedule';
 import { lbsToKg } from '@/lib/units';
@@ -326,11 +328,110 @@ export function WorkoutView() {
       : 3
     : totalSetsForCurrent;
 
+  // Split-level wave progression evaluation (with persisted Gemini plan or deterministic fallback
+  // plus live intra-session adaptation as sets are logged today)
+  const splitProgressionEval = useMemo(() => {
+    if (!activeSplit || activeQueue.length === 0) return null;
+
+    const exerciseInputs = activeQueue.map((se) => {
+      const ex = exercisesById.get(se.exercise_id);
+      const targetSets = getTargetSetsForSplitExercise(
+        se,
+        sessionMode,
+        activeSplit.short_enabled
+      );
+      const completedHistory = (historyByExercise[se.exercise_id] ?? []).filter((sess) =>
+        manualSessionReset
+          ? sess.workoutLogId !== activeWorkoutLogId
+          : !isSessionFromTodayOrActive(sess, todayIso, activeWorkoutLogId)
+      );
+
+      const todayLoggedSets: LoggedSetInput[] = [];
+      for (let sIdx = 0; sIdx < targetSets; sIdx += 1) {
+        const slot = effectiveLoggedSlots[`${se.id}:${sIdx}`];
+        if (slot) {
+          todayLoggedSets.push({
+            setLogId: slot.setLogId,
+            setNumber: sIdx + 1,
+            weightKg: slot.weightKg,
+            reps: slot.reps,
+            isEstimated: slot.isEstimated,
+            loggedAt: slot.loggedAt,
+            splitExerciseId: se.id,
+          });
+        }
+      }
+
+      return {
+        config: {
+          exerciseId: se.exercise_id,
+          exerciseName: ex?.name ?? 'Exercise',
+          targetSets,
+          repMin: se.rep_min,
+          repMax: se.rep_max,
+          weightStepKg: Number(se.weight_step_kg) || defaultUnitStepKg,
+        },
+        primaryMuscle: ex?.primary_muscle,
+        secondaryMuscles: ex?.secondary_muscles,
+        equipment: ex?.equipment,
+        movementPattern: ex?.movement_pattern,
+        sortOrder: se.sort_order,
+        sessions: completedHistory,
+        todayLoggedSets,
+      };
+    });
+
+    return evaluateSplitProgression({
+      splitId: activeSplit.id,
+      splitName: activeSplit.name,
+      plan: activeSplit.progression_plan ?? null,
+      exercises: exerciseInputs,
+    });
+  }, [
+    activeQueue,
+    activeSplit,
+    activeWorkoutLogId,
+    defaultUnitStepKg,
+    effectiveLoggedSlots,
+    exercisesById,
+    historyByExercise,
+    manualSessionReset,
+    sessionMode,
+    todayIso,
+  ]);
+
   const currentTarget = useMemo(() => {
     if (!currentExercise) return null;
-    const completedHistory = (historyByExercise[currentExercise.id] ?? []).filter(
-      (sess) => sess.workoutLogId !== activeWorkoutLogId
+
+    if (!isSwitchedMode && currentSplitExercise && splitProgressionEval) {
+      const evaluated = splitProgressionEval.targetsByExerciseId[currentSplitExercise.exercise_id];
+      if (evaluated) return evaluated;
+    }
+
+    const completedHistory = (historyByExercise[currentExercise.id] ?? []).filter((sess) =>
+      manualSessionReset
+        ? sess.workoutLogId !== activeWorkoutLogId
+        : !isSessionFromTodayOrActive(sess, todayIso, activeWorkoutLogId)
     );
+
+    const todayLoggedSets: LoggedSetInput[] = [];
+    if (isSwitchedMode && switchedExercise) {
+      for (let i = 0; i < Math.max(effectiveTargetSetsForAdvice, safeSetIdx + 1); i += 1) {
+        const slot = effectiveLoggedSlots[`unscheduled:${switchedExercise.id}:${i}`];
+        if (slot) {
+          todayLoggedSets.push({
+            setLogId: slot.setLogId,
+            setNumber: i + 1,
+            weightKg: slot.weightKg,
+            reps: slot.reps,
+            isEstimated: slot.isEstimated,
+            loggedAt: slot.loggedAt,
+            splitExerciseId: null,
+          });
+        }
+      }
+    }
+
     return calculateNextSessionTarget(
       {
         exerciseId: currentExercise.id,
@@ -341,24 +442,40 @@ export function WorkoutView() {
         weightStepKg: effectiveWeightStepKg,
       },
       completedHistory,
-      safeSetIdx + 1
+      {
+        isTargeted: true,
+        todayLoggedSets,
+      }
     );
   }, [
     activeWorkoutLogId,
     currentExercise,
+    currentSplitExercise,
+    effectiveLoggedSlots,
     effectiveRepMax,
     effectiveRepMin,
     effectiveTargetSetsForAdvice,
     effectiveWeightStepKg,
     historyByExercise,
+    isSwitchedMode,
+    manualSessionReset,
     safeSetIdx,
+    splitProgressionEval,
+    switchedExercise,
+    todayIso,
   ]);
+
+  const adviceSetIdx = Math.min(
+    safeSetIdx,
+    Math.max(0, (currentTarget?.setTargets.length ?? 1) - 1)
+  );
+  const isBeyondPrescribedSets =
+    isSwitchedMode &&
+    currentTarget !== null &&
+    safeSetIdx >= currentTarget.setTargets.length;
 
   const adviceSentenceParts = useMemo(() => {
     if (!currentTarget || !currentExercise) return [];
-    const adviceIdx = isSwitchedMode
-      ? Math.min(safeSetIdx, Math.max(0, currentTarget.targetRepsPerSet.length - 1))
-      : safeSetIdx;
     return buildCoachAdviceSentence(
       currentTarget,
       {
@@ -366,18 +483,17 @@ export function WorkoutView() {
         repMax: effectiveRepMax,
         weightStepKg: effectiveWeightStepKg,
       },
-      adviceIdx,
+      adviceSetIdx,
       preferences
     );
   }, [
+    adviceSetIdx,
     currentExercise,
     currentTarget,
     effectiveRepMax,
     effectiveRepMin,
     effectiveWeightStepKg,
-    isSwitchedMode,
     preferences,
-    safeSetIdx,
   ]);
 
   const slotPrefix = isSwitchedMode && switchedExercise
@@ -387,18 +503,18 @@ export function WorkoutView() {
   const currentSlotKey =
     slotPrefix !== 'none' ? `${slotPrefix}:${safeSetIdx}` : 'none';
 
-  const targetRepsForThisSet = currentTarget
-    ? currentTarget.targetRepsPerSet[
-        Math.min(safeSetIdx, Math.max(0, currentTarget.targetRepsPerSet.length - 1))
-      ] ?? effectiveRepMin
-    : effectiveRepMin;
+  const currentSetTarget = currentTarget?.setTargets[adviceSetIdx] ?? null;
+
+  const targetRepsForThisSet = currentSetTarget?.targetReps ?? effectiveRepMin;
 
   const preFill = useMemo(() => {
     if (!currentExercise) {
       return { weightKg: 0, reps: 8, source: 'empty_default' as const };
     }
-    const completedHistory = (historyByExercise[currentExercise.id] ?? []).filter(
-      (sess) => sess.workoutLogId !== activeWorkoutLogId
+    const completedHistory = (historyByExercise[currentExercise.id] ?? []).filter((sess) =>
+      manualSessionReset
+        ? sess.workoutLogId !== activeWorkoutLogId
+        : !isSessionFromTodayOrActive(sess, todayIso, activeWorkoutLogId)
     );
     const result = selectBestInRangePreFill(completedHistory, {
       repMin: effectiveRepMin,
@@ -426,7 +542,9 @@ export function WorkoutView() {
     effectiveWeightStepKg,
     historyByExercise,
     isSwitchedMode,
+    manualSessionReset,
     rememberedForSwitched,
+    todayIso,
   ]);
 
   const slotOverride = slotOverrides[currentSlotKey];
@@ -436,40 +554,40 @@ export function WorkoutView() {
       ? effectiveLoggedSlots[`${slotPrefix}:${safeSetIdx - 1}`]
       : undefined;
 
-  const adviceSetIdx = isSwitchedMode
-    ? Math.min(safeSetIdx, Math.max(0, (currentTarget?.targetRepsPerSet.length ?? 1) - 1))
-    : safeSetIdx;
-  const previousRepsForThisSet = currentTarget
-    ? currentTarget.previousRepsPerSet[adviceSetIdx] ?? 0
-    : 0;
+  const previousWeightForThisSet = currentSetTarget?.previousWeightKg ?? null;
+  const previousRepsForThisSet = currentSetTarget?.previousReps ?? 0;
   const targetWeightForThisSet =
-    currentTarget &&
-    currentTarget.action !== 'baseline' &&
-    currentTarget.targetWeightKg !== null
-      ? currentTarget.targetWeightKg
-      : preFill.weightKg;
+    !isBeyondPrescribedSets &&
+    currentSetTarget &&
+    currentSetTarget.action !== 'baseline' &&
+    currentSetTarget.targetWeightKg !== null
+      ? currentSetTarget.targetWeightKg
+      : null;
 
+  // Per-set weight priority: manual override -> already logged -> this set's own target weight -> previous set today (for baseline / extra infinity sets) -> prefill
   const weightKg =
     slotOverride?.weightKg ??
     currentRecorded?.weightKg ??
+    targetWeightForThisSet ??
     prevSetRecorded?.weightKg ??
-    targetWeightForThisSet;
+    preFill.weightKg;
   const reps =
     slotOverride?.reps ??
     currentRecorded?.reps ??
-    (currentTarget && currentTarget.action !== 'baseline'
+    (!isBeyondPrescribedSets && currentTarget && currentTarget.action !== 'baseline'
       ? targetRepsForThisSet
-      : preFill.reps);
+      : prevSetRecorded?.reps ?? preFill.reps);
   const isEstimated = slotOverride?.isEstimated ?? currentRecorded?.isEstimated ?? false;
 
   const progressionHighlight = getSetProgressionHighlight({
-    targetWeightKg: currentTarget?.targetWeightKg ?? null,
-    previousWeightKg: currentTarget?.previousWeightKg ?? null,
+    targetWeightKg: targetWeightForThisSet,
+    previousWeightKg: previousWeightForThisSet,
     targetReps: targetRepsForThisSet,
     previousReps: previousRepsForThisSet,
     currentWeightKg: weightKg,
     currentReps: reps,
     isAlreadyLogged: Boolean(currentRecorded),
+    isTargetedSet: !isBeyondPrescribedSets && Boolean(currentSetTarget?.isTargetedSet),
   });
 
   const setWeightKg = (nextWeight: number) => {

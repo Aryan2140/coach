@@ -27,6 +27,7 @@ import {
   writeWorkoutQueue,
   type WorkoutSyncOp,
 } from '@/lib/offlineWorkoutQueue';
+import { computeSplitPlanHash } from '@/lib/splitProgressionPlanner';
 import type {
   Exercise,
   FoodItem,
@@ -37,6 +38,7 @@ import type {
   SetLog,
   Split,
   SplitExercise,
+  SplitProgressionPlan,
 } from '@/types/database';
 
 /* ------------------------------------------------------------------ */
@@ -251,7 +253,20 @@ export function AppDataProvider({
   if (freshData && appliedFresh !== freshData) {
     setAppliedFresh(freshData);
     if (!dirtySlices.splits) {
-      setSplits(freshData.splits);
+      setSplits((prev) => {
+        const prevById = new Map(prev.map((s) => [s.id, s]));
+        return freshData.splits.map((sp) => {
+          const existing = prevById.get(sp.id);
+          if (!sp.progression_plan && existing?.progression_plan) {
+            return {
+              ...sp,
+              progression_plan: existing.progression_plan,
+              progression_plan_hash: existing.progression_plan_hash,
+            };
+          }
+          return sp;
+        });
+      });
       setSplitExercises(freshData.splitExercises);
     }
     setExercises((prev) => {
@@ -685,6 +700,90 @@ export function AppDataProvider({
       );
     }
   }, []);
+
+  const attemptedSplitPlanKeysRef = useRef<Set<string>>(new Set());
+
+  // Generate and persist a science-based Gemini progression plan once per split layout
+  // (covers both newly saved/edited/imported splits and one-time backfill of already-saved splits).
+  useEffect(() => {
+    if (!userId || typeof window === 'undefined' || isOffline) return;
+
+    const pending: Array<{ splitId: string; planHash: string }> = [];
+    for (const split of splits) {
+      if (!split.is_active) continue;
+      const activeRows = splitExercises.filter(
+        (se) => se.split_id === split.id && se.is_active
+      );
+      if (activeRows.length === 0) continue;
+
+      const planHash = computeSplitPlanHash(
+        activeRows.map((se) => ({
+          exerciseId: se.exercise_id,
+          sortOrder: se.sort_order,
+          targetSets: se.target_sets,
+          repMin: se.rep_min,
+          repMax: se.rep_max,
+          weightStepKg: Number(se.weight_step_kg) || 2.5,
+        }))
+      );
+
+      const alreadyPlanned =
+        Boolean(split.progression_plan) && split.progression_plan_hash === planHash;
+      if (alreadyPlanned) continue;
+
+      const attemptKey = `${split.id}:${planHash}`;
+      if (attemptedSplitPlanKeysRef.current.has(attemptKey)) continue;
+
+      pending.push({ splitId: split.id, planHash });
+    }
+
+    if (pending.length === 0) return;
+
+    for (const item of pending) {
+      attemptedSplitPlanKeysRef.current.add(`${item.splitId}:${item.planHash}`);
+    }
+
+    let cancelled = false;
+
+    const runBackfill = async () => {
+      for (const item of pending) {
+        if (cancelled) return;
+        try {
+          const res = await fetch('/api/plan-split-progression', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ splitId: item.splitId }),
+          });
+          if (!res.ok) continue;
+          const json = (await res.json()) as {
+            plan?: SplitProgressionPlan;
+            planHash?: string;
+          };
+          if (cancelled || !json.plan || !json.planHash) continue;
+
+          setSplits((prev) =>
+            prev.map((sp) =>
+              sp.id === item.splitId
+                ? {
+                    ...sp,
+                    progression_plan: json.plan ?? sp.progression_plan,
+                    progression_plan_hash: json.planHash ?? sp.progression_plan_hash,
+                  }
+                : sp
+            )
+          );
+        } catch {
+          // Non-fatal: deterministic planner handles progression offline seamlessly
+        }
+      }
+    };
+
+    void runBackfill();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOffline, splitExercises, splits, userId]);
 
   // Keep user-scoped local cache in sync across in-session mutations so reloads never show stale data
   useEffect(() => {

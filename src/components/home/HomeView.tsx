@@ -42,7 +42,11 @@ import {
   deleteNutritionLog,
   logScheduledMeal,
 } from '@/lib/nutritionMutations';
-import { generateDailyPriorityGoal } from '@/lib/progressionEngine';
+import {
+  evaluateSplitProgression,
+  generateDailyPriorityGoal,
+  type LoggedSetInput,
+} from '@/lib/progressionEngine';
 import { getTodayIsoDate, isSplitScheduledOnDate } from '@/lib/schedule';
 import { createClient } from '@/lib/supabase/client';
 import { useNutritionPhase } from '@/lib/useNutritionPhase';
@@ -51,6 +55,7 @@ import {
   getActiveSplitQueue,
   getResumeSetIndex,
   getTargetSetsForSplitExercise,
+  isSessionFromTodayOrActive,
 } from '@/lib/workoutHelpers';
 import type { NutritionLog } from '@/types/database';
 
@@ -62,6 +67,7 @@ export function HomeView() {
     setSessionMode,
     activeSplitOverrideId,
     setActiveSplitOverrideId,
+    activeWorkoutLogId,
   } = usePreferences();
   const {
     userId,
@@ -139,33 +145,68 @@ export function HomeView() {
 
   const dailyGoal = useMemo(() => {
     const targetSplit = selectedSplit ?? scheduledTodaySplits[0] ?? null;
-    if (!targetSplit) {
+    if (!targetSplit || activeSplitExercises.length === 0) {
       return generateDailyPriorityGoal([], preferences);
     }
-    const items = activeSplitExercises.map((se) => ({
-      config: {
-        exerciseId: se.exercise_id,
-        exerciseName: exercisesById.get(se.exercise_id)?.name ?? 'Exercise',
-        targetSets: getTargetSetsForSplitExercise(
-          se,
-          sessionMode,
-          targetSplit.short_enabled
-        ),
-        repMin: se.rep_min,
-        repMax: se.rep_max,
-        weightStepKg: Number(se.weight_step_kg),
-      },
-      sessions: historyByExercise[se.exercise_id] ?? [],
-    }));
-    return generateDailyPriorityGoal(items, preferences);
+    const items = activeSplitExercises.map((se) => {
+      const ex = exercisesById.get(se.exercise_id);
+      const allSessions = historyByExercise[se.exercise_id] ?? [];
+      const priorSessions = allSessions.filter(
+        (sess) => !isSessionFromTodayOrActive(sess, todayIso, activeWorkoutLogId)
+      );
+      const todayLoggedSets: LoggedSetInput[] = [];
+      for (const sess of allSessions) {
+        if (!isSessionFromTodayOrActive(sess, todayIso, activeWorkoutLogId)) continue;
+        for (const s of sess.sets) {
+          if (s.isWarmup) continue;
+          if (s.splitExerciseId && s.splitExerciseId !== se.id) continue;
+          todayLoggedSets.push(s);
+        }
+      }
+      return {
+        config: {
+          exerciseId: se.exercise_id,
+          exerciseName: ex?.name ?? 'Exercise',
+          targetSets: getTargetSetsForSplitExercise(
+            se,
+            sessionMode,
+            targetSplit.short_enabled
+          ),
+          repMin: se.rep_min,
+          repMax: se.rep_max,
+          weightStepKg: Number(se.weight_step_kg),
+        },
+        primaryMuscle: ex?.primary_muscle,
+        secondaryMuscles: ex?.secondary_muscles,
+        equipment: ex?.equipment,
+        movementPattern: ex?.movement_pattern,
+        sortOrder: se.sort_order,
+        sessions: priorSessions,
+        todayLoggedSets,
+      };
+    });
+    const evaluation = evaluateSplitProgression({
+      splitId: targetSplit.id,
+      splitName: targetSplit.name,
+      plan: targetSplit.progression_plan ?? null,
+      exercises: items,
+    });
+    return generateDailyPriorityGoal(items, preferences, {
+      splitId: targetSplit.id,
+      splitName: targetSplit.name,
+      plan: targetSplit.progression_plan ?? null,
+      evaluation,
+    });
   }, [
     activeSplitExercises,
+    activeWorkoutLogId,
     exercisesById,
     historyByExercise,
     preferences,
     scheduledTodaySplits,
     selectedSplit,
     sessionMode,
+    todayIso,
   ]);
 
   const handleOpenCoachWorkout = (focusExerciseId?: string | null) => {

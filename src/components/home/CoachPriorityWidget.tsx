@@ -9,7 +9,7 @@ import type { Split } from '@/types/database';
 const GOAL_BADGE_LABELS: Record<DailyPriorityGoal['category'], string> = {
   close_to_jump: 'Unlock Jump',
   stalled: 'Break Plateau',
-  progression: 'Weight Jump',
+  progression: 'Target Focus',
   baseline: 'Baseline',
   rest: 'Recovery',
 };

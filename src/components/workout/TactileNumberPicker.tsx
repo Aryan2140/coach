@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Minus, Plus, Sparkles } from 'lucide-react';
+import { ChevronUp, Minus, Plus } from 'lucide-react';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { kgToLbs, lbsToKg } from '@/lib/units';
 
@@ -11,7 +11,7 @@ interface TactileNumberPickerProps {
   value: number;
   /** Step in base kg when mode === 'weight' */
   stepKg?: number;
-  /** Highlights this picker in bright theme positive color with upward sparkles when progression bumped it up */
+  /** Highlights this picker in bright theme positive color with subtle upward chevrons when progression bumped it up */
   isUpgraded?: boolean;
   headerRight?: React.ReactNode;
   onChange: (nextBaseValue: number) => void;
@@ -188,11 +188,26 @@ export function TactileNumberPicker({
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 overflow-hidden"
             >
-              <Sparkles className="w-2 h-2 text-positive/90 absolute left-[10%] bottom-1 animate-sparkle-up-1" />
-              <Sparkles className="w-1.5 h-1.5 text-positive/80 absolute left-[24%] bottom-2 animate-sparkle-up-4" />
-              <Sparkles className="w-2 h-2 text-positive/85 absolute left-[38%] bottom-0.5 animate-sparkle-up-3" />
-              <Sparkles className="w-1.5 h-1.5 text-positive/80 absolute right-[26%] bottom-1.5 animate-sparkle-up-5" />
-              <Sparkles className="w-2 h-2 text-positive/90 absolute right-[12%] bottom-1 animate-sparkle-up-2" />
+              <ChevronUp
+                strokeWidth={2.75}
+                className="w-2.5 h-2.5 text-positive/85 absolute left-[10%] bottom-1 animate-sparkle-up-1"
+              />
+              <ChevronUp
+                strokeWidth={2.75}
+                className="w-2 h-2 text-positive/75 absolute left-[24%] bottom-2 animate-sparkle-up-4"
+              />
+              <ChevronUp
+                strokeWidth={2.75}
+                className="w-2.5 h-2.5 text-positive/80 absolute left-[38%] bottom-0.5 animate-sparkle-up-3"
+              />
+              <ChevronUp
+                strokeWidth={2.75}
+                className="w-2 h-2 text-positive/75 absolute right-[26%] bottom-1.5 animate-sparkle-up-5"
+              />
+              <ChevronUp
+                strokeWidth={2.75}
+                className="w-2.5 h-2.5 text-positive/85 absolute right-[12%] bottom-1 animate-sparkle-up-2"
+              />
             </div>
           )}
 

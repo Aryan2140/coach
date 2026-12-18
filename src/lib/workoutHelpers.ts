@@ -530,6 +530,7 @@ export function getSetProgressionHighlight({
   currentWeightKg,
   currentReps,
   isAlreadyLogged,
+  isTargetedSet = true,
 }: {
   targetWeightKg: number | null;
   previousWeightKg: number | null;
@@ -538,8 +539,9 @@ export function getSetProgressionHighlight({
   currentWeightKg: number;
   currentReps: number;
   isAlreadyLogged: boolean;
+  isTargetedSet?: boolean;
 }): ProgressionHighlightState {
-  if (isAlreadyLogged) {
+  if (isAlreadyLogged || !isTargetedSet) {
     return { isWeightUpgraded: false, isRepsUpgraded: false };
   }
 

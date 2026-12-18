@@ -399,7 +399,7 @@ test('getSetProgressionHighlight highlights only the bumped metric (reps or weig
   );
 });
 
-test('calculateNextSessionTarget does not pair lighter-set reps (50kg x 8) with heavier top weight (55kg)', async () => {
+test('calculateNextSessionTarget keeps ramping sets independent (50kg x 8 on Set 1 steps to 52.5kg x 6 while Set 2 holds 55kg x 6)', async () => {
   const { calculateNextSessionTarget } = await import('../src/lib/progressionEngine.ts');
   const target = calculateNextSessionTarget(
     {
@@ -422,9 +422,13 @@ test('calculateNextSessionTarget does not pair lighter-set reps (50kg x 8) with 
     ]
   );
 
-  assert.equal(target.targetWeightKg, 55);
-  assert.deepEqual(target.previousRepsPerSet, [6, 6]);
-  assert.deepEqual(target.targetRepsPerSet, [7, 7]);
+  assert.deepEqual(target.previousWeightsPerSet, [50, 55]);
+  assert.deepEqual(target.previousRepsPerSet, [8, 6]);
+  assert.deepEqual(target.targetWeightsPerSet, [52.5, 55]);
+  assert.deepEqual(target.targetRepsPerSet, [6, 6]);
+  assert.deepEqual(target.targetedSetIndices, [0]);
+  assert.equal(target.setTargets[0].isTargetedSet, true);
+  assert.equal(target.setTargets[1].isTargetedSet, false);
 });
 
 

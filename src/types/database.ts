@@ -147,6 +147,36 @@ export type CardioModality =
   | 'elliptical'
   | 'outdoor';
 
+export type ProgressionModelStyle =
+  | 'double_progression'
+  | 'dynamic_double'
+  | 'top_set_backoff';
+
+export interface SplitProgressionWave {
+  waveIndex: number;
+  exerciseIds: string[];
+  focusNote: string;
+}
+
+export interface SplitExercisePlanMeta {
+  exerciseId: string;
+  priority: 'primary' | 'secondary' | 'accessory';
+  fatigueCost: 'high' | 'moderate' | 'low';
+  maxSetsToPushPerSession: number;
+  progressionStyle: ProgressionModelStyle;
+}
+
+export interface SplitProgressionPlan {
+  version: 1;
+  source: 'gemini' | 'deterministic';
+  planHash: string;
+  generatedAt: string;
+  strategySummary: string;
+  initialTargetPercent: number;
+  waves: SplitProgressionWave[];
+  exerciseMeta: Record<string, SplitExercisePlanMeta>;
+}
+
 export interface Split {
   id: string;
   user_id: string;
@@ -167,6 +197,8 @@ export interface Split {
   cardio_resistance?: number | null;
   cardio_include_in_short?: boolean;
   cardio_notes?: string | null;
+  progression_plan?: SplitProgressionPlan | null;
+  progression_plan_hash?: string | null;
   created_at: string;
   updated_at: string;
 }
