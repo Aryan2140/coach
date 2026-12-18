@@ -1,11 +1,8 @@
-import { NextResponse } from 'next/server';
+import { jsonNoStore } from '@/lib/apiHelpers';
 import { createClient } from '@/lib/supabase/server';
 
 export async function POST() {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  return NextResponse.json(
-    { ok: true },
-    { headers: { 'Cache-Control': 'no-store' } }
-  );
+  return jsonNoStore({ ok: true });
 }

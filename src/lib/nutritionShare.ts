@@ -8,6 +8,7 @@ import {
   sanitizeWeekdays,
   stripJsonCodeFences,
 } from './importValidation';
+import { getTodayIsoDate } from './schedule';
 import type {
   FoodItem,
   Meal,
@@ -196,7 +197,7 @@ function toPortableMeal(
   }
   const anchor_date = isValidIsoDate(rawSched.anchor_date)
     ? rawSched.anchor_date
-    : new Date().toISOString().slice(0, 10);
+    : getTodayIsoDate();
 
   let scheduled_time: string | null = null;
   if (rawSched.scheduled_time !== undefined && rawSched.scheduled_time !== null) {
@@ -274,7 +275,7 @@ export function serializeNutritionForExport(input: {
         recurrence_type: sched?.recurrence_type ?? 'daily',
         weekdays: sched?.weekdays ?? [],
         interval_value: sched?.interval_value ?? 1,
-        anchor_date: sched?.anchor_date ?? new Date().toISOString().slice(0, 10),
+        anchor_date: sched?.anchor_date ?? getTodayIsoDate(),
         scheduled_time: sched?.scheduled_time ?? null,
         is_active: sched?.is_active ?? true,
       },

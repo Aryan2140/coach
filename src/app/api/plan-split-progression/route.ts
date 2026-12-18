@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { NO_STORE_HEADERS, requireAuthUser } from '@/lib/apiHelpers';
 import { isMigrationSchemaError } from '@/lib/appSessionLoader';
 import {
   buildDeterministicSplitPlan,
@@ -11,10 +12,7 @@ import {
   consumeGeminiDailyQuota,
   GEMINI_DAILY_LIMIT,
 } from '@/lib/geminiRateLimit';
-import { createClient } from '@/lib/supabase/server';
 import type { Split, SplitProgressionPlan } from '@/types/database';
-
-const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
 
 interface SplitRowWithPlan {
   id: string;
@@ -45,18 +43,9 @@ interface SplitExerciseJoinRow {
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: 'Please sign in to plan split progression.' },
-        { status: 401, headers: NO_STORE_HEADERS }
-      );
-    }
+    const auth = await requireAuthUser('Please sign in to plan split progression.');
+    if (!auth.ok) return auth.response;
+    const { supabase, user } = auth;
 
     const body: unknown = await request.json().catch(() => null);
     if (!body || typeof body !== 'object' || Array.isArray(body)) {

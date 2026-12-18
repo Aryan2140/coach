@@ -24,7 +24,7 @@ import type {
 
 export const maxDuration = 60;
 
-const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
+import { NO_STORE_HEADERS } from '@/lib/apiHelpers';
 
 function verifyCronSecret(request: Request): boolean {
   const expected = process.env.CRON_SECRET?.trim();

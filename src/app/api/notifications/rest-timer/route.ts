@@ -1,17 +1,16 @@
 import { after, NextResponse } from 'next/server';
+import { NO_STORE_HEADERS, requireAuthUser } from '@/lib/apiHelpers';
 import {
   NOTIFICATION_BADGE_URL,
   NOTIFICATION_ICON_URL,
 } from '@/lib/notifications';
 import { getZonedClockParts, isWithinQuietHours } from '@/lib/pushScheduler';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { createClient } from '@/lib/supabase/server';
 import { isWebPushConfigured, sendPushToUserSubscriptions } from '@/lib/webPushServer';
 import type { NotificationPreferences, PushNotificationPayload } from '@/types/database';
 
 export const maxDuration = 300;
 
-const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
 const MAX_AFTER_WAIT_MS = 240_000; // 4 minutes exact-second delivery via Next.js after(); longer timers swept by dispatcher
 
 function sleep(ms: number): Promise<void> {
@@ -20,18 +19,9 @@ function sleep(ms: number): Promise<void> {
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: 'Unauthorized' },
-        { status: 401, headers: NO_STORE_HEADERS }
-      );
-    }
+    const auth = await requireAuthUser('Unauthorized');
+    if (!auth.ok) return auth.response;
+    const { supabase, user } = auth;
 
     const body: unknown = await request.json().catch(() => null);
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -171,6 +161,7 @@ export async function POST(request: Request) {
       const dbClient = adminClient ?? supabase;
 
       after(async () => {
+        let claimedJobId: string | null = null;
         try {
           const waitMs = Math.max(0, fireAtDate.getTime() - Date.now());
           if (waitMs > 0) {
@@ -195,8 +186,9 @@ export async function POST(request: Request) {
           if (!claimed) {
             return;
           }
+          claimedJobId = claimed.id;
 
-          await sendPushToUserSubscriptions({
+          const sendResult = await sendPushToUserSubscriptions({
             supabase: dbClient,
             userId,
             notificationType: 'rest_timer',
@@ -205,8 +197,38 @@ export async function POST(request: Request) {
             urgency: 'high',
             ttlSeconds: 120,
           });
+
+          if (
+            !sendResult.skippedDuplicate &&
+            sendResult.totalSubscriptions > 0 &&
+            sendResult.delivered === 0 &&
+            sendResult.failed > 0
+          ) {
+            await dbClient
+              .from('scheduled_push_jobs')
+              .update({
+                status: 'failed',
+                error: 'all_subscriptions_failed',
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', claimedJobId)
+              .eq('user_id', userId);
+          }
         } catch (err) {
           console.error('[notifications/rest-timer after]', err);
+          if (claimedJobId) {
+            const errMsg =
+              err instanceof Error ? err.message.slice(0, 200) : 'delivery_error';
+            await dbClient
+              .from('scheduled_push_jobs')
+              .update({
+                status: 'failed',
+                error: errMsg,
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', claimedJobId)
+              .eq('user_id', userId);
+          }
         }
       });
     }

@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { jsonNoStore, requireAuthUser } from '@/lib/apiHelpers';
 import {
   DEFAULT_OFF_USER_AGENT,
   lookupBarcodeWithFallback,
@@ -6,29 +6,17 @@ import {
   type BarcodeProductNutrition,
 } from '@/lib/barcodeLookup';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { createClient } from '@/lib/supabase/server';
-
-const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
 
 async function handleLookup(rawBarcode: string) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return NextResponse.json(
-      { error: 'Please sign in to look up barcodes.' },
-      { status: 401, headers: NO_STORE_HEADERS }
-    );
-  }
+  const auth = await requireAuthUser('Please sign in to look up barcodes.');
+  if (!auth.ok) return auth.response;
+  const { supabase } = auth;
 
   const barcode = normalizeBarcode(rawBarcode);
   if (!barcode) {
-    return NextResponse.json(
+    return jsonNoStore(
       { error: 'Enter a valid 6 to 14 digit barcode number.' },
-      { status: 400, headers: NO_STORE_HEADERS }
+      { status: 400 }
     );
   }
 
@@ -87,7 +75,7 @@ async function handleLookup(rawBarcode: string) {
     usdaApiKey: process.env.USDA_FDC_API_KEY,
   });
 
-  return NextResponse.json(result, { status: 200, headers: NO_STORE_HEADERS });
+  return jsonNoStore(result, { status: 200 });
 }
 
 export async function GET(request: Request) {
@@ -96,9 +84,9 @@ export async function GET(request: Request) {
     const barcode = searchParams.get('barcode') ?? '';
     return await handleLookup(barcode);
   } catch {
-    return NextResponse.json(
+    return jsonNoStore(
       { found: false, reason: 'Barcode lookup is temporarily unavailable.' },
-      { status: 500, headers: NO_STORE_HEADERS }
+      { status: 500 }
     );
   }
 }
@@ -115,9 +103,9 @@ export async function POST(request: Request) {
         : '';
     return await handleLookup(barcode);
   } catch {
-    return NextResponse.json(
+    return jsonNoStore(
       { found: false, reason: 'Barcode lookup is temporarily unavailable.' },
-      { status: 500, headers: NO_STORE_HEADERS }
+      { status: 500 }
     );
   }
 }

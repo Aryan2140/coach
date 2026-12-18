@@ -1,30 +1,20 @@
 import { NextResponse } from 'next/server';
+import { NO_STORE_HEADERS, requireAuthUser } from '@/lib/apiHelpers';
 import {
+  buildNotificationPreferencesPatch,
   normalizeNotificationPreferences,
 } from '@/lib/notifications';
-import { createClient } from '@/lib/supabase/server';
 import {
   getVapidPublicKey,
   isWebPushConfigured,
 } from '@/lib/webPushServer';
 import type { NotificationPreferences } from '@/types/database';
 
-const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
-
 export async function GET() {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: 'Please sign in to manage notification settings.' },
-        { status: 401, headers: NO_STORE_HEADERS }
-      );
-    }
+    const auth = await requireAuthUser('Please sign in to manage notification settings.');
+    if (!auth.ok) return auth.response;
+    const { supabase, user } = auth;
 
     const [prefsRes, subsRes] = await Promise.all([
       supabase
@@ -68,18 +58,9 @@ export async function GET() {
 
 export async function PUT(request: Request) {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: 'Please sign in to save notification settings.' },
-        { status: 401, headers: NO_STORE_HEADERS }
-      );
-    }
+    const auth = await requireAuthUser('Please sign in to save notification settings.');
+    if (!auth.ok) return auth.response;
+    const { supabase, user } = auth;
 
     const body: unknown = await request.json().catch(() => null);
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -89,68 +70,100 @@ export async function PUT(request: Request) {
       );
     }
 
-    const existingRes = await supabase
-      .from('notification_preferences')
-      .select('*')
-      .eq('user_id', user.id)
-      .maybeSingle<Partial<NotificationPreferences>>();
-
-    const merged = normalizeNotificationPreferences(
-      {
-        ...(existingRes.data ?? {}),
-        ...(body as Partial<NotificationPreferences>),
-        user_id: user.id,
-      },
+    const patch = buildNotificationPreferencesPatch(
+      body as Record<string, unknown>,
       user.id
     );
-
     const nowIso = new Date().toISOString();
-    const { data: saved, error: upsertError } = await supabase
-      .from('notification_preferences')
-      .upsert(
-        {
-          user_id: user.id,
-          enabled: merged.enabled,
-          timezone: merged.timezone,
-          quiet_hours_enabled: merged.quiet_hours_enabled,
-          quiet_hours_start: merged.quiet_hours_start,
-          quiet_hours_end: merged.quiet_hours_end,
-          meal_reminders_enabled: merged.meal_reminders_enabled,
-          meal_reminder_offset_minutes: merged.meal_reminder_offset_minutes,
-          meal_skip_if_logged: merged.meal_skip_if_logged,
-          muted_meal_ids: merged.muted_meal_ids,
-          split_reminder_enabled: merged.split_reminder_enabled,
-          split_reminder_time: merged.split_reminder_time,
-          split_include_rest_days: merged.split_include_rest_days,
-          rest_timer_enabled: merged.rest_timer_enabled,
-          rest_timer_respect_quiet_hours: merged.rest_timer_respect_quiet_hours,
-          eod_nudge_enabled: merged.eod_nudge_enabled,
-          eod_nudge_time: merged.eod_nudge_time,
-          eod_nudge_min_kcal_percent: merged.eod_nudge_min_kcal_percent,
-          protein_checkin_enabled: merged.protein_checkin_enabled,
-          protein_checkin_time: merged.protein_checkin_time,
-          protein_checkin_min_percent: merged.protein_checkin_min_percent,
-          phase_review_enabled: merged.phase_review_enabled,
-          phase_review_cadence: merged.phase_review_cadence,
-          phase_review_weekday: merged.phase_review_weekday,
-          phase_review_time: merged.phase_review_time,
-          hydration_enabled: merged.hydration_enabled,
-          hydration_interval_minutes: merged.hydration_interval_minutes,
-          hydration_window_start: merged.hydration_window_start,
-          hydration_window_end: merged.hydration_window_end,
-          hydration_daily_target_ml: merged.hydration_daily_target_ml,
-          updated_at: nowIso,
-        },
-        { onConflict: 'user_id' }
-      )
-      .select('*')
-      .single<NotificationPreferences>();
 
-    if (upsertError || !saved) {
+    const updateRes = await supabase
+      .from('notification_preferences')
+      .update({
+        ...patch,
+        updated_at: nowIso,
+      })
+      .eq('user_id', user.id)
+      .select('*')
+      .maybeSingle<NotificationPreferences>();
+
+    if (updateRes.error) {
       return NextResponse.json(
-        { error: upsertError?.message || 'Failed to save notification preferences.' },
+        { error: updateRes.error.message || 'Failed to save notification preferences.' },
         { status: 500, headers: NO_STORE_HEADERS }
       );
+    }
+
+    let saved = updateRes.data;
+
+    if (!saved) {
+      const defaults = normalizeNotificationPreferences(patch, user.id);
+      const insertRes = await supabase
+        .from('notification_preferences')
+        .insert({
+          user_id: user.id,
+          enabled: defaults.enabled,
+          timezone: defaults.timezone,
+          quiet_hours_enabled: defaults.quiet_hours_enabled,
+          quiet_hours_start: defaults.quiet_hours_start,
+          quiet_hours_end: defaults.quiet_hours_end,
+          meal_reminders_enabled: defaults.meal_reminders_enabled,
+          meal_reminder_offset_minutes: defaults.meal_reminder_offset_minutes,
+          meal_skip_if_logged: defaults.meal_skip_if_logged,
+          muted_meal_ids: defaults.muted_meal_ids,
+          split_reminder_enabled: defaults.split_reminder_enabled,
+          split_reminder_time: defaults.split_reminder_time,
+          split_include_rest_days: defaults.split_include_rest_days,
+          rest_timer_enabled: defaults.rest_timer_enabled,
+          rest_timer_respect_quiet_hours: defaults.rest_timer_respect_quiet_hours,
+          eod_nudge_enabled: defaults.eod_nudge_enabled,
+          eod_nudge_time: defaults.eod_nudge_time,
+          eod_nudge_min_kcal_percent: defaults.eod_nudge_min_kcal_percent,
+          protein_checkin_enabled: defaults.protein_checkin_enabled,
+          protein_checkin_time: defaults.protein_checkin_time,
+          protein_checkin_min_percent: defaults.protein_checkin_min_percent,
+          phase_review_enabled: defaults.phase_review_enabled,
+          phase_review_cadence: defaults.phase_review_cadence,
+          phase_review_weekday: defaults.phase_review_weekday,
+          phase_review_time: defaults.phase_review_time,
+          hydration_enabled: defaults.hydration_enabled,
+          hydration_interval_minutes: defaults.hydration_interval_minutes,
+          hydration_window_start: defaults.hydration_window_start,
+          hydration_window_end: defaults.hydration_window_end,
+          hydration_daily_target_ml: defaults.hydration_daily_target_ml,
+          updated_at: nowIso,
+        })
+        .select('*')
+        .single<NotificationPreferences>();
+
+      if (insertRes.error) {
+        // Another concurrent PUT created the row between our update and insert: apply patch atomically.
+        if (insertRes.error.code === '23505') {
+          const retryRes = await supabase
+            .from('notification_preferences')
+            .update({
+              ...patch,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('user_id', user.id)
+            .select('*')
+            .single<NotificationPreferences>();
+
+          if (retryRes.error || !retryRes.data) {
+            return NextResponse.json(
+              { error: retryRes.error?.message || 'Failed to save notification preferences.' },
+              { status: 500, headers: NO_STORE_HEADERS }
+            );
+          }
+          saved = retryRes.data;
+        } else {
+          return NextResponse.json(
+            { error: insertRes.error.message || 'Failed to save notification preferences.' },
+            { status: 500, headers: NO_STORE_HEADERS }
+          );
+        }
+      } else {
+        saved = insertRes.data;
+      }
     }
 
     return NextResponse.json(

@@ -7,6 +7,7 @@ import {
   stripJsonCodeFences,
 } from './importValidation';
 import { VALID_CARDIO_MODALITIES } from './cardio';
+import { getTodayIsoDate } from './schedule';
 import type {
   AccentColor,
   CardioModality,
@@ -184,7 +185,7 @@ function validateSplitObject(
   }
   const anchor_date = isValidIsoDate(obj.anchor_date)
     ? obj.anchor_date
-    : new Date().toISOString().slice(0, 10);
+    : getTodayIsoDate();
 
   if (!Array.isArray(obj.exercises) || obj.exercises.length === 0) {
     return { ok: false, error: `Split "${name}" must contain at least one exercise.` };

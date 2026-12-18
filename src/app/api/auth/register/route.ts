@@ -8,7 +8,7 @@ import {
 } from '@/lib/auth-helpers';
 import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
 
-const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
+import { NO_STORE_HEADERS } from '@/lib/apiHelpers';
 
 export async function POST(request: Request) {
   try {

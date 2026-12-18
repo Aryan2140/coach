@@ -71,9 +71,17 @@ export interface PersistedActiveSession {
   >;
 }
 
+export interface DeadLetterWorkoutOp {
+  op: WorkoutSyncOp;
+  error: string;
+  failedAt: string;
+}
+
 const QUEUE_KEY_PREFIX = 'coach_workout_queue_v1:';
+const DEAD_LETTER_KEY_PREFIX = 'coach_workout_dead_letter_v1:';
 const SESSION_KEY_PREFIX = 'coach_active_session_v1:';
 export const MAX_QUEUE_OPS = 250;
+export const MAX_DEAD_LETTER_OPS = 100;
 
 const VALID_OPS = new Set<WorkoutSyncOp['op']>([
   'start_session',
@@ -101,8 +109,61 @@ export function getQueueStorageKey(userId: string): string {
   return `${QUEUE_KEY_PREFIX}${userId}`;
 }
 
+export function getDeadLetterStorageKey(userId: string): string {
+  return `${DEAD_LETTER_KEY_PREFIX}${userId}`;
+}
+
 export function getSessionStorageKey(userId: string): string {
   return `${SESSION_KEY_PREFIX}${userId}`;
+}
+
+/**
+ * Bounds the queue to `maxOps` while preserving any older `start_session` ops
+ * referenced by retained `upsert_set` or `complete_session` ops.
+ */
+export function truncateWorkoutQueue(
+  queue: WorkoutSyncOp[],
+  maxOps: number = MAX_QUEUE_OPS
+): WorkoutSyncOp[] {
+  const safeMax = Math.max(1, Math.floor(maxOps));
+  if (queue.length <= safeMax) return queue;
+
+  const tailStart = queue.length - safeMax;
+  const tail = queue.slice(tailStart);
+
+  const referencedLogIds = new Set<string>();
+  for (const item of tail) {
+    if (item.op === 'upsert_set') {
+      referencedLogIds.add(item.payload.workout_log_id);
+    } else if (item.op === 'complete_session') {
+      referencedLogIds.add(item.payload.id);
+    }
+  }
+
+  const requiredStartIndices: number[] = [];
+  for (let i = 0; i < tailStart; i++) {
+    const item = queue[i];
+    if (item.op === 'start_session' && referencedLogIds.has(item.payload.id)) {
+      requiredStartIndices.push(i);
+    }
+  }
+
+  if (requiredStartIndices.length === 0) {
+    console.warn(
+      `[offlineWorkoutQueue] Queue exceeded ${safeMax} ops; dropping ${tailStart} oldest ops.`
+    );
+    return tail;
+  }
+
+  const keptStarts = requiredStartIndices.slice(-safeMax);
+  const remainingSlots = Math.max(0, safeMax - keptStarts.length);
+  const keptTail = remainingSlots > 0 ? tail.slice(-remainingSlots) : [];
+
+  console.warn(
+    `[offlineWorkoutQueue] Queue exceeded ${safeMax} ops; preserved ${keptStarts.length} start_session op(s) and dropped ${queue.length - keptStarts.length - keptTail.length} oldest op(s).`
+  );
+
+  return [...keptStarts.map((idx) => queue[idx]), ...keptTail];
 }
 
 /** Pure queue compaction: collapses redundant offline edits/deletes before syncing. */
@@ -184,13 +245,55 @@ export function writeWorkoutQueue(userId: string, queue: WorkoutSyncOp[]): void 
   if (typeof window === 'undefined' || !userId) return;
   try {
     const key = getQueueStorageKey(userId);
-    const validForUser = queue
-      .filter((item) => isValidOpForUser(item, userId))
-      .slice(-MAX_QUEUE_OPS);
+    const validForUser = truncateWorkoutQueue(
+      queue.filter((item) => isValidOpForUser(item, userId)),
+      MAX_QUEUE_OPS
+    );
     if (validForUser.length === 0) {
       window.localStorage.removeItem(key);
     } else {
       window.localStorage.setItem(key, JSON.stringify(validForUser));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function readDeadLetterQueue(userId: string): DeadLetterWorkoutOp[] {
+  if (typeof window === 'undefined' || !userId) return [];
+  try {
+    const raw = window.localStorage.getItem(getDeadLetterStorageKey(userId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is DeadLetterWorkoutOp => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+      const entry = item as Partial<DeadLetterWorkoutOp>;
+      return (
+        isValidOpForUser(entry.op, userId) &&
+        typeof entry.error === 'string' &&
+        typeof entry.failedAt === 'string'
+      );
+    });
+  } catch {
+    return [];
+  }
+}
+
+export function writeDeadLetterQueue(
+  userId: string,
+  entries: DeadLetterWorkoutOp[]
+): void {
+  if (typeof window === 'undefined' || !userId) return;
+  try {
+    const key = getDeadLetterStorageKey(userId);
+    const valid = entries
+      .filter((entry) => isValidOpForUser(entry?.op, userId))
+      .slice(-MAX_DEAD_LETTER_OPS);
+    if (valid.length === 0) {
+      window.localStorage.removeItem(key);
+    } else {
+      window.localStorage.setItem(key, JSON.stringify(valid));
     }
   } catch {
     // Ignore storage quota errors
@@ -230,6 +333,7 @@ export function clearWorkoutStorageForUser(userId: string): void {
   if (typeof window === 'undefined' || !userId) return;
   try {
     window.localStorage.removeItem(getQueueStorageKey(userId));
+    window.localStorage.removeItem(getDeadLetterStorageKey(userId));
     window.localStorage.removeItem(getSessionStorageKey(userId));
   } catch {
     // Ignore storage quota errors
@@ -249,7 +353,9 @@ export function purgeAllOfflineWorkoutStorage(userId?: string): void {
         const key = storage.key(i);
         if (
           key &&
-          (key.startsWith(QUEUE_KEY_PREFIX) || key.startsWith(SESSION_KEY_PREFIX))
+          (key.startsWith(QUEUE_KEY_PREFIX) ||
+            key.startsWith(DEAD_LETTER_KEY_PREFIX) ||
+            key.startsWith(SESSION_KEY_PREFIX))
         ) {
           keysToRemove.push(key);
         }
@@ -300,11 +406,37 @@ export function isNetworkOrTransientError(err: unknown): boolean {
   return false;
 }
 
+export function isAuthError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const status = 'status' in err ? Number((err as { status: unknown }).status) : NaN;
+  if (status === 401) return true;
+
+  const code =
+    'code' in err ? String((err as { code: unknown }).code ?? '').toUpperCase() : '';
+  if (code === 'PGRST301' || code === 'PGRST302' || code === '401') return true;
+
+  const message =
+    err instanceof Error
+      ? err.message
+      : 'message' in err
+      ? String((err as { message: unknown }).message ?? '')
+      : '';
+  const lower = message.toLowerCase();
+  return (
+    lower.includes('jwt expired') ||
+    lower.includes('invalid jwt') ||
+    lower.includes('not authenticated') ||
+    lower.includes('unauthorized') ||
+    lower.includes('auth session missing')
+  );
+}
+
 const inFlightFlushes = new Map<string, Promise<FlushResult>>();
 
 export interface FlushResult {
   syncedCount: number;
   remainingCount: number;
+  deadLetterCount?: number;
   offline: boolean;
   lastError: string | null;
 }
@@ -314,7 +446,7 @@ export async function flushWorkoutQueue(
   userId: string
 ): Promise<FlushResult> {
   if (!userId) {
-    return { syncedCount: 0, remainingCount: 0, offline: false, lastError: null };
+    return { syncedCount: 0, remainingCount: 0, deadLetterCount: 0, offline: false, lastError: null };
   }
 
   const existingPromise = inFlightFlushes.get(userId);
@@ -329,13 +461,20 @@ export async function flushWorkoutQueue(
     while (true) {
       const currentQueue = readWorkoutQueue(userId);
       if (currentQueue.length === 0) {
-        return { syncedCount, remainingCount: 0, offline: false, lastError };
+        return {
+          syncedCount,
+          remainingCount: 0,
+          deadLetterCount: readDeadLetterQueue(userId).length,
+          offline: false,
+          lastError,
+        };
       }
 
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         return {
           syncedCount,
           remainingCount: currentQueue.length,
+          deadLetterCount: readDeadLetterQueue(userId).length,
           offline: true,
           lastError: 'Offline. Saved on device until connection returns.',
         };
@@ -387,8 +526,19 @@ export async function flushWorkoutQueue(
           return {
             syncedCount,
             remainingCount: readWorkoutQueue(userId).length,
+            deadLetterCount: readDeadLetterQueue(userId).length,
             offline: true,
             lastError: 'Pending upload. Syncs automatically when online.',
+          };
+        }
+
+        if (isAuthError(err)) {
+          return {
+            syncedCount,
+            remainingCount: readWorkoutQueue(userId).length,
+            deadLetterCount: readDeadLetterQueue(userId).length,
+            offline: false,
+            lastError: 'Session expired. Sign in again to finish syncing your workout.',
           };
         }
 
@@ -398,6 +548,15 @@ export async function flushWorkoutQueue(
             : typeof err === 'object' && err !== null && 'message' in err
             ? String((err as { message: unknown }).message)
             : 'Sync error.';
+
+        // Preserve permanently failed ops in dead-letter storage instead of discarding them.
+        const deadLetters = readDeadLetterQueue(userId);
+        writeDeadLetterQueue(userId, [
+          ...deadLetters,
+          { op, error: lastError, failedAt: new Date().toISOString() },
+        ]);
+        console.warn('[offlineWorkoutQueue] Moved failed op to dead-letter queue:', op.op, op.id, lastError);
+
         const latestQueue = readWorkoutQueue(userId);
         writeWorkoutQueue(
           userId,

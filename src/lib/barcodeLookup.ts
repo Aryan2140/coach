@@ -430,7 +430,12 @@ export async function lookupBarcodeWithFallback(
   // Step 2: Open Food Facts v2
   const offV2Product = await tryOpenFoodFacts('v2');
   if (offV2Product) {
-    await deps.writeCache(offV2Product).catch(() => {});
+    await deps.writeCache(offV2Product).catch((err) => {
+      console.warn(
+        '[barcodeLookup] Failed to cache Open Food Facts v2 product:',
+        err instanceof Error ? err.message : String(err)
+      );
+    });
     return { found: true, cached: false, product: offV2Product };
   }
 
@@ -458,7 +463,12 @@ export async function lookupBarcodeWithFallback(
           ) ?? foods[0];
         const usdaProduct = normalizeUsdaFdcProduct(barcode, exact);
         if (usdaProduct) {
-          await deps.writeCache(usdaProduct).catch(() => {});
+          await deps.writeCache(usdaProduct).catch((err) => {
+            console.warn(
+              '[barcodeLookup] Failed to cache USDA FDC product:',
+              err instanceof Error ? err.message : String(err)
+            );
+          });
           return { found: true, cached: false, product: usdaProduct };
         }
       }
@@ -470,7 +480,12 @@ export async function lookupBarcodeWithFallback(
   // Step 3B: Open Food Facts v3 fallback
   const offV3Product = await tryOpenFoodFacts('v3');
   if (offV3Product) {
-    await deps.writeCache(offV3Product).catch(() => {});
+    await deps.writeCache(offV3Product).catch((err) => {
+      console.warn(
+        '[barcodeLookup] Failed to cache Open Food Facts v3 product:',
+        err instanceof Error ? err.message : String(err)
+      );
+    });
     return { found: true, cached: false, product: offV3Product };
   }
 

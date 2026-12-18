@@ -194,6 +194,136 @@ export function normalizeNotificationPreferences(
   };
 }
 
+export const MAX_PUSH_ENDPOINT_LENGTH = 2048;
+export const MAX_PUSH_P256DH_LENGTH = 256;
+export const MAX_PUSH_AUTH_LENGTH = 128;
+
+export const NOTIFICATION_PREF_KEYS = [
+  'enabled',
+  'timezone',
+  'quiet_hours_enabled',
+  'quiet_hours_start',
+  'quiet_hours_end',
+  'meal_reminders_enabled',
+  'meal_reminder_offset_minutes',
+  'meal_skip_if_logged',
+  'muted_meal_ids',
+  'split_reminder_enabled',
+  'split_reminder_time',
+  'split_include_rest_days',
+  'rest_timer_enabled',
+  'rest_timer_respect_quiet_hours',
+  'eod_nudge_enabled',
+  'eod_nudge_time',
+  'eod_nudge_min_kcal_percent',
+  'protein_checkin_enabled',
+  'protein_checkin_time',
+  'protein_checkin_min_percent',
+  'phase_review_enabled',
+  'phase_review_cadence',
+  'phase_review_weekday',
+  'phase_review_time',
+  'hydration_enabled',
+  'hydration_interval_minutes',
+  'hydration_window_start',
+  'hydration_window_end',
+  'hydration_daily_target_ml',
+] as const satisfies ReadonlyArray<keyof NotificationPreferences>;
+
+type NotificationPrefKey = (typeof NOTIFICATION_PREF_KEYS)[number];
+
+/**
+ * Normalizes ONLY the preference fields explicitly supplied in `body` so
+ * concurrent partial PUT requests can update Postgres columns atomically
+ * without read-modify-write overwrites.
+ */
+export function buildNotificationPreferencesPatch(
+  body: Record<string, unknown>,
+  userId: string,
+  fallbackTimezone = 'UTC'
+): Partial<Pick<NotificationPreferences, NotificationPrefKey>> {
+  const normalized = normalizeNotificationPreferences(
+    body as Partial<NotificationPreferences>,
+    userId,
+    fallbackTimezone
+  );
+  const patch: Record<string, unknown> = {};
+  for (const key of NOTIFICATION_PREF_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(body, key) && body[key] !== undefined) {
+      patch[key] = normalized[key];
+    }
+  }
+  return patch as Partial<Pick<NotificationPreferences, NotificationPrefKey>>;
+}
+
+export function isValidPushEndpoint(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > MAX_PUSH_ENDPOINT_LENGTH) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function validatePushSubscriptionInput(body: unknown):
+  | {
+      ok: true;
+      endpoint: string;
+      p256dh: string;
+      auth: string;
+    }
+  | { ok: false; error: string } {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { ok: false, error: 'Invalid subscription payload.' };
+  }
+  const obj = body as Record<string, unknown>;
+  const endpoint = typeof obj.endpoint === 'string' ? obj.endpoint.trim() : '';
+  const p256dh = typeof obj.p256dh === 'string' ? obj.p256dh.trim() : '';
+  const auth = typeof obj.auth === 'string' ? obj.auth.trim() : '';
+
+  if (!isValidPushEndpoint(endpoint)) {
+    return { ok: false, error: 'Invalid Web Push endpoint URL.' };
+  }
+  if (!p256dh || p256dh.length > MAX_PUSH_P256DH_LENGTH) {
+    return { ok: false, error: 'Invalid Web Push p256dh key.' };
+  }
+  if (!auth || auth.length > MAX_PUSH_AUTH_LENGTH) {
+    return { ok: false, error: 'Invalid Web Push auth secret.' };
+  }
+
+  return { ok: true, endpoint, p256dh, auth };
+}
+
+export function validateUnsubscribeInput(body: unknown):
+  | { ok: true; mode: 'single'; endpoint: string }
+  | { ok: true; mode: 'all' }
+  | { ok: false; error: string } {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return {
+      ok: false,
+      error: 'Provide a subscription endpoint or set all: true to remove all devices.',
+    };
+  }
+  const obj = body as Record<string, unknown>;
+  if (obj.all === true) {
+    return { ok: true, mode: 'all' };
+  }
+  const endpoint = typeof obj.endpoint === 'string' ? obj.endpoint.trim() : '';
+  if (!endpoint) {
+    return {
+      ok: false,
+      error: 'Provide a subscription endpoint or set all: true to remove all devices.',
+    };
+  }
+  if (!isValidPushEndpoint(endpoint)) {
+    return { ok: false, error: 'Invalid Web Push endpoint URL.' };
+  }
+  return { ok: true, mode: 'single', endpoint };
+}
+
 /* ------------------------------------------------------------------ */
 /* Browser capability & iOS 16.4+ PWA standalone detection            */
 /* ------------------------------------------------------------------ */

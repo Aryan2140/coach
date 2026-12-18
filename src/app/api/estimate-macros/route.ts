@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { NO_STORE_HEADERS, requireAuthUser } from '@/lib/apiHelpers';
 import {
   readServerMacroEstimateCache,
   writeServerMacroEstimateCache,
@@ -16,9 +17,7 @@ import {
   consumeGeminiDailyQuota,
   GEMINI_DAILY_LIMIT,
 } from '@/lib/geminiRateLimit';
-import { createClient } from '@/lib/supabase/server';
 
-const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
 const ALLOWED_MIME_TYPES = new Set<SupportedImageMimeType>([
   'image/jpeg',
   'image/webp',
@@ -79,18 +78,9 @@ function sanitizeBarcodeContext(raw: unknown): BarcodeGroundTruthContext | null 
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return NextResponse.json(
-        { error: 'Please sign in to estimate meal macros.' },
-        { status: 401, headers: NO_STORE_HEADERS }
-      );
-    }
+    const auth = await requireAuthUser('Please sign in to estimate meal macros.');
+    if (!auth.ok) return auth.response;
+    const { supabase } = auth;
 
     const body: unknown = await request.json().catch(() => null);
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
