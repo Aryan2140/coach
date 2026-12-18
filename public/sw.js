@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coach-static-v6';
+const CACHE_NAME = 'coach-static-v7';
 
 const IMMUTABLE_STATIC_RE = /^\/_next\/static\//;
 const MEDIA_ASSET_RE = /^\/(?:icons|splash)\//;

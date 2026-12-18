@@ -514,33 +514,78 @@ export async function subscribeDeviceToPush(vapidPublicKey: string): Promise<{
 
     const rawKey = typeof vapidPublicKey === 'string' ? vapidPublicKey : '';
     const cleanedKey = sanitizeVapidPublicKey(rawKey);
+    const keyPreview =
+      cleanedKey.length > 12
+        ? `${cleanedKey.slice(0, 6)}...${cleanedKey.slice(-6)}`
+        : cleanedKey || '(empty)';
+
     let applicationServerKey: Uint8Array<ArrayBuffer>;
     try {
       applicationServerKey = urlBase64ToUint8Array(cleanedKey);
     } catch {
       return {
         ok: false,
-        error: `Invalid VAPID public key encoding (raw length: ${rawKey.length}, cleaned length: ${cleanedKey.length}).`,
+        error: `Invalid VAPID public key encoding (${keyPreview}, rawLen=${rawKey.length}, len=${cleanedKey.length}).`,
       };
     }
 
-    if (applicationServerKey.length !== 65 || applicationServerKey[0] !== 0x04) {
-      const firstByte =
-        applicationServerKey.length > 0
-          ? `0x${applicationServerKey[0].toString(16).padStart(2, '0')}`
-          : 'none';
+    const firstByte =
+      applicationServerKey.length > 0
+        ? `0x${applicationServerKey[0].toString(16).padStart(2, '0')}`
+        : 'none';
+
+    if (
+      applicationServerKey.byteOffset !== 0 ||
+      applicationServerKey.byteLength !== 65 ||
+      applicationServerKey[0] !== 0x04
+    ) {
       return {
         ok: false,
-        error: `Invalid P-256 VAPID public key (raw length: ${rawKey.length}, cleaned length: ${cleanedKey.length}, decoded bytes: ${applicationServerKey.length}, first byte: ${firstByte}; expected 65 bytes starting with 0x04).`,
+        error: `Invalid P-256 VAPID public key (${keyPreview}, len=${cleanedKey.length}, byteLength=${applicationServerKey.byteLength}, byteOffset=${applicationServerKey.byteOffset}, firstByte=${firstByte}; expected 65 bytes starting with 0x04).`,
       };
     }
+
+    let importKeySucceeded = false;
+    if (typeof crypto !== 'undefined' && crypto.subtle?.importKey) {
+      try {
+        await crypto.subtle.importKey(
+          'raw',
+          applicationServerKey,
+          { name: 'ECDSA', namedCurve: 'P-256' },
+          false,
+          []
+        );
+        importKeySucceeded = true;
+      } catch (cryptoErr) {
+        const msg =
+          cryptoErr instanceof Error ? cryptoErr.message : String(cryptoErr);
+        return {
+          ok: false,
+          error: `Web Crypto P-256 importKey failed: ${msg} (${keyPreview}, len=${cleanedKey.length}, byteLength=${applicationServerKey.byteLength}, firstByte=${firstByte}).`,
+        };
+      }
+    }
+
+    const keyTypeLabel =
+      applicationServerKey instanceof Uint8Array
+        ? 'Uint8Array'
+        : typeof applicationServerKey;
 
     let sub = await targetReg.pushManager.getSubscription();
     if (!sub) {
-      sub = await targetReg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey,
-      });
+      try {
+        sub = await targetReg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey,
+        });
+      } catch (subErr) {
+        const subMsg =
+          subErr instanceof Error ? subErr.message : 'pushManager.subscribe failed';
+        return {
+          ok: false,
+          error: `${subMsg} [key=${keyPreview}, len=${cleanedKey.length}, byteLength=${applicationServerKey.byteLength}, byteOffset=${applicationServerKey.byteOffset}, firstByte=${firstByte}, importKey=${importKeySucceeded ? 'ok' : 'skipped'}, type=${keyTypeLabel}]`,
+        };
+      }
     }
 
     const json = sub.toJSON();
