@@ -410,8 +410,12 @@ export function detectBrowserPushCapabilities(env?: {
   };
 }
 
+export function sanitizeVapidPublicKey(raw: string): string {
+  return raw.replace(/[\s'"]/g, '');
+}
+
 export function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
-  const cleaned = base64String.trim();
+  const cleaned = sanitizeVapidPublicKey(base64String).replace(/=+$/, '');
   const padding = '='.repeat((4 - (cleaned.length % 4)) % 4);
   const base64 = (cleaned + padding).replace(/-/g, '+').replace(/_/g, '/');
   const rawData =
@@ -446,12 +450,23 @@ export function getReadableDeviceLabel(): string {
 
 export async function getActiveBrowserPushSubscription(): Promise<PushSubscription | null> {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
   try {
-    const reg = await navigator.serviceWorker.ready;
-    if (!reg.pushManager) return null;
+    const sw = navigator.serviceWorker;
+    const regPromise =
+      typeof sw.getRegistration === 'function' ? sw.getRegistration() : sw.ready;
+    const reg = await Promise.race<ServiceWorkerRegistration | undefined>([
+      regPromise,
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => resolve(undefined), 2500);
+      }),
+    ]);
+    if (!reg || !reg.pushManager) return null;
     return await reg.pushManager.getSubscription();
   } catch {
     return null;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -497,11 +512,34 @@ export async function subscribeDeviceToPush(vapidPublicKey: string): Promise<{
     const readyReg = await navigator.serviceWorker.ready;
     const targetReg = readyReg ?? registration;
 
+    const rawKey = typeof vapidPublicKey === 'string' ? vapidPublicKey : '';
+    const cleanedKey = sanitizeVapidPublicKey(rawKey);
+    let applicationServerKey: Uint8Array<ArrayBuffer>;
+    try {
+      applicationServerKey = urlBase64ToUint8Array(cleanedKey);
+    } catch {
+      return {
+        ok: false,
+        error: `Invalid VAPID public key encoding (raw length: ${rawKey.length}, cleaned length: ${cleanedKey.length}).`,
+      };
+    }
+
+    if (applicationServerKey.length !== 65 || applicationServerKey[0] !== 0x04) {
+      const firstByte =
+        applicationServerKey.length > 0
+          ? `0x${applicationServerKey[0].toString(16).padStart(2, '0')}`
+          : 'none';
+      return {
+        ok: false,
+        error: `Invalid P-256 VAPID public key (raw length: ${rawKey.length}, cleaned length: ${cleanedKey.length}, decoded bytes: ${applicationServerKey.length}, first byte: ${firstByte}; expected 65 bytes starting with 0x04).`,
+      };
+    }
+
     let sub = await targetReg.pushManager.getSubscription();
     if (!sub) {
       sub = await targetReg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+        applicationServerKey,
       });
     }
 

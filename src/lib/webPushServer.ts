@@ -9,21 +9,25 @@ import type {
 
 let vapidInitialized = false;
 
+function sanitizeVapidKey(raw: string | undefined): string {
+  return (raw ?? '').replace(/[\s'"]/g, '');
+}
+
 export function getVapidPublicKey(): string | null {
-  const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
+  const pub = sanitizeVapidKey(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY);
   return pub || null;
 }
 
 export function isWebPushConfigured(): boolean {
-  const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
-  const priv = process.env.VAPID_PRIVATE_KEY?.trim();
+  const pub = sanitizeVapidKey(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY);
+  const priv = sanitizeVapidKey(process.env.VAPID_PRIVATE_KEY);
   return Boolean(pub && priv);
 }
 
 function ensureVapidConfigured(): boolean {
   if (vapidInitialized) return true;
-  const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
-  const priv = process.env.VAPID_PRIVATE_KEY?.trim();
+  const pub = sanitizeVapidKey(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY);
+  const priv = sanitizeVapidKey(process.env.VAPID_PRIVATE_KEY);
   const subject =
     process.env.VAPID_SUBJECT?.trim() || 'mailto:notifications@coach-app.local';
 

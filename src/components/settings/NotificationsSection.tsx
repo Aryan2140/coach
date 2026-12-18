@@ -93,6 +93,7 @@ export function NotificationsSection() {
   const {
     prefs,
     loading,
+    loadError,
     saving,
     savedNotice,
     error,
@@ -105,6 +106,7 @@ export function NotificationsSection() {
     caps,
     timezoneOptions,
     scheduledMealsList,
+    reloadPreferences,
     updatePrefs,
     handleEnableOnDevice,
     handleDisableOnDevice,
@@ -119,6 +121,27 @@ export function NotificationsSection() {
         <div className="h-5 w-40 rounded bg-elevated" />
         <div className="h-12 w-full rounded-xl bg-elevated" />
         <div className="h-12 w-full rounded-xl bg-elevated" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div
+        role="alert"
+        className="rounded-2xl bg-surface border border-line p-4 space-y-3"
+      >
+        <div className="flex items-start gap-2.5">
+          <AlertCircle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
+          <p className="text-[13px] text-ink leading-relaxed">{loadError}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void reloadPreferences()}
+          className="min-h-10 px-4 rounded-xl border border-line bg-elevated text-[12px] font-medium text-ink hover:border-accent transition-colors"
+        >
+          Retry
+        </button>
       </div>
     );
   }

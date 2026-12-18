@@ -97,23 +97,41 @@ export function useNotificationSettings(params: {
     };
   }, []);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+  const requestIdRef = useRef(0);
+
+  const reloadPreferences = useCallback(() => {
+    setLoading(true);
+    setLoadError(null);
+    setError(null);
+    setReloadToken((n) => n + 1);
+  }, []);
+
   useEffect(() => {
-    let cancelled = false;
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10_000);
 
     const load = async () => {
-      setLoading(true);
-      setCaps(detectBrowserPushCapabilities());
       try {
         const [res, browserSub] = await Promise.all([
-          fetch('/api/notifications/preferences', { cache: 'no-store' }),
-          getActiveBrowserPushSubscription(),
+          fetch('/api/notifications/preferences', {
+            cache: 'no-store',
+            signal: controller.signal,
+          }),
+          getActiveBrowserPushSubscription().catch(() => null),
         ]);
-        if (cancelled) return;
+        if (requestIdRef.current !== requestId) return;
 
+        setCaps(detectBrowserPushCapabilities());
         setIsDeviceSubscribed(Boolean(browserSub));
 
         if (!res.ok) {
-          setError('Could not load notification preferences.');
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          setLoadError(data.error || `Could not load notification preferences (${res.status}).`);
           return;
         }
 
@@ -124,7 +142,7 @@ export function useNotificationSettings(params: {
           vapidPublicKey: string | null;
           webPushConfigured: boolean;
         };
-        if (cancelled) return;
+        if (requestIdRef.current !== requestId) return;
 
         const detectedTz = detectBrowserTimezone();
         const loadedPrefs =
@@ -136,18 +154,29 @@ export function useNotificationSettings(params: {
         setActiveDeviceCount(data.activeDeviceCount ?? 0);
         setVapidPublicKey(data.vapidPublicKey ?? null);
         setWebPushConfigured(Boolean(data.webPushConfigured));
-      } catch {
-        if (!cancelled) setError('Could not load notification preferences.');
+      } catch (err) {
+        if (requestIdRef.current !== requestId) return;
+        const isAbort = err instanceof Error && err.name === 'AbortError';
+        setLoadError(
+          isAbort
+            ? 'Loading notification settings timed out. Check your connection and try again.'
+            : 'Could not load notification preferences. Check your connection and try again.'
+        );
       } finally {
-        if (!cancelled) setLoading(false);
+        clearTimeout(timeoutId);
+        if (requestIdRef.current === requestId) {
+          setLoading(false);
+        }
       }
     };
 
     void load();
     return () => {
-      cancelled = true;
+      requestIdRef.current += 1;
+      clearTimeout(timeoutId);
+      controller.abort();
     };
-  }, []);
+  }, [reloadToken]);
 
   const timezoneOptions = useMemo(() => {
     const exists = COMMON_TIMEZONES.some((tz) => tz.value === prefs.timezone);
@@ -283,6 +312,7 @@ export function useNotificationSettings(params: {
   return {
     prefs,
     loading,
+    loadError,
     saving,
     savedNotice,
     error,
@@ -295,6 +325,7 @@ export function useNotificationSettings(params: {
     caps,
     timezoneOptions,
     scheduledMealsList,
+    reloadPreferences,
     updatePrefs,
     handleEnableOnDevice,
     handleDisableOnDevice,

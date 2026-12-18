@@ -29,12 +29,24 @@ export async function GET() {
         .eq('is_active', true),
     ]);
 
+    if (prefsRes.error) {
+      console.error('[notifications/preferences GET prefs]', prefsRes.error);
+      return NextResponse.json(
+        { error: 'Failed to load notification preferences.' },
+        { status: 500, headers: NO_STORE_HEADERS }
+      );
+    }
+
+    if (subsRes.error) {
+      console.error('[notifications/preferences GET subs]', subsRes.error);
+    }
+
     const preferences = normalizeNotificationPreferences(
       prefsRes.data,
       user.id,
       'UTC'
     );
-    const devices = subsRes.data ?? [];
+    const devices = subsRes.error ? [] : (subsRes.data ?? []);
 
     return NextResponse.json(
       {
