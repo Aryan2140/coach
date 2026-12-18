@@ -2,12 +2,10 @@
 
 import React from 'react';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
-import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
 
 export function UnitPreferencesSection() {
-  const { preferences, updatePreferences, toggleMassUnit, toggleEnergyUnit } =
-    usePreferences();
+  const { preferences, updatePreferences } = usePreferences();
 
   const massMode: 'kg' | 'lbs' | 'both' =
     preferences.show_kg && preferences.show_lbs
@@ -169,66 +167,6 @@ export function UnitPreferencesSection() {
           )}
         </div>
       </section>
-
-      <CollapsibleSection
-        title="Advanced Toggles"
-        summary={`${massMode} / ${energyMode}`}
-      >
-        <div className="grid grid-cols-2 gap-2 pt-2">
-          <button
-            type="button"
-            aria-pressed={preferences.show_kg}
-            onClick={() => void toggleMassUnit('kg')}
-            className={`min-h-12 px-3.5 rounded-xl border text-[12px] font-medium flex items-center justify-between ${
-              preferences.show_kg
-                ? 'bg-elevated border-accent/40 text-ink'
-                : 'bg-elevated/50 border-line text-muted'
-            }`}
-          >
-            <span>Show kg</span>
-            <span>{preferences.show_kg ? 'On' : 'Off'}</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={preferences.show_lbs}
-            onClick={() => void toggleMassUnit('lbs')}
-            className={`min-h-12 px-3.5 rounded-xl border text-[12px] font-medium flex items-center justify-between ${
-              preferences.show_lbs
-                ? 'bg-elevated border-accent/40 text-ink'
-                : 'bg-elevated/50 border-line text-muted'
-            }`}
-          >
-            <span>Show lbs</span>
-            <span>{preferences.show_lbs ? 'On' : 'Off'}</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={preferences.show_kcal}
-            onClick={() => void toggleEnergyUnit('kcal')}
-            className={`min-h-12 px-3.5 rounded-xl border text-[12px] font-medium flex items-center justify-between ${
-              preferences.show_kcal
-                ? 'bg-elevated border-positive/40 text-ink'
-                : 'bg-elevated/50 border-line text-muted'
-            }`}
-          >
-            <span>Show kcal</span>
-            <span>{preferences.show_kcal ? 'On' : 'Off'}</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={preferences.show_kj}
-            onClick={() => void toggleEnergyUnit('kj')}
-            className={`min-h-12 px-3.5 rounded-xl border text-[12px] font-medium flex items-center justify-between ${
-              preferences.show_kj
-                ? 'bg-elevated border-positive/40 text-ink'
-                : 'bg-elevated/50 border-line text-muted'
-            }`}
-          >
-            <span>Show kJ</span>
-            <span>{preferences.show_kj ? 'On' : 'Off'}</span>
-          </button>
-        </div>
-      </CollapsibleSection>
     </div>
   );
 }

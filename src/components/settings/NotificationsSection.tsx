@@ -331,22 +331,22 @@ export function NotificationsSection() {
 
           {prefs.quiet_hours_enabled && (
             <div className="grid grid-cols-2 gap-2.5">
-              <label className="space-y-1">
+              <label className="block min-w-0 space-y-1">
                 <span className="text-[11px] font-medium text-muted">Start</span>
                 <input
                   type="time"
                   value={prefs.quiet_hours_start}
                   onChange={(e) => updatePrefs({ quiet_hours_start: e.target.value })}
-                  className="w-full min-h-11 rounded-xl bg-elevated border border-line px-3 text-[13px] text-ink tabular-nums"
+                  className="block w-full min-w-0 max-w-full appearance-none min-h-11 rounded-xl bg-elevated border border-line px-3 text-[13px] text-ink tabular-nums"
                 />
               </label>
-              <label className="space-y-1">
+              <label className="block min-w-0 space-y-1">
                 <span className="text-[11px] font-medium text-muted">End</span>
                 <input
                   type="time"
                   value={prefs.quiet_hours_end}
                   onChange={(e) => updatePrefs({ quiet_hours_end: e.target.value })}
-                  className="w-full min-h-11 rounded-xl bg-elevated border border-line px-3 text-[13px] text-ink tabular-nums"
+                  className="block w-full min-w-0 max-w-full appearance-none min-h-11 rounded-xl bg-elevated border border-line px-3 text-[13px] text-ink tabular-nums"
                 />
               </label>
             </div>
@@ -756,7 +756,7 @@ export function NotificationsSection() {
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                <label className="space-y-1">
+                <label className="block min-w-0 space-y-1">
                   <span className="text-[11px] font-medium text-muted">Window start</span>
                   <input
                     type="time"
@@ -764,10 +764,10 @@ export function NotificationsSection() {
                     onChange={(e) =>
                       updatePrefs({ hydration_window_start: e.target.value })
                     }
-                    className="w-full min-h-10 rounded-xl bg-elevated border border-line px-3 text-[13px] text-ink tabular-nums"
+                    className="block w-full min-w-0 max-w-full appearance-none min-h-10 rounded-xl bg-elevated border border-line px-3 text-[13px] text-ink tabular-nums"
                   />
                 </label>
-                <label className="space-y-1">
+                <label className="block min-w-0 space-y-1">
                   <span className="text-[11px] font-medium text-muted">Window end</span>
                   <input
                     type="time"
@@ -775,7 +775,7 @@ export function NotificationsSection() {
                     onChange={(e) =>
                       updatePrefs({ hydration_window_end: e.target.value })
                     }
-                    className="w-full min-h-10 rounded-xl bg-elevated border border-line px-3 text-[13px] text-ink tabular-nums"
+                    className="block w-full min-w-0 max-w-full appearance-none min-h-10 rounded-xl bg-elevated border border-line px-3 text-[13px] text-ink tabular-nums"
                   />
                 </label>
               </div>

@@ -46,20 +46,20 @@ const SplitBuilderModal = dynamic(
 );
 
 type SettingsTab =
-  | 'units'
+  | 'notifications'
   | 'themes'
   | 'nutrition'
   | 'splits'
   | 'progress'
-  | 'notifications'
+  | 'units'
   | 'account';
 const VALID_SETTINGS_TABS = new Set<SettingsTab>([
-  'units',
+  'notifications',
   'themes',
   'nutrition',
   'splits',
   'progress',
-  'notifications',
+  'units',
   'account',
 ]);
 
@@ -79,7 +79,7 @@ export function SettingsView() {
   const initialTab: SettingsTab =
     sectionParam && VALID_SETTINGS_TABS.has(sectionParam)
       ? sectionParam
-      : 'units';
+      : 'notifications';
 
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   const [lastSectionParam, setLastSectionParam] = useState<string | null>(
@@ -103,12 +103,12 @@ export function SettingsView() {
     label: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { id: 'units', label: 'Units', icon: Scale },
+    { id: 'notifications', label: 'Alerts', icon: Bell },
     { id: 'themes', label: 'Themes', icon: Palette },
     { id: 'nutrition', label: 'Nutrition', icon: Flame },
     { id: 'splits', label: 'Splits', icon: Layers },
     { id: 'progress', label: 'Progress', icon: TrendingUp },
-    { id: 'notifications', label: 'Alerts', icon: Bell },
+    { id: 'units', label: 'Units', icon: Scale },
     { id: 'account', label: 'Account', icon: User },
   ];
 
