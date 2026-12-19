@@ -122,16 +122,17 @@ export function isWithinQuietHours(
 }
 
 /**
- * Returns true if `nowMinutes` is within `[targetMinutes, targetMinutes + windowMinutes)`.
- * Handles midnight wraparound cleanly.
+ * Returns true if `nowMinutes` is within `[targetMinutes, targetMinutes + windowMinutes)`
+ * on the same local calendar day (no midnight wraparound, so a 23:55 reminder never
+ * falsely fires at 00:05 the next day and burns the next day's dedupe key).
  */
 export function isTimeWindowHit(
   nowMinutes: number,
   targetMinutes: number,
   windowMinutes = DEFAULT_DISPATCH_WINDOW_MINUTES
 ): boolean {
-  const normalizedTarget = ((targetMinutes % 1440) + 1440) % 1440;
-  const delta = (nowMinutes - normalizedTarget + 1440) % 1440;
+  if (targetMinutes < 0 || targetMinutes >= 1440) return false;
+  const delta = nowMinutes - targetMinutes;
   return delta >= 0 && delta < Math.max(1, windowMinutes);
 }
 

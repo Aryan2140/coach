@@ -141,10 +141,18 @@ async function handleDispatch(request: Request) {
   }
 
   // 2. Evaluate recurring notification preferences for opted-in users with active subscriptions
-  const { data: enabledPrefsRows } = await admin
+  const { data: enabledPrefsRows, error: prefsError } = await admin
     .from('notification_preferences')
     .select('*')
     .eq('enabled', true);
+
+  if (prefsError) {
+    console.error('[notifications/dispatch] Failed loading notification_preferences:', prefsError);
+    return NextResponse.json(
+      { error: 'Failed to load notification preferences.' },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
+  }
 
   const enabledPrefs = (enabledPrefsRows as NotificationPreferences[] | null) ?? [];
   if (enabledPrefs.length === 0) {
@@ -162,11 +170,19 @@ async function handleDispatch(request: Request) {
   }
 
   const candidateUserIds = enabledPrefs.map((p) => p.user_id);
-  const { data: activeSubUsers } = await admin
+  const { data: activeSubUsers, error: subsError } = await admin
     .from('push_subscriptions')
     .select('user_id')
     .in('user_id', candidateUserIds)
     .eq('is_active', true);
+
+  if (subsError) {
+    console.error('[notifications/dispatch] Failed loading push_subscriptions:', subsError);
+    return NextResponse.json(
+      { error: 'Failed to load active push subscriptions.' },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
+  }
 
   const usersWithSubs = new Set(
     ((activeSubUsers as Array<{ user_id: string }> | null) ?? []).map((r) => r.user_id)

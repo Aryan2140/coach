@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import {
   createDefaultNotificationPreferences,
@@ -8,6 +10,7 @@ import {
 import {
   evaluateDueNotificationsForUser,
   getZonedClockParts,
+  isTimeWindowHit,
   isWithinQuietHours,
 } from '../src/lib/pushScheduler.ts';
 
@@ -506,4 +509,278 @@ test('normalizeNotificationPreferences safely clamps out-of-range inputs and inv
   assert.equal(normalized.hydration_interval_minutes, 30);
   assert.equal(normalized.hydration_daily_target_ml, 10000);
   assert.equal(normalized.split_reminder_time, '08:00');
+});
+
+test('isTimeWindowHit does not wrap across midnight and burn the next day eventKey', () => {
+  // 23:55 (1435) should hit at 23:58 (1438), but NOT at 00:05 (5) the next morning
+  assert.equal(isTimeWindowHit(1438, 1435, 20), true);
+  assert.equal(isTimeWindowHit(5, 1435, 20), false);
+  // 00:00 (0) should hit at 00:05 (5), not at 23:55 (1435)
+  assert.equal(isTimeWindowHit(5, 0, 20), true);
+  assert.equal(isTimeWindowHit(1435, 0, 20), false);
+});
+
+test('full 24-hour 5-minute cron sweep in Asia/Kolkata fires every meal, split, and 90m hydration alert exactly once', () => {
+  // Simulate Saturday 2026-12-19 in Asia/Kolkata (UTC+05:30):
+  // 2026-12-19 00:00 IST == 2026-12-18T18:30:00Z
+  const startUtcMs = Date.parse('2026-12-18T18:30:00Z');
+  const carbLoadProfileId = 'mp_carb';
+  const restDayProfileId = 'mp_rest';
+
+  const userPrefs = {
+    user_id: 'u-1',
+    show_kg: true,
+    show_lbs: false,
+    primary_mass_unit: 'kg',
+    show_kcal: true,
+    show_kj: false,
+    primary_energy_unit: 'kcal',
+    nutrition_mode: 'meal_plan',
+    daily_energy_target_kcal: 2283,
+    daily_protein_target_g: 142,
+    daily_carbs_target_g: 303,
+    daily_fat_target_g: 48,
+    custom_nutrients: [],
+    macro_schedule: {
+      profiles: [
+        {
+          id: carbLoadProfileId,
+          name: 'Carb Load',
+          color: 'cyan',
+          energy_kcal: 2283,
+          protein_g: 142,
+          carbs_g: 303,
+          fat_g: 48,
+          custom_targets: {},
+        },
+        {
+          id: restDayProfileId,
+          name: 'Rest Day',
+          color: 'coral',
+          energy_kcal: 1892,
+          protein_g: 135,
+          carbs_g: 209,
+          fat_g: 50,
+          custom_targets: {},
+        },
+      ],
+      weekday_profile_ids: {
+        '6': carbLoadProfileId, // Saturday -> Carb Load
+      },
+      date_profile_ids: {},
+    },
+    created_at: '',
+    updated_at: '',
+  };
+
+  const meals = [
+    {
+      id: 'm-breakfast',
+      user_id: 'u-1',
+      name: 'Breakfast',
+      meal_slot: 'breakfast',
+      macro_profile_id: null,
+      notes: null,
+      is_archived: false,
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 'm-lunch',
+      user_id: 'u-1',
+      name: 'Tuna Wrap',
+      meal_slot: 'lunch',
+      macro_profile_id: null,
+      notes: null,
+      is_archived: false,
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 'm-pre',
+      user_id: 'u-1',
+      name: 'Rice Cakes',
+      meal_slot: 'pre_workout',
+      macro_profile_id: carbLoadProfileId,
+      notes: null,
+      is_archived: false,
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 'm-rest-dinner',
+      user_id: 'u-1',
+      name: 'Eggs and Chicken',
+      meal_slot: 'dinner',
+      macro_profile_id: restDayProfileId, // Should NOT fire on Saturday (Carb Load)
+      notes: null,
+      is_archived: false,
+      created_at: '',
+      updated_at: '',
+    },
+  ];
+
+  const mealSchedules = [
+    {
+      id: 'ms-1',
+      user_id: 'u-1',
+      meal_id: 'm-breakfast',
+      recurrence_type: 'daily',
+      weekdays: [],
+      interval_value: 1,
+      anchor_date: '2026-12-04',
+      scheduled_time: '09:00:00',
+      is_active: true,
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 'ms-2',
+      user_id: 'u-1',
+      meal_id: 'm-lunch',
+      recurrence_type: 'daily',
+      weekdays: [],
+      interval_value: 1,
+      anchor_date: '2026-12-04',
+      scheduled_time: '12:00:00',
+      is_active: true,
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 'ms-3',
+      user_id: 'u-1',
+      meal_id: 'm-pre',
+      recurrence_type: 'daily',
+      weekdays: [],
+      interval_value: 1,
+      anchor_date: '2026-12-04',
+      scheduled_time: '17:00:00',
+      is_active: true,
+      created_at: '',
+      updated_at: '',
+    },
+    {
+      id: 'ms-4',
+      user_id: 'u-1',
+      meal_id: 'm-rest-dinner',
+      recurrence_type: 'daily',
+      weekdays: [],
+      interval_value: 1,
+      anchor_date: '2026-12-04',
+      scheduled_time: '22:00:00',
+      is_active: true,
+      created_at: '',
+      updated_at: '',
+    },
+  ];
+
+  const splits = [
+    {
+      id: 'sp-sat',
+      user_id: 'u-1',
+      name: 'Posterior',
+      accent_color: 'cyan',
+      recurrence_type: 'weekdays',
+      weekdays: [6], // Saturday
+      interval_value: 1,
+      anchor_date: '2026-12-04',
+      short_enabled: false,
+      is_active: true,
+      sort_order: 0,
+      created_at: '',
+      updated_at: '',
+    },
+  ];
+
+  const deliveredKeys = new Set();
+  const firedEvents = [];
+
+  // 288 ticks at 5-minute intervals covering 00:00 -> 23:55 IST
+  for (let tick = 0; tick < 288; tick += 1) {
+    const now = new Date(startUtcMs + tick * 5 * 60_000);
+    const due = evaluateDueNotificationsForUser(
+      makeBaseInput({
+        now,
+        userPrefs,
+        meals,
+        mealSchedules,
+        splits,
+        notificationPrefs: {
+          timezone: 'Asia/Kolkata',
+          quiet_hours_enabled: false,
+          meal_reminders_enabled: true,
+          meal_reminder_offset_minutes: 0,
+          meal_skip_if_logged: true,
+          split_reminder_enabled: true,
+          split_reminder_time: '16:00',
+          split_include_rest_days: false,
+          hydration_enabled: true,
+          hydration_interval_minutes: 90,
+          hydration_window_start: '08:00',
+          hydration_window_end: '20:00',
+          hydration_daily_target_ml: 2500,
+        },
+      })
+    );
+
+    for (const candidate of due) {
+      if (!deliveredKeys.has(candidate.eventKey)) {
+        deliveredKeys.add(candidate.eventKey);
+        const clock = getZonedClockParts(now, 'Asia/Kolkata');
+        firedEvents.push({
+          type: candidate.type,
+          eventKey: candidate.eventKey,
+          title: candidate.payload.title,
+          hhmm: `${String(clock.hour).padStart(2, '0')}:${String(clock.minute).padStart(2, '0')}`,
+        });
+      }
+    }
+  }
+
+  const mealsFired = firedEvents.filter((e) => e.type === 'meal_reminder');
+  assert.deepEqual(
+    mealsFired.map((e) => [e.eventKey, e.hhmm]),
+    [
+      ['meal:m-breakfast:2026-12-19', '09:00'],
+      ['meal:m-lunch:2026-12-19', '12:00'],
+      ['meal:m-pre:2026-12-19', '17:00'],
+    ]
+  );
+
+  const splitsFired = firedEvents.filter((e) => e.type === 'split_reminder');
+  assert.equal(splitsFired.length, 1);
+  assert.equal(splitsFired[0].hhmm, '16:00');
+  assert.match(splitsFired[0].title, /Posterior/);
+
+  const hydrationFired = firedEvents.filter((e) => e.type === 'hydration');
+  assert.deepEqual(
+    hydrationFired.map((e) => e.hhmm),
+    ['08:00', '09:30', '11:00', '12:30', '14:00', '15:30', '17:00', '18:30', '20:00']
+  );
+});
+
+test('Supabase pg_cron notification dispatch migration schedules 5-minute Vault-backed HTTP POST', () => {
+  const migrationPath = path.join(
+    process.cwd(),
+    'supabase/migrations/20261219000001_schedule_notification_dispatch.sql'
+  );
+  const sql = fs.readFileSync(migrationPath, 'utf8');
+  assert.match(sql, /CREATE EXTENSION IF NOT EXISTS pg_cron/);
+  assert.match(sql, /CREATE EXTENSION IF NOT EXISTS pg_net/);
+  assert.match(sql, /vault\.decrypted_secrets/);
+  assert.match(sql, /coach_dispatch_url/);
+  assert.match(sql, /coach_cron_secret/);
+  assert.match(sql, /'\*\/5 \* \* \* \*'/);
+  assert.match(sql, /net\.http_post/);
+  assert.match(sql, /'Bearer ' \|\| cron_secret/);
+
+  const pushServerSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/lib/webPushServer.ts'),
+    'utf8'
+  );
+  assert.match(
+    pushServerSrc,
+    /from\('push_delivery_logs'\)\.delete\(\)\.eq\('id', logId\)/
+  );
 });

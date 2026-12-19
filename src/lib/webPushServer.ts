@@ -211,13 +211,19 @@ export async function sendPushToUserSubscriptions(params: {
   );
 
   if (logId) {
-    await supabase
-      .from('push_delivery_logs')
-      .update({
-        delivered_count: delivered,
-        failed_count: failed,
-      })
-      .eq('id', logId);
+    if (delivered === 0 && failed > 0 && removedExpired < subscriptions.length) {
+      // Release the dedupe lock on transient delivery failure so the next cron tick
+      // within the dispatch window can retry automatically.
+      await supabase.from('push_delivery_logs').delete().eq('id', logId);
+    } else {
+      await supabase
+        .from('push_delivery_logs')
+        .update({
+          delivered_count: delivered,
+          failed_count: failed,
+        })
+        .eq('id', logId);
+    }
   }
 
   return {
