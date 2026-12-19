@@ -110,19 +110,15 @@ export async function POST(request: Request) {
       }
     }
 
-    const exerciseName =
-      typeof obj.exerciseName === 'string' && obj.exerciseName.trim()
-        ? obj.exerciseName.trim().slice(0, 80)
-        : 'Next Set';
     const nextSetLabel =
       typeof obj.nextSetLabel === 'string' && obj.nextSetLabel.trim()
         ? obj.nextSetLabel.trim().slice(0, 80)
-        : 'Time to lift.';
+        : 'Next set is ready.';
 
     const dedupeKey = `rest:${fireAtDate.getTime()}:${crypto.randomUUID().slice(0, 8)}`;
     const payload: PushNotificationPayload = {
-      title: `Rest Complete · ${exerciseName}`,
-      body: `${nextSetLabel} Tap to return to your workout.`,
+      title: 'Rest Complete',
+      body: nextSetLabel,
       url: '/workout',
       tag: 'coach-rest-timer',
       type: 'rest_timer',

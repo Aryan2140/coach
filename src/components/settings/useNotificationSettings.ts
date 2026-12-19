@@ -9,6 +9,7 @@ import {
   getActiveBrowserPushSubscription,
   subscribeDeviceToPush,
   unsubscribeDeviceFromPush,
+  type ActivePushDevice,
   type BrowserPushCapabilities,
 } from '@/lib/notifications';
 import type { Meal, MealSchedule, NotificationPreferences } from '@/types/database';
@@ -30,7 +31,9 @@ export function useNotificationSettings(params: {
 
   const [vapidPublicKey, setVapidPublicKey] = useState<string | null>(null);
   const [webPushConfigured, setWebPushConfigured] = useState(true);
+  const [devices, setDevices] = useState<ActivePushDevice[]>([]);
   const [activeDeviceCount, setActiveDeviceCount] = useState(0);
+  const [currentEndpoint, setCurrentEndpoint] = useState<string | null>(null);
   const [isDeviceSubscribed, setIsDeviceSubscribed] = useState(false);
   const [deviceBusy, setDeviceBusy] = useState(false);
 
@@ -45,6 +48,18 @@ export function useNotificationSettings(params: {
   );
 
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const applyServerDevices = useCallback(
+    (nextDevices?: ActivePushDevice[], nextCount?: number) => {
+      if (Array.isArray(nextDevices)) {
+        setDevices(nextDevices);
+        setActiveDeviceCount(nextDevices.length);
+      } else if (typeof nextCount === 'number') {
+        setActiveDeviceCount(nextCount);
+      }
+    },
+    []
+  );
 
   const persistPreferences = useCallback(async (next: NotificationPreferences) => {
     setSaving(true);
@@ -127,7 +142,9 @@ export function useNotificationSettings(params: {
         if (requestIdRef.current !== requestId) return;
 
         setCaps(detectBrowserPushCapabilities());
-        setIsDeviceSubscribed(Boolean(browserSub));
+        const localEndpoint = browserSub?.endpoint ?? null;
+        setCurrentEndpoint(localEndpoint);
+        setIsDeviceSubscribed(Boolean(localEndpoint));
 
         if (!res.ok) {
           const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -139,6 +156,7 @@ export function useNotificationSettings(params: {
           preferences: NotificationPreferences;
           hasSavedRow: boolean;
           activeDeviceCount: number;
+          devices?: ActivePushDevice[];
           vapidPublicKey: string | null;
           webPushConfigured: boolean;
         };
@@ -151,7 +169,7 @@ export function useNotificationSettings(params: {
             : data.preferences;
 
         setPrefs(loadedPrefs);
-        setActiveDeviceCount(data.activeDeviceCount ?? 0);
+        applyServerDevices(data.devices, data.activeDeviceCount ?? 0);
         setVapidPublicKey(data.vapidPublicKey ?? null);
         setWebPushConfigured(Boolean(data.webPushConfigured));
       } catch (err) {
@@ -176,7 +194,7 @@ export function useNotificationSettings(params: {
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [reloadToken]);
+  }, [applyServerDevices, reloadToken]);
 
   const timezoneOptions = useMemo(() => {
     const exists = COMMON_TIMEZONES.some((tz) => tz.value === prefs.timezone);
@@ -216,8 +234,13 @@ export function useNotificationSettings(params: {
         setError(result.error || 'Could not enable notifications on this device.');
         return;
       }
+      setCurrentEndpoint(result.endpoint ?? null);
       setIsDeviceSubscribed(true);
-      setActiveDeviceCount((c) => Math.max(1, c));
+      if (result.devices || typeof result.activeDeviceCount === 'number') {
+        applyServerDevices(result.devices, result.activeDeviceCount);
+      } else {
+        setActiveDeviceCount((c) => Math.max(1, c));
+      }
       if (!prefs.enabled) {
         updatePrefs({ enabled: true, timezone: prefs.timezone || detectBrowserTimezone() }, true);
       }
@@ -229,14 +252,90 @@ export function useNotificationSettings(params: {
   const handleDisableOnDevice = async () => {
     setDeviceBusy(true);
     setError(null);
+    setTestFeedback(null);
     try {
       const res = await unsubscribeDeviceFromPush();
       if (!res.ok) {
         setError(res.error || 'Failed to disconnect device.');
         return;
       }
+      setCurrentEndpoint(null);
       setIsDeviceSubscribed(false);
-      setActiveDeviceCount((c) => Math.max(0, c - 1));
+      if (res.devices || typeof res.activeDeviceCount === 'number') {
+        applyServerDevices(res.devices, res.activeDeviceCount);
+      } else {
+        setActiveDeviceCount((c) => Math.max(0, c - 1));
+      }
+    } finally {
+      setDeviceBusy(false);
+    }
+  };
+
+  const handleRemoveOtherDevices = async () => {
+    setDeviceBusy(true);
+    setError(null);
+    setTestFeedback(null);
+    try {
+      const removingAll = !(isDeviceSubscribed && currentEndpoint);
+      const body = removingAll
+        ? { all: true }
+        : { others: true, keepEndpoint: currentEndpoint };
+      const res = await fetch('/api/notifications/subscribe', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        activeDeviceCount?: number;
+        devices?: ActivePushDevice[];
+      };
+      if (!res.ok || !data.ok) {
+        setError(data.error || 'Could not remove other devices.');
+        return;
+      }
+      applyServerDevices(data.devices, data.activeDeviceCount);
+      setTestFeedback({
+        tone: 'ok',
+        message: removingAll ? 'Removed all devices.' : 'Removed other devices.',
+      });
+    } catch {
+      setError('Could not remove other devices.');
+    } finally {
+      setDeviceBusy(false);
+    }
+  };
+
+  const handleRemoveDevice = async (deviceId: string, deviceEndpoint: string) => {
+    setDeviceBusy(true);
+    setError(null);
+    setTestFeedback(null);
+    try {
+      const res = await fetch('/api/notifications/subscribe', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: deviceId }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        activeDeviceCount?: number;
+        devices?: ActivePushDevice[];
+      };
+      if (!res.ok || !data.ok) {
+        setError(data.error || 'Could not remove device.');
+        return;
+      }
+      if (currentEndpoint && deviceEndpoint === currentEndpoint) {
+        const sub = await getActiveBrowserPushSubscription().catch(() => null);
+        if (sub) await sub.unsubscribe().catch(() => {});
+        setCurrentEndpoint(null);
+        setIsDeviceSubscribed(false);
+      }
+      applyServerDevices(data.devices, data.activeDeviceCount);
+    } catch {
+      setError('Could not remove device.');
     } finally {
       setDeviceBusy(false);
     }
@@ -251,8 +350,13 @@ export function useNotificationSettings(params: {
         const subResult = await subscribeDeviceToPush(vapidPublicKey);
         setCaps(detectBrowserPushCapabilities());
         if (subResult.ok) {
+          setCurrentEndpoint(subResult.endpoint ?? null);
           setIsDeviceSubscribed(true);
-          setActiveDeviceCount((c) => Math.max(1, c));
+          if (subResult.devices || typeof subResult.activeDeviceCount === 'number') {
+            applyServerDevices(subResult.devices, subResult.activeDeviceCount);
+          } else {
+            setActiveDeviceCount((c) => Math.max(1, c));
+          }
         } else {
           setError(subResult.error || 'Permission is needed to send push notifications.');
           return;
@@ -274,12 +378,22 @@ export function useNotificationSettings(params: {
         ok?: boolean;
         delivered?: number;
         removedExpired?: number;
+        activeDeviceCount?: number;
+        devices?: ActivePushDevice[];
         error?: string;
       };
+      if (Array.isArray(data.devices) || typeof data.activeDeviceCount === 'number') {
+        applyServerDevices(data.devices, data.activeDeviceCount);
+      }
       if (!res.ok || !data.ok) {
         if (data.removedExpired && data.removedExpired > 0) {
-          setIsDeviceSubscribed(false);
-          setActiveDeviceCount((c) => Math.max(0, c - data.removedExpired!));
+          const stillRegistered =
+            currentEndpoint && Array.isArray(data.devices)
+              ? data.devices.some((d) => d.endpoint === currentEndpoint)
+              : false;
+          if (!stillRegistered) {
+            setIsDeviceSubscribed(false);
+          }
         }
         setTestFeedback({
           tone: 'error',
@@ -287,9 +401,14 @@ export function useNotificationSettings(params: {
         });
         return;
       }
+      const deliveredCount = data.delivered ?? 1;
+      const prunedSuffix =
+        data.removedExpired && data.removedExpired > 0
+          ? ` (${data.removedExpired} expired removed)`
+          : '';
       setTestFeedback({
         tone: 'ok',
-        message: `Test sent to ${data.delivered ?? 1} device${(data.delivered ?? 1) === 1 ? '' : 's'}.`,
+        message: `Test sent to ${deliveredCount} device${deliveredCount === 1 ? '' : 's'}${prunedSuffix}.`,
       });
     } catch {
       setTestFeedback({
@@ -309,6 +428,11 @@ export function useNotificationSettings(params: {
     updatePrefs({ muted_meal_ids: next }, true);
   };
 
+  const otherDevicesCount = useMemo(() => {
+    if (!currentEndpoint) return devices.length;
+    return devices.filter((d) => d.endpoint !== currentEndpoint).length;
+  }, [currentEndpoint, devices]);
+
   return {
     prefs,
     loading,
@@ -317,7 +441,10 @@ export function useNotificationSettings(params: {
     savedNotice,
     error,
     webPushConfigured,
+    devices,
     activeDeviceCount,
+    otherDevicesCount,
+    currentEndpoint,
     isDeviceSubscribed,
     deviceBusy,
     testBusy,
@@ -329,6 +456,8 @@ export function useNotificationSettings(params: {
     updatePrefs,
     handleEnableOnDevice,
     handleDisableOnDevice,
+    handleRemoveOtherDevices,
+    handleRemoveDevice,
     handleMasterToggle,
     handleSendTest,
     toggleMutedMeal,

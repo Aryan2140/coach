@@ -194,7 +194,9 @@ test('meal reminders honour meal scheduled_time, offset, muted_meal_ids, and ski
   assert.equal(due[0].type, 'meal_reminder');
   assert.equal(due[0].eventKey, 'meal:m-1:2026-12-18');
   assert.equal(due[0].payload.url, '/nutrition');
-  assert.match(due[0].payload.title, /Oats & Whey/);
+  assert.equal(due[0].payload.title, 'Breakfast');
+  assert.match(due[0].payload.body, /Oats & Whey/);
+  assert.doesNotMatch(due[0].payload.body, /Tap to/i);
 
   // Once m-1 is logged today, skip_if_logged suppresses the reminder
   const skipped = evaluateDueNotificationsForUser(
@@ -266,7 +268,8 @@ test('daily split reminder announces today split or rest day based on schedule a
   );
   assert.equal(withSplit.length, 1);
   assert.equal(withSplit[0].type, 'split_reminder');
-  assert.match(withSplit[0].payload.title, /Upper A/);
+  assert.equal(withSplit[0].payload.title, 'Workout');
+  assert.match(withSplit[0].payload.body, /Upper A/);
   assert.equal(withSplit[0].payload.url, '/workout');
 
   // Rest day when no split matches Friday
@@ -338,7 +341,8 @@ test('protein check-in and end-of-day logging nudge only fire when behind target
   );
   assert.equal(proteinDue.length, 1);
   assert.equal(proteinDue[0].type, 'protein_checkin');
-  assert.match(proteinDue[0].payload.body, /100g protein left/);
+  assert.equal(proteinDue[0].payload.title, 'Protein Check-In');
+  assert.equal(proteinDue[0].payload.body, '100g left (80/180g).');
 
   // Hit protein target -> no check-in alert
   const proteinMet = evaluateDueNotificationsForUser(
@@ -369,6 +373,8 @@ test('protein check-in and end-of-day logging nudge only fire when behind target
   );
   assert.equal(eodDue.length, 1);
   assert.equal(eodDue[0].type, 'eod_nudge');
+  assert.equal(eodDue[0].payload.title, 'Log Check');
+  assert.equal(eodDue[0].payload.body, '900/2500 kcal logged.');
 
   // If 2100/2500 kcal logged (84% >= 70%) -> stays silent
   const eodMet = evaluateDueNotificationsForUser(
@@ -437,7 +443,8 @@ test('active phase review fires ONLY when a nutrition phase is active and matche
   );
   assert.equal(withPhase.length, 1);
   assert.equal(withPhase[0].type, 'phase_review');
-  assert.match(withPhase[0].payload.title, /Lean Bulk Review/);
+  assert.equal(withPhase[0].payload.title, 'Phase Review');
+  assert.match(withPhase[0].payload.body, /Lean Bulk · Week /);
 });
 
 test('hydration nudges respect active window, interval slots, optional target, quiet hours, and master toggle', () => {
@@ -458,7 +465,8 @@ test('hydration nudges respect active window, interval slots, optional target, q
   assert.equal(due.length, 1);
   assert.equal(due[0].type, 'hydration');
   assert.equal(due[0].eventKey, 'hydration:2026-12-18:s1');
-  assert.match(due[0].payload.body, /3L/);
+  assert.equal(due[0].payload.title, 'Hydration');
+  assert.equal(due[0].payload.body, 'Drink water · 3L goal');
 
   // Outside active window (22:05 AEDT) -> silent
   const tenPm = new Date('2026-12-18T11:05:00Z');
@@ -732,6 +740,7 @@ test('full 24-hour 5-minute cron sweep in Asia/Kolkata fires every meal, split, 
           type: candidate.type,
           eventKey: candidate.eventKey,
           title: candidate.payload.title,
+          body: candidate.payload.body,
           hhmm: `${String(clock.hour).padStart(2, '0')}:${String(clock.minute).padStart(2, '0')}`,
         });
       }
@@ -751,13 +760,19 @@ test('full 24-hour 5-minute cron sweep in Asia/Kolkata fires every meal, split, 
   const splitsFired = firedEvents.filter((e) => e.type === 'split_reminder');
   assert.equal(splitsFired.length, 1);
   assert.equal(splitsFired[0].hhmm, '16:00');
-  assert.match(splitsFired[0].title, /Posterior/);
+  assert.equal(splitsFired[0].title, 'Workout');
+  assert.match(splitsFired[0].body, /Posterior/);
 
   const hydrationFired = firedEvents.filter((e) => e.type === 'hydration');
   assert.deepEqual(
     hydrationFired.map((e) => e.hhmm),
     ['08:00', '09:30', '11:00', '12:30', '14:00', '15:30', '17:00', '18:30', '20:00']
   );
+
+  for (const event of firedEvents) {
+    assert.doesNotMatch(event.title, /COACH/i);
+    assert.doesNotMatch(event.body, /Tap to/i);
+  }
 });
 
 test('Supabase pg_cron notification dispatch migration schedules 5-minute Vault-backed HTTP POST', () => {
@@ -783,4 +798,28 @@ test('Supabase pg_cron notification dispatch migration schedules 5-minute Vault-
     pushServerSrc,
     /from\('push_delivery_logs'\)\.delete\(\)\.eq\('id', logId\)/
   );
+  assert.match(
+    pushServerSrc,
+    /from\('push_subscriptions'\)\s*\.delete\(\)/
+  );
+
+  const testRouteSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/app/api/notifications/test/route.ts'),
+    'utf8'
+  );
+  assert.match(testRouteSrc, /title: 'Test Alert'/);
+  assert.doesNotMatch(testRouteSrc, /COACH Notifications Ready/);
+  assert.doesNotMatch(testRouteSrc, /Tap to/i);
+
+  const restRouteSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/app/api/notifications/rest-timer/route.ts'),
+    'utf8'
+  );
+  assert.match(restRouteSrc, /title: 'Rest Complete'/);
+  assert.match(restRouteSrc, /body: nextSetLabel/);
+  assert.doesNotMatch(restRouteSrc, /Tap to/i);
+
+  const swSrc = fs.readFileSync(path.join(process.cwd(), 'public/sw.js'), 'utf8');
+  assert.doesNotMatch(swSrc, /title: 'COACH'/);
+  assert.doesNotMatch(swSrc, /Open COACH/i);
 });

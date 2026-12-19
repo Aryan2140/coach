@@ -299,6 +299,8 @@ export function validatePushSubscriptionInput(body: unknown):
 
 export function validateUnsubscribeInput(body: unknown):
   | { ok: true; mode: 'single'; endpoint: string }
+  | { ok: true; mode: 'by_id'; id: string }
+  | { ok: true; mode: 'others'; keepEndpoint: string }
   | { ok: true; mode: 'all' }
   | { ok: false; error: string } {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -310,6 +312,24 @@ export function validateUnsubscribeInput(body: unknown):
   const obj = body as Record<string, unknown>;
   if (obj.all === true) {
     return { ok: true, mode: 'all' };
+  }
+  if (obj.others === true) {
+    const keepEndpoint =
+      typeof obj.keepEndpoint === 'string' ? obj.keepEndpoint.trim() : '';
+    if (!isValidPushEndpoint(keepEndpoint)) {
+      return {
+        ok: false,
+        error: 'Provide a valid keepEndpoint to remove other devices.',
+      };
+    }
+    return { ok: true, mode: 'others', keepEndpoint };
+  }
+  const id = typeof obj.id === 'string' ? obj.id.trim() : '';
+  if (id) {
+    if (id.length > 128) {
+      return { ok: false, error: 'Invalid subscription id.' };
+    }
+    return { ok: true, mode: 'by_id', id };
   }
   const endpoint = typeof obj.endpoint === 'string' ? obj.endpoint.trim() : '';
   if (!endpoint) {
@@ -470,6 +490,15 @@ export async function getActiveBrowserPushSubscription(): Promise<PushSubscripti
   }
 }
 
+export interface ActivePushDevice {
+  id: string;
+  endpoint: string;
+  platform: PushPlatform;
+  device_label: string | null;
+  last_success_at: string | null;
+  created_at?: string;
+}
+
 /**
  * Must ONLY be called inside a direct user click/tap handler (required by iOS Safari & Chrome).
  */
@@ -477,6 +506,8 @@ export async function subscribeDeviceToPush(vapidPublicKey: string): Promise<{
   ok: boolean;
   error?: string;
   endpoint?: string;
+  activeDeviceCount?: number;
+  devices?: ActivePushDevice[];
 }> {
   const caps = detectBrowserPushCapabilities();
   if (caps.needsIosHomeScreenInstall) {
@@ -605,15 +636,25 @@ export async function subscribeDeviceToPush(vapidPublicKey: string): Promise<{
       }),
     });
 
+    const data = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      activeDeviceCount?: number;
+      devices?: ActivePushDevice[];
+    };
+
     if (!res.ok) {
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
       return {
         ok: false,
         error: data.error || 'Could not save push subscription.',
       };
     }
 
-    return { ok: true, endpoint: json.endpoint };
+    return {
+      ok: true,
+      endpoint: json.endpoint,
+      activeDeviceCount: data.activeDeviceCount,
+      devices: data.devices,
+    };
   } catch (err) {
     return {
       ok: false,
@@ -622,7 +663,12 @@ export async function subscribeDeviceToPush(vapidPublicKey: string): Promise<{
   }
 }
 
-export async function unsubscribeDeviceFromPush(): Promise<{ ok: boolean; error?: string }> {
+export async function unsubscribeDeviceFromPush(): Promise<{
+  ok: boolean;
+  error?: string;
+  activeDeviceCount?: number;
+  devices?: ActivePushDevice[];
+}> {
   try {
     const sub = await getActiveBrowserPushSubscription();
     const endpoint = sub?.endpoint;
@@ -630,11 +676,27 @@ export async function unsubscribeDeviceFromPush(): Promise<{ ok: boolean; error?
       await sub.unsubscribe().catch(() => {});
     }
     if (endpoint) {
-      await fetch('/api/notifications/subscribe', {
+      const res = await fetch('/api/notifications/subscribe', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ endpoint }),
       });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        return {
+          ok: false,
+          error: data.error || 'Failed to unsubscribe device.',
+        };
+      }
+      const data = (await res.json().catch(() => ({}))) as {
+        activeDeviceCount?: number;
+        devices?: ActivePushDevice[];
+      };
+      return {
+        ok: true,
+        activeDeviceCount: data.activeDeviceCount,
+        devices: data.devices,
+      };
     }
     return { ok: true };
   } catch (err) {

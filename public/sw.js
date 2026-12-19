@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coach-static-v7';
+const CACHE_NAME = 'coach-static-v8';
 
 const IMMUTABLE_STATIC_RE = /^\/_next\/static\//;
 const MEDIA_ASSET_RE = /^\/(?:icons|splash)\//;
@@ -90,8 +90,8 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'COACH',
-    body: 'Open COACH to check your plan.',
+    title: 'Reminder',
+    body: 'Check your plan.',
     url: '/',
     tag: 'coach-alert',
     type: 'general',

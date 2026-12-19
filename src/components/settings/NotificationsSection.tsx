@@ -16,6 +16,7 @@ import {
   Share,
   Smartphone,
   Timer,
+  Trash2,
   Utensils,
   Volume2,
   VolumeX,
@@ -98,7 +99,10 @@ export function NotificationsSection() {
     savedNotice,
     error,
     webPushConfigured,
+    devices,
     activeDeviceCount,
+    otherDevicesCount,
+    currentEndpoint,
     isDeviceSubscribed,
     deviceBusy,
     testBusy,
@@ -110,6 +114,8 @@ export function NotificationsSection() {
     updatePrefs,
     handleEnableOnDevice,
     handleDisableOnDevice,
+    handleRemoveOtherDevices,
+    handleRemoveDevice,
     handleMasterToggle,
     handleSendTest,
     toggleMutedMeal,
@@ -284,6 +290,68 @@ export function NotificationsSection() {
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
             )}
             <span>{testFeedback.message}</span>
+          </div>
+        )}
+
+        {(devices.length > 1 || (!isDeviceSubscribed && devices.length > 0)) && (
+          <div className="pt-2.5 border-t border-line space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-muted tabular-nums">
+                Connected devices ({devices.length})
+              </span>
+              {otherDevicesCount > 0 && (
+                <button
+                  type="button"
+                  disabled={deviceBusy}
+                  onClick={() => void handleRemoveOtherDevices()}
+                  className="text-[11px] font-medium text-danger hover:underline disabled:opacity-50"
+                >
+                  {isDeviceSubscribed ? 'Remove others' : 'Remove all'}
+                </button>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              {devices.map((device) => {
+                const isCurrent = Boolean(
+                  currentEndpoint && device.endpoint === currentEndpoint
+                );
+                const lastSent = device.last_success_at
+                  ? new Date(device.last_success_at).toLocaleDateString(undefined, {
+                      month: 'short',
+                      day: 'numeric',
+                    })
+                  : null;
+                return (
+                  <div
+                    key={device.id}
+                    className="flex items-center justify-between gap-2 rounded-xl bg-elevated border border-line px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[12px] font-medium text-ink truncate">
+                        {device.device_label || 'Browser'}{' '}
+                        {isCurrent && (
+                          <span className="text-[11px] font-normal text-accent">
+                            (this device)
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-[11px] text-muted tabular-nums">
+                        {lastSent ? `Last alert ${lastSent}` : 'No alerts sent yet'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={deviceBusy}
+                      aria-label={`Remove ${device.device_label || 'device'}`}
+                      onClick={() => void handleRemoveDevice(device.id, device.endpoint)}
+                      className="min-h-8 min-w-8 rounded-lg border border-line bg-surface flex items-center justify-center text-muted hover:text-danger hover:border-danger/40 transition-colors disabled:opacity-50 shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
       </section>

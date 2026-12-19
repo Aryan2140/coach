@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { jsonNoStore, requireAuthUser } from '@/lib/apiHelpers';
 import {
   validatePushSubscriptionInput,
@@ -6,6 +7,17 @@ import {
 import type { PushPlatform } from '@/types/database';
 
 const VALID_PLATFORMS = new Set<PushPlatform>(['ios_pwa', 'android', 'desktop', 'web']);
+
+async function loadActiveDevices(supabase: SupabaseClient, userId: string) {
+  const { data } = await supabase
+    .from('push_subscriptions')
+    .select('id, endpoint, platform, device_label, last_success_at, created_at')
+    .eq('user_id', userId)
+    .eq('is_active', true)
+    .order('created_at', { ascending: false });
+  const devices = data ?? [];
+  return { devices, activeDeviceCount: devices.length };
+}
 
 export async function POST(request: Request) {
   try {
@@ -60,7 +72,12 @@ export async function POST(request: Request) {
       );
     }
 
-    return jsonNoStore({ ok: true, subscription: data }, { status: 200 });
+    const { devices, activeDeviceCount } = await loadActiveDevices(supabase, user.id);
+
+    return jsonNoStore(
+      { ok: true, subscription: data, activeDeviceCount, devices },
+      { status: 200 }
+    );
   } catch (err) {
     console.error('[notifications/subscribe POST]', err);
     return jsonNoStore({ error: 'Failed to register push subscription.' }, { status: 500 });
@@ -87,7 +104,11 @@ export async function DELETE(request: Request) {
     const { error } =
       validated.mode === 'single'
         ? await query.eq('endpoint', validated.endpoint)
-        : await query;
+        : validated.mode === 'by_id'
+          ? await query.eq('id', validated.id)
+          : validated.mode === 'others'
+            ? await query.neq('endpoint', validated.keepEndpoint)
+            : await query;
 
     if (error) {
       return jsonNoStore(
@@ -96,7 +117,18 @@ export async function DELETE(request: Request) {
       );
     }
 
-    return jsonNoStore({ ok: true }, { status: 200 });
+    // Also prune any leftover inactive rows when cleaning up other/all devices
+    if (validated.mode === 'others') {
+      await supabase
+        .from('push_subscriptions')
+        .delete()
+        .eq('user_id', user.id)
+        .eq('is_active', false);
+    }
+
+    const { devices, activeDeviceCount } = await loadActiveDevices(supabase, user.id);
+
+    return jsonNoStore({ ok: true, activeDeviceCount, devices }, { status: 200 });
   } catch (err) {
     console.error('[notifications/subscribe DELETE]', err);
     return jsonNoStore({ error: 'Failed to remove push subscription.' }, { status: 500 });

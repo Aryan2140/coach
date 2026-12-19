@@ -19,8 +19,8 @@ export async function POST() {
       skipDedupe: true,
       urgency: 'high',
       payload: {
-        title: 'COACH Notifications Ready',
-        body: 'Push alerts are active on this device. Tap to return to Settings.',
+        title: 'Test Alert',
+        body: 'Notifications are working.',
         url: '/settings?section=notifications',
         tag: 'coach-test',
         type: 'test',
@@ -40,11 +40,22 @@ export async function POST() {
       );
     }
 
+    const { data: activeDevices } = await supabase
+      .from('push_subscriptions')
+      .select('id, endpoint, platform, device_label, last_success_at, created_at')
+      .eq('user_id', user.id)
+      .eq('is_active', true)
+      .order('created_at', { ascending: false });
+    const devices = activeDevices ?? [];
+    const activeDeviceCount = devices.length;
+
     if (result.totalSubscriptions === 0) {
       return jsonNoStore(
         {
           error:
             'No active device is subscribed yet. Enable notifications on this device first.',
+          activeDeviceCount,
+          devices,
         },
         { status: 400 }
       );
@@ -55,15 +66,20 @@ export async function POST() {
         {
           error:
             result.removedExpired > 0
-              ? 'Your previous push subscription expired and was cleaned up. Tap Enable on This Device to reconnect.'
+              ? 'Your previous push subscription expired and was removed. Enable notifications on this device to reconnect.'
               : 'Push delivery failed. Please re-enable notifications on this device.',
           ...result,
+          activeDeviceCount,
+          devices,
         },
         { status: 502 }
       );
     }
 
-    return jsonNoStore({ ok: true, ...result }, { status: 200 });
+    return jsonNoStore(
+      { ok: true, ...result, activeDeviceCount, devices },
+      { status: 200 }
+    );
   } catch (err) {
     console.error('[notifications/test POST]', err);
     return jsonNoStore({ error: 'Failed to send test notification.' }, { status: 500 });

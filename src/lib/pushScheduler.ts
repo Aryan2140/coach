@@ -250,15 +250,15 @@ export function evaluateDueNotificationsForUser(
         const slotLabel = MEAL_SLOT_LABELS[item.meal.meal_slot] ?? 'Meal';
         const macroNote =
           item.totals.energy_kcal > 0
-            ? `${Math.round(item.totals.energy_kcal)} kcal · ${Math.round(item.totals.protein_g)}g protein`
-            : `${slotLabel} scheduled at ${item.schedule.scheduled_time?.slice(0, 5) ?? ''}`;
+            ? `${Math.round(item.totals.energy_kcal)} kcal · ${Math.round(item.totals.protein_g)}g P`
+            : item.schedule.scheduled_time?.slice(0, 5) ?? '';
 
         due.push({
           type: 'meal_reminder',
           eventKey: `meal:${item.meal.id}:${clock.dateIso}`,
           payload: {
-            title: `${slotLabel}: ${item.meal.name}`,
-            body: `${macroNote}. Tap to log your meal.`,
+            title: slotLabel,
+            body: macroNote ? `${item.meal.name} · ${macroNote}` : item.meal.name,
             url: '/nutrition',
             tag: `coach-meal-${item.meal.id}`,
             type: 'meal_reminder',
@@ -289,17 +289,17 @@ export function evaluateDueNotificationsForUser(
         ).length;
         const extraLabel =
           scheduledSplits.length > 1
-            ? ` (+${scheduledSplits.length - 1} more)`
+            ? ` +${scheduledSplits.length - 1}`
             : '';
         due.push({
           type: 'split_reminder',
           eventKey: `split:${clock.dateIso}`,
           payload: {
-            title: `Today's Split: ${primarySplit.name}${extraLabel}`,
+            title: 'Workout',
             body:
               activeExCount > 0
-                ? `${activeExCount} exercises lined up. Tap to open your workout.`
-                : 'Tap to open your workout session.',
+                ? `${primarySplit.name}${extraLabel} · ${activeExCount} exercises`
+                : `${primarySplit.name}${extraLabel}`,
             url: '/workout',
             tag: 'coach-split-reminder',
             type: 'split_reminder',
@@ -314,7 +314,7 @@ export function evaluateDueNotificationsForUser(
           eventKey: `split:${clock.dateIso}`,
           payload: {
             title: 'Rest Day',
-            body: 'No workout split scheduled today. Recover well and hit your nutrition targets.',
+            body: 'No workout scheduled.',
             url: '/',
             tag: 'coach-split-reminder',
             type: 'split_reminder',
@@ -345,7 +345,7 @@ export function evaluateDueNotificationsForUser(
           eventKey: `protein:${clock.dateIso}`,
           payload: {
             title: 'Protein Check-In',
-            body: `${remainingG}g protein left to reach your ${targetProtein}g target (${loggedProtein}g logged so far).`,
+            body: `${remainingG}g left (${loggedProtein}/${targetProtein}g).`,
             url: '/nutrition',
             tag: 'coach-protein-checkin',
             type: 'protein_checkin',
@@ -372,13 +372,13 @@ export function evaluateDueNotificationsForUser(
       if (todayLogs.length === 0 || (targetKcal > 0 && pct < np.eod_nudge_min_kcal_percent)) {
         const body =
           todayLogs.length === 0
-            ? 'Nothing logged yet today. Quick-log your meals before the day wraps up.'
-            : `${loggedKcal} of ${targetKcal} kcal logged (${Math.round(pct)}%). Log any remaining meals to keep your trends accurate.`;
+            ? 'Nothing logged today.'
+            : `${loggedKcal}/${targetKcal} kcal logged.`;
         due.push({
           type: 'eod_nudge',
           eventKey: `eod:${clock.dateIso}`,
           payload: {
-            title: 'End-of-Day Log Check',
+            title: 'Log Check',
             body,
             url: '/nutrition',
             tag: 'coach-eod-nudge',
@@ -412,13 +412,13 @@ export function evaluateDueNotificationsForUser(
       if (cadenceMatch) {
         const progress = computePhaseProgress(input.activePhase, clock.dateIso);
         const body = progress.isEnded
-          ? `${input.activePhase.name} reached its end date. Review and choose your next phase.`
-          : `Week ${progress.currentWeek}/${progress.totalWeeks} · ${progress.remainingDays} days remaining (${Math.round(effectiveTargets.kcal)} kcal / ${Math.round(effectiveTargets.protein_g)}g P).`;
+          ? `${input.activePhase.name} complete.`
+          : `${input.activePhase.name} · Week ${progress.currentWeek}/${progress.totalWeeks}`;
         due.push({
           type: 'phase_review',
           eventKey: `phase:${input.activePhase.id}:${clock.dateIso}`,
           payload: {
-            title: `${input.activePhase.name} Review`,
+            title: 'Phase Review',
             body,
             url: '/nutrition',
             tag: 'coach-phase-review',
@@ -457,16 +457,16 @@ export function evaluateDueNotificationsForUser(
           Math.min(windowMinutes, interval)
         )
       ) {
-        const targetText =
+        const body =
           np.hydration_daily_target_ml && np.hydration_daily_target_ml > 0
-            ? ` Daily target: ${formatWaterLiters(np.hydration_daily_target_ml)}.`
-            : '';
+            ? `Drink water · ${formatWaterLiters(np.hydration_daily_target_ml)} goal`
+            : 'Time for water.';
         due.push({
           type: 'hydration',
           eventKey: `hydration:${clock.dateIso}:s${slotIdx}`,
           payload: {
-            title: 'Hydration Check',
-            body: `Grab a glass of water to keep training performance and recovery sharp.${targetText}`,
+            title: 'Hydration',
+            body,
             url: '/',
             tag: 'coach-hydration',
             type: 'hydration',

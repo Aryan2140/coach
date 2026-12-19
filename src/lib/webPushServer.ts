@@ -142,8 +142,8 @@ export async function sendPushToUserSubscriptions(params: {
   }
 
   const serializedPayload = JSON.stringify({
-    title: payload.title || 'COACH',
-    body: payload.body || 'Open COACH to check your plan.',
+    title: payload.title || 'Reminder',
+    body: payload.body || 'Check your plan.',
     url: payload.url || '/',
     tag: payload.tag || `coach-${notificationType}`,
     type: payload.type || notificationType,
@@ -197,15 +197,20 @@ export async function sendPushToUserSubscriptions(params: {
             : 'Push delivery failed';
         if (expired) {
           removedExpired += 1;
+          await supabase
+            .from('push_subscriptions')
+            .delete()
+            .eq('id', sub.id)
+            .eq('user_id', userId);
+        } else {
+          await supabase
+            .from('push_subscriptions')
+            .update({
+              last_error: errMsg,
+              updated_at: nowIso,
+            })
+            .eq('id', sub.id);
         }
-        await supabase
-          .from('push_subscriptions')
-          .update({
-            is_active: expired ? false : sub.is_active,
-            last_error: expired ? 'expired_or_revoked' : errMsg,
-            updated_at: nowIso,
-          })
-          .eq('id', sub.id);
       }
     })
   );

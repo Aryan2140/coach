@@ -360,6 +360,27 @@ test('validateUnsubscribeInput requires explicit endpoint or all:true', () => {
     ok: true,
     mode: 'all',
   });
+  assert.deepEqual(validateUnsubscribeInput({ id: 'sub-123' }), {
+    ok: true,
+    mode: 'by_id',
+    id: 'sub-123',
+  });
+  assert.equal(validateUnsubscribeInput({ others: true }).ok, false);
+  assert.equal(
+    validateUnsubscribeInput({ others: true, keepEndpoint: 'http://bad.example' }).ok,
+    false
+  );
+  assert.deepEqual(
+    validateUnsubscribeInput({
+      others: true,
+      keepEndpoint: 'https://push.example/current',
+    }),
+    {
+      ok: true,
+      mode: 'others',
+      keepEndpoint: 'https://push.example/current',
+    }
+  );
 });
 
 test('buildNotificationPreferencesPatch returns only explicitly supplied normalized fields', () => {

@@ -24,9 +24,10 @@ export async function GET() {
         .maybeSingle<Partial<NotificationPreferences>>(),
       supabase
         .from('push_subscriptions')
-        .select('id, endpoint, platform, device_label, last_success_at')
+        .select('id, endpoint, platform, device_label, last_success_at, created_at')
         .eq('user_id', user.id)
-        .eq('is_active', true),
+        .eq('is_active', true)
+        .order('created_at', { ascending: false }),
     ]);
 
     if (prefsRes.error) {
