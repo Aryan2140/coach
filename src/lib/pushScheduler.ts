@@ -14,8 +14,13 @@ import {
   NOTIFICATION_BADGE_URL,
   NOTIFICATION_ICON_URL,
 } from './notifications';
+import { generateDailyPriorityGoal } from './progression/coachingCopy';
+import { evaluateSplitProgression } from './progression/splitEvaluator';
+import type { ExerciseSessionHistory } from './progression/types';
 import { isSplitScheduledOnDate } from './schedule';
+import { formatMassString, type UnitPreferences } from './units';
 import type {
+  Exercise,
   FoodItem,
   Meal,
   MealIngredient,
@@ -31,6 +36,196 @@ import type {
 } from '../types/database';
 
 export const DEFAULT_DISPATCH_WINDOW_MINUTES = 20;
+
+export const COMMON_HYDRATION_MESSAGES: readonly string[] = [
+  'Water break',
+  'Time for water',
+  'Sip some water',
+  'Hydrate now',
+  'Grab a glass',
+  'Quick water check',
+  'Drink up',
+];
+
+export const FUNNY_HYDRATION_MESSAGES: readonly string[] = [
+  'Water break. Your kidneys called.',
+  'Moisturize from the inside.',
+  'Dehydration is not a flex.',
+  'Water > dry mouth PRs.',
+  'Drink water, you dried grape.',
+  'Plot twist: drink water.',
+  'Stay crisp, drink water.',
+];
+
+function hashString(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+export function pickHydrationMessage(
+  seed: string,
+  dailyTargetMl?: number | null
+): string {
+  const hash = hashString(seed);
+  const useFunny = hash % 100 < 15;
+  const pool = useFunny ? FUNNY_HYDRATION_MESSAGES : COMMON_HYDRATION_MESSAGES;
+  const msg = pool[Math.floor(hash / 100) % pool.length];
+  if (dailyTargetMl && dailyTargetMl > 0) {
+    return `${msg} · ${formatWaterLiters(dailyTargetMl)} goal`;
+  }
+  return msg;
+}
+
+export function formatSplitReminderTitle(splitName: string): string {
+  const trimmed = splitName.trim();
+  if (!trimmed) return 'Workout Day';
+  return /\bday$/i.test(trimmed) ? trimmed : `${trimmed} Day`;
+}
+
+export function buildSuccinctPhaseAdvice(
+  phase: Pick<NutritionPhase, 'phase_type' | 'name'>,
+  progress: { currentWeek: number; totalWeeks: number; remainingDays: number; isEnded: boolean },
+  effectiveTargets: { kcal: number; protein_g: number }
+): string {
+  if (progress.isEnded) {
+    return `Week ${progress.totalWeeks}/${progress.totalWeeks}: Complete. Choose next phase.`;
+  }
+
+  let advice: string;
+  switch (phase.phase_type) {
+    case 'maintenance_ramp':
+      advice = `Step to ${Math.round(effectiveTargets.kcal)} kcal.`;
+      break;
+    case 'cut':
+    case 'mini_cut':
+      advice =
+        progress.remainingDays <= 7
+          ? 'Final week. Keep protein high.'
+          : 'Check weight trend; hold protein.';
+      break;
+    case 'lean_bulk':
+      advice = 'Check weight trend; push key lifts.';
+      break;
+    case 'recomp':
+      advice = 'Check lifts & waist trend.';
+      break;
+    default:
+      advice = 'Check weight trend & recovery.';
+      break;
+  }
+
+  return `Week ${progress.currentWeek}/${progress.totalWeeks}: ${advice}`;
+}
+
+function buildSplitCoachReminderBody(params: {
+  split: Split;
+  splitExercises: SplitExercise[];
+  exercises?: Exercise[];
+  historyByExercise?: Record<string, ExerciseSessionHistory[]>;
+  userPrefs: UserPreferences | null;
+  dateIso: string;
+}): string {
+  const activeRows = params.splitExercises
+    .filter((se) => se.split_id === params.split.id && se.is_active)
+    .sort((a, b) => a.sort_order - b.sort_order);
+
+  if (activeRows.length === 0) {
+    return 'Workout ready.';
+  }
+
+  const hasExercises = Boolean(params.exercises && params.exercises.length > 0);
+  if (!hasExercises) {
+    return `${activeRows.length} exercise${activeRows.length === 1 ? '' : 's'} lined up.`;
+  }
+
+  const exById = new Map(params.exercises!.map((e) => [e.id, e]));
+  const historyMap = params.historyByExercise ?? {};
+  const unitPrefs: Pick<UnitPreferences, 'show_kg' | 'show_lbs' | 'primary_mass_unit'> =
+    params.userPrefs
+      ? {
+          show_kg: params.userPrefs.show_kg,
+          show_lbs: params.userPrefs.show_lbs,
+          primary_mass_unit: params.userPrefs.primary_mass_unit,
+        }
+      : { show_kg: true, show_lbs: false, primary_mass_unit: 'kg' };
+
+  const items = activeRows.map((se) => {
+    const ex = exById.get(se.exercise_id);
+    return {
+      config: {
+        exerciseId: se.exercise_id,
+        exerciseName: ex?.name ?? 'Exercise',
+        targetSets: se.target_sets,
+        repMin: se.rep_min,
+        repMax: se.rep_max,
+        weightStepKg: Number(se.weight_step_kg),
+      },
+      primaryMuscle: ex?.primary_muscle,
+      secondaryMuscles: ex?.secondary_muscles,
+      equipment: ex?.equipment,
+      movementPattern: ex?.movement_pattern,
+      sortOrder: se.sort_order,
+      sessions: historyMap[se.exercise_id] ?? [],
+    };
+  });
+
+  const evaluation = evaluateSplitProgression({
+    splitId: params.split.id,
+    splitName: params.split.name,
+    plan: params.split.progression_plan ?? null,
+    exercises: items,
+    currentDateIso: params.dateIso,
+  });
+
+  const goal = generateDailyPriorityGoal(items, unitPrefs, {
+    splitId: params.split.id,
+    splitName: params.split.name,
+    plan: params.split.progression_plan ?? null,
+    evaluation,
+  });
+
+  const focusTarget = goal.focusExerciseId
+    ? evaluation.targetsByExerciseId[goal.focusExerciseId]
+    : null;
+  const focusName = goal.focusExerciseName;
+
+  if (focusName && focusTarget) {
+    if (goal.category === 'close_to_jump') {
+      const rem = Math.max(1, focusTarget.repsRemainingToJump || 1);
+      return rem === 1
+        ? `Push for 1 extra rep on ${focusName}.`
+        : `Push +${rem} reps on ${focusName}.`;
+    }
+    if (focusTarget.action === 'deload' && focusTarget.targetWeightKg !== null) {
+      return `Deload ${focusName} to ${formatMassString(focusTarget.targetWeightKg, unitPrefs, 1)}.`;
+    }
+    if (goal.category === 'stalled') {
+      return `Push for 1 extra rep on ${focusName}.`;
+    }
+    if (focusTarget.action === 'increase_weight' && focusTarget.targetWeightKg !== null) {
+      return `Step ${focusName} up to ${formatMassString(focusTarget.targetWeightKg, unitPrefs, 1)}.`;
+    }
+    if (focusTarget.action === 'add_reps') {
+      return `Push for 1 extra rep on ${focusName}.`;
+    }
+    if (focusTarget.action === 'confirm_estimated' && focusTarget.targetWeightKg !== null) {
+      return `Confirm ${focusName} at ${formatMassString(focusTarget.targetWeightKg, unitPrefs, 1)}.`;
+    }
+    if (focusTarget.action === 'rescale' && focusTarget.targetWeightKg !== null) {
+      return `Start ${focusName} at ${formatMassString(focusTarget.targetWeightKg, unitPrefs, 1)}.`;
+    }
+    if (focusTarget.action === 'baseline') {
+      return `Log baseline on ${focusName}.`;
+    }
+    return `Hold ${focusName} steady today.`;
+  }
+
+  return `${activeRows.length} exercise${activeRows.length === 1 ? '' : 's'} lined up.`;
+}
 
 export interface ZonedClockParts {
   dateIso: string; // YYYY-MM-DD in user's local timezone
@@ -154,6 +349,8 @@ export interface UserNotificationEvaluationInput {
   mealSchedules: MealSchedule[];
   nutritionLogs: NutritionLog[];
   activePhase: NutritionPhase | null;
+  exercises?: Exercise[];
+  historyByExercise?: Record<string, ExerciseSessionHistory[]>;
   windowMinutes?: number;
 }
 
@@ -248,17 +445,21 @@ export function evaluateDueNotificationsForUser(
 
       if (isTimeWindowHit(clock.minutesSinceMidnight, fireMinutes, windowMinutes)) {
         const slotLabel = MEAL_SLOT_LABELS[item.meal.meal_slot] ?? 'Meal';
-        const macroNote =
-          item.totals.energy_kcal > 0
-            ? `${Math.round(item.totals.energy_kcal)} kcal · ${Math.round(item.totals.protein_g)}g P`
-            : item.schedule.scheduled_time?.slice(0, 5) ?? '';
+        const hasMacros =
+          item.totals.energy_kcal > 0 ||
+          item.totals.protein_g > 0 ||
+          item.totals.carbs_g > 0 ||
+          item.totals.fat_g > 0;
+        const body = hasMacros
+          ? `${Math.round(item.totals.energy_kcal)} kcal · ${Math.round(item.totals.protein_g)}P ${Math.round(item.totals.carbs_g)}C ${Math.round(item.totals.fat_g)}F`
+          : item.schedule.scheduled_time?.slice(0, 5) || slotLabel;
 
         due.push({
           type: 'meal_reminder',
           eventKey: `meal:${item.meal.id}:${clock.dateIso}`,
           payload: {
-            title: slotLabel,
-            body: macroNote ? `${item.meal.name} · ${macroNote}` : item.meal.name,
+            title: item.meal.name,
+            body,
             url: '/nutrition',
             tag: `coach-meal-${item.meal.id}`,
             type: 'meal_reminder',
@@ -284,22 +485,21 @@ export function evaluateDueNotificationsForUser(
 
       if (scheduledSplits.length > 0) {
         const primarySplit = scheduledSplits[0];
-        const activeExCount = input.splitExercises.filter(
-          (se) => se.split_id === primarySplit.id && se.is_active
-        ).length;
-        const extraLabel =
-          scheduledSplits.length > 1
-            ? ` +${scheduledSplits.length - 1}`
-            : '';
+        const title = formatSplitReminderTitle(primarySplit.name);
+        const body = buildSplitCoachReminderBody({
+          split: primarySplit,
+          splitExercises: input.splitExercises,
+          exercises: input.exercises,
+          historyByExercise: input.historyByExercise,
+          userPrefs: input.userPrefs,
+          dateIso: clock.dateIso,
+        });
         due.push({
           type: 'split_reminder',
           eventKey: `split:${clock.dateIso}`,
           payload: {
-            title: 'Workout',
-            body:
-              activeExCount > 0
-                ? `${primarySplit.name}${extraLabel} · ${activeExCount} exercises`
-                : `${primarySplit.name}${extraLabel}`,
+            title,
+            body,
             url: '/workout',
             tag: 'coach-split-reminder',
             type: 'split_reminder',
@@ -411,14 +611,16 @@ export function evaluateDueNotificationsForUser(
 
       if (cadenceMatch) {
         const progress = computePhaseProgress(input.activePhase, clock.dateIso);
-        const body = progress.isEnded
-          ? `${input.activePhase.name} complete.`
-          : `${input.activePhase.name} · Week ${progress.currentWeek}/${progress.totalWeeks}`;
+        const body = buildSuccinctPhaseAdvice(
+          input.activePhase,
+          progress,
+          effectiveTargets
+        );
         due.push({
           type: 'phase_review',
           eventKey: `phase:${input.activePhase.id}:${clock.dateIso}`,
           payload: {
-            title: 'Phase Review',
+            title: input.activePhase.name || 'Phase Review',
             body,
             url: '/nutrition',
             tag: 'coach-phase-review',
@@ -457,13 +659,11 @@ export function evaluateDueNotificationsForUser(
           Math.min(windowMinutes, interval)
         )
       ) {
-        const body =
-          np.hydration_daily_target_ml && np.hydration_daily_target_ml > 0
-            ? `Drink water · ${formatWaterLiters(np.hydration_daily_target_ml)} goal`
-            : 'Time for water.';
+        const eventKey = `hydration:${clock.dateIso}:s${slotIdx}`;
+        const body = pickHydrationMessage(eventKey, np.hydration_daily_target_ml);
         due.push({
           type: 'hydration',
-          eventKey: `hydration:${clock.dateIso}:s${slotIdx}`,
+          eventKey,
           payload: {
             title: 'Hydration',
             body,

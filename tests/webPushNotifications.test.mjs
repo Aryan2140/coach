@@ -8,10 +8,14 @@ import {
   normalizeNotificationPreferences,
 } from '../src/lib/notifications.ts';
 import {
+  COMMON_HYDRATION_MESSAGES,
+  FUNNY_HYDRATION_MESSAGES,
   evaluateDueNotificationsForUser,
+  formatSplitReminderTitle,
   getZonedClockParts,
   isTimeWindowHit,
   isWithinQuietHours,
+  pickHydrationMessage,
 } from '../src/lib/pushScheduler.ts';
 
 function makeBaseInput(overrides = {}) {
@@ -50,6 +54,8 @@ function makeBaseInput(overrides = {}) {
     mealSchedules: overrides.mealSchedules ?? [],
     nutritionLogs: overrides.nutritionLogs ?? [],
     activePhase: overrides.activePhase ?? null,
+    exercises: overrides.exercises,
+    historyByExercise: overrides.historyByExercise,
     windowMinutes: overrides.windowMinutes ?? 20,
   };
 }
@@ -175,11 +181,44 @@ test('meal reminders honour meal scheduled_time, offset, muted_meal_ids, and ski
     },
   ];
 
+  const foodItems = [
+    {
+      id: 'fi-1',
+      user_id: 'u-1',
+      name: 'Oats & Whey',
+      brand: null,
+      serving_size: 1,
+      serving_unit: 'serving',
+      energy_kcal: 550,
+      protein_g: 42,
+      carbs_g: 65,
+      fat_g: 12,
+      micros: {},
+      barcode: null,
+      is_archived: false,
+      created_at: '',
+      updated_at: '',
+    },
+  ];
+  const mealIngredients = [
+    {
+      id: 'mi-1',
+      user_id: 'u-1',
+      meal_id: 'm-1',
+      food_item_id: 'fi-1',
+      quantity: 1,
+      sort_order: 0,
+      created_at: '',
+    },
+  ];
+
   // With -15m offset, 09:00 meal fires at 08:45 -> 08:50 is inside the 20-min window!
   const due = evaluateDueNotificationsForUser(
     makeBaseInput({
       now,
       meals,
+      mealIngredients,
+      foodItems,
       mealSchedules: schedules,
       notificationPrefs: {
         meal_reminders_enabled: true,
@@ -194,8 +233,8 @@ test('meal reminders honour meal scheduled_time, offset, muted_meal_ids, and ski
   assert.equal(due[0].type, 'meal_reminder');
   assert.equal(due[0].eventKey, 'meal:m-1:2026-12-18');
   assert.equal(due[0].payload.url, '/nutrition');
-  assert.equal(due[0].payload.title, 'Breakfast');
-  assert.match(due[0].payload.body, /Oats & Whey/);
+  assert.equal(due[0].payload.title, 'Oats & Whey');
+  assert.equal(due[0].payload.body, '550 kcal · 42P 65C 12F');
   assert.doesNotMatch(due[0].payload.body, /Tap to/i);
 
   // Once m-1 is logged today, skip_if_logged suppresses the reminder
@@ -268,9 +307,70 @@ test('daily split reminder announces today split or rest day based on schedule a
   );
   assert.equal(withSplit.length, 1);
   assert.equal(withSplit[0].type, 'split_reminder');
-  assert.equal(withSplit[0].payload.title, 'Workout');
-  assert.match(withSplit[0].payload.body, /Upper A/);
+  assert.equal(withSplit[0].payload.title, 'Upper A Day');
   assert.equal(withSplit[0].payload.url, '/workout');
+
+  assert.equal(formatSplitReminderTitle('Posterior'), 'Posterior Day');
+  assert.equal(formatSplitReminderTitle('Leg Day'), 'Leg Day');
+
+  // With exercise history, split reminder shows succinct Coach AI goal
+  const withCoachGoal = evaluateDueNotificationsForUser(
+    makeBaseInput({
+      now,
+      splits: [{ ...fridaySplit, id: 'sp-post', name: 'Posterior' }],
+      splitExercises: [
+        {
+          id: 'se-1',
+          user_id: 'u-1',
+          split_id: 'sp-post',
+          exercise_id: 'ex-lat',
+          target_sets: 3,
+          short_target_sets: 2,
+          include_in_short: true,
+          rep_min: 8,
+          rep_max: 12,
+          weight_step_kg: 2.5,
+          sort_order: 0,
+          is_active: true,
+          created_at: '',
+        },
+      ],
+      exercises: [
+        {
+          id: 'ex-lat',
+          user_id: null,
+          name: 'Lat Pulldown',
+          primary_muscle: 'Back',
+          secondary_muscles: ['Biceps'],
+          equipment: 'Cable',
+          movement_pattern: 'Pull',
+          notes: null,
+          created_at: '',
+        },
+      ],
+      historyByExercise: {
+        'ex-lat': [
+          {
+            workoutLogId: 'wl-1',
+            startedAt: '2026-12-11T08:00:00Z',
+            sets: [
+              { setNumber: 1, weightKg: 60, reps: 10, isEstimated: false },
+              { setNumber: 2, weightKg: 60, reps: 10, isEstimated: false },
+              { setNumber: 3, weightKg: 60, reps: 10, isEstimated: false },
+            ],
+          },
+        ],
+      },
+      notificationPrefs: {
+        split_reminder_enabled: true,
+        split_reminder_time: '08:00',
+        split_include_rest_days: true,
+      },
+    })
+  );
+  assert.equal(withCoachGoal.length, 1);
+  assert.equal(withCoachGoal[0].payload.title, 'Posterior Day');
+  assert.equal(withCoachGoal[0].payload.body, 'Push for 1 extra rep on Lat Pulldown.');
 
   // Rest day when no split matches Friday
   const restDay = evaluateDueNotificationsForUser(
@@ -443,8 +543,8 @@ test('active phase review fires ONLY when a nutrition phase is active and matche
   );
   assert.equal(withPhase.length, 1);
   assert.equal(withPhase[0].type, 'phase_review');
-  assert.equal(withPhase[0].payload.title, 'Phase Review');
-  assert.match(withPhase[0].payload.body, /Lean Bulk · Week /);
+  assert.equal(withPhase[0].payload.title, 'Lean Bulk');
+  assert.match(withPhase[0].payload.body, /^Week 3\/16: .+/);
 });
 
 test('hydration nudges respect active window, interval slots, optional target, quiet hours, and master toggle', () => {
@@ -466,7 +566,24 @@ test('hydration nudges respect active window, interval slots, optional target, q
   assert.equal(due[0].type, 'hydration');
   assert.equal(due[0].eventKey, 'hydration:2026-12-18:s1');
   assert.equal(due[0].payload.title, 'Hydration');
-  assert.equal(due[0].payload.body, 'Drink water · 3L goal');
+  assert.match(due[0].payload.body, / · 3L goal$/);
+
+  // Verify variety and rare funny messages (~15% funny, ~85% common)
+  let funnyCount = 0;
+  let commonCount = 0;
+  for (let i = 0; i < 300; i += 1) {
+    const msg = pickHydrationMessage(`hydration:2026-12-19:s${i}`, 2500);
+    assert.match(msg, / · 2\.5L goal$/);
+    const bare = msg.replace(/ · 2\.5L goal$/, '');
+    if (FUNNY_HYDRATION_MESSAGES.includes(bare)) funnyCount += 1;
+    else if (COMMON_HYDRATION_MESSAGES.includes(bare)) commonCount += 1;
+    else assert.fail(`Unexpected hydration message: ${msg}`);
+  }
+  assert.ok(funnyCount > 0 && funnyCount < commonCount, `Expected rare funny (${funnyCount}) vs common (${commonCount})`);
+  assert.equal(
+    pickHydrationMessage('hydration:2026-12-19:s0', null).includes('goal'),
+    false
+  );
 
   // Outside active window (22:05 AEDT) -> silent
   const tenPm = new Date('2026-12-18T11:05:00Z');
@@ -760,8 +877,7 @@ test('full 24-hour 5-minute cron sweep in Asia/Kolkata fires every meal, split, 
   const splitsFired = firedEvents.filter((e) => e.type === 'split_reminder');
   assert.equal(splitsFired.length, 1);
   assert.equal(splitsFired[0].hhmm, '16:00');
-  assert.equal(splitsFired[0].title, 'Workout');
-  assert.match(splitsFired[0].body, /Posterior/);
+  assert.equal(splitsFired[0].title, 'Posterior Day');
 
   const hydrationFired = firedEvents.filter((e) => e.type === 'hydration');
   assert.deepEqual(

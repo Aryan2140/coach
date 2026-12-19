@@ -88,6 +88,7 @@ const syneDisplay = Syne({
   display: 'swap',
 });
 
+import { InstallPromptModal } from '@/components/pwa/InstallPromptModal';
 import { ServiceWorkerRegistrar } from '@/components/pwa/ServiceWorkerRegistrar';
 
 const IOS_SPLASH_VIEWPORTS = [
@@ -163,6 +164,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       </head>
       <body className="min-h-[100dvh] bg-canvas text-ink selection:bg-accent/20 selection:text-accent">
         <ServiceWorkerRegistrar />
+        <InstallPromptModal />
         {children}
       </body>
     </html>

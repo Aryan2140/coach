@@ -4,10 +4,18 @@ import { normalizeNotificationPreferences } from '@/lib/notifications';
 import {
   DEFAULT_DISPATCH_WINDOW_MINUTES,
   evaluateDueNotificationsForUser,
+  getZonedClockParts,
+  isTimeWindowHit,
+  parseHHMMToMinutes,
 } from '@/lib/pushScheduler';
+import {
+  groupSetLogsByExercise,
+  type SetLogWithSession,
+} from '@/lib/progressionQueries';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isWebPushConfigured, sendPushToUserSubscriptions } from '@/lib/webPushServer';
 import type {
+  Exercise,
   FoodItem,
   Meal,
   MealIngredient,
@@ -252,19 +260,60 @@ async function handleDispatch(request: Request) {
 
     const activePhase =
       ((phasesRes.data as NutritionPhase[] | null) ?? [])[0] ?? null;
+    const activeSplitExercises = (splitExRes.data as SplitExercise[] | null) ?? [];
+
+    let exercises: Exercise[] | undefined;
+    let historyByExercise: ReturnType<typeof groupSetLogsByExercise> | undefined;
+
+    if (notificationPrefs.split_reminder_enabled) {
+      const clock = getZonedClockParts(now, notificationPrefs.timezone);
+      const splitMinutes = parseHHMMToMinutes(notificationPrefs.split_reminder_time);
+      if (
+        splitMinutes !== null &&
+        isTimeWindowHit(
+          clock.minutesSinceMidnight,
+          splitMinutes,
+          DEFAULT_DISPATCH_WINDOW_MINUTES
+        ) &&
+        activeSplitExercises.length > 0
+      ) {
+        const exerciseIds = Array.from(
+          new Set(activeSplitExercises.map((se) => se.exercise_id))
+        );
+        const [exRes, setLogsRes] = await Promise.all([
+          admin
+            .from('exercises')
+            .select('*')
+            .in('id', exerciseIds),
+          admin
+            .from('set_logs')
+            .select('*, workout_logs(id, started_at)')
+            .eq('user_id', userId)
+            .in('exercise_id', exerciseIds)
+            .order('logged_at', { ascending: false })
+            .limit(400),
+        ]);
+        exercises = (exRes.data as Exercise[] | null) ?? [];
+        historyByExercise = groupSetLogsByExercise(
+          (setLogsRes.data as SetLogWithSession[] | null) ?? []
+        );
+      }
+    }
 
     const candidates = evaluateDueNotificationsForUser({
       now,
       notificationPrefs,
       userPrefs: userPrefsRes.data ?? null,
       splits: (splitsRes.data as Split[] | null) ?? [],
-      splitExercises: (splitExRes.data as SplitExercise[] | null) ?? [],
+      splitExercises: activeSplitExercises,
       meals: (mealsRes.data as Meal[] | null) ?? [],
       mealIngredients: (mealIngRes.data as MealIngredient[] | null) ?? [],
       foodItems: (foodRes.data as FoodItem[] | null) ?? [],
       mealSchedules: (mealSchedRes.data as MealSchedule[] | null) ?? [],
       nutritionLogs: (nutritionLogsRes.data as NutritionLog[] | null) ?? [],
       activePhase,
+      exercises,
+      historyByExercise,
       windowMinutes: DEFAULT_DISPATCH_WINDOW_MINUTES,
     });
 
