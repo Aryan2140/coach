@@ -21,10 +21,24 @@ async function SignUpRedirectGuard() {
   return <AuthForm mode="register" />;
 }
 
+function SignUpFallback() {
+  return (
+    <div className="w-full space-y-5 animate-pulse" aria-hidden="true">
+      <div className="space-y-2 mb-8">
+        <div className="h-8 w-52 rounded-lg bg-surface" />
+        <div className="h-4 w-64 rounded-md bg-surface" />
+      </div>
+      <div className="h-12 w-full rounded-xl bg-surface" />
+      <div className="h-12 w-full rounded-xl bg-surface" />
+      <div className="h-12 w-full rounded-xl bg-surface" />
+    </div>
+  );
+}
+
 export default function SignUpPage() {
   return (
     <AuthScreenLayout>
-      <Suspense fallback={<AuthForm mode="register" />}>
+      <Suspense fallback={<SignUpFallback />}>
         <SignUpRedirectGuard />
       </Suspense>
     </AuthScreenLayout>

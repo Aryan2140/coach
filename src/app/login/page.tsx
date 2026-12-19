@@ -21,10 +21,24 @@ async function LoginRedirectGuard() {
   return <AuthForm mode="login" />;
 }
 
+function LoginFallback() {
+  return (
+    <div className="w-full space-y-5 animate-pulse" aria-hidden="true">
+      <div className="space-y-2 mb-8">
+        <div className="h-8 w-48 rounded-lg bg-surface" />
+        <div className="h-4 w-64 rounded-md bg-surface" />
+      </div>
+      <div className="h-12 w-full rounded-xl bg-surface" />
+      <div className="h-12 w-full rounded-xl bg-surface" />
+      <div className="h-12 w-full rounded-xl bg-surface" />
+    </div>
+  );
+}
+
 export default function LoginPage() {
   return (
     <AuthScreenLayout>
-      <Suspense fallback={<AuthForm mode="login" />}>
+      <Suspense fallback={<LoginFallback />}>
         <LoginRedirectGuard />
       </Suspense>
     </AuthScreenLayout>

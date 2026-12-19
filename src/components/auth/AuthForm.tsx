@@ -2,8 +2,8 @@
 
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { Check, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ArrowLeft, Check, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -11,38 +11,85 @@ import {
   USERNAME_MIN_LENGTH,
   USERNAME_REGEX,
   normalizeUsername,
+  validateEmail,
   validatePassword,
   validateUsername,
 } from '@/lib/auth-helpers';
+import { createClient } from '@/lib/supabase/client';
 
 interface AuthFormProps {
   mode?: 'login' | 'register';
 }
 
+const NEUTRAL_RESET_CONFIRMATION =
+  'If an account exists for that email, a reset link has been sent.';
+
 export function AuthForm({ mode = 'login' }: AuthFormProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const isRegister = mode === 'register';
+
+  const urlError =
+    !isRegister && searchParams.get('error') === 'invalid_or_expired_link'
+      ? 'That password reset link is invalid or has expired. Request a new one below.'
+      : null;
 
   const usernameRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
+  const resetEmailRef = useRef<HTMLInputElement>(null);
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(urlError);
   const [fieldErrors, setFieldErrors] = useState<{
     username?: string;
     password?: string;
     confirmPassword?: string;
   }>({});
 
+  // Forgot password inline mode (login screen only)
+  const [isForgotMode, setIsForgotMode] = useState(
+    () => !isRegister && searchParams.get('forgot') === '1'
+  );
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetEmailError, setResetEmailError] = useState<string | null>(null);
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
+
   const normalizedHandle = normalizeUsername(username);
   const hasMinLen = password.length >= PASSWORD_MIN_LENGTH;
   const hasLetterAndNumber = /[A-Za-z]/.test(password) && /\d/.test(password);
   const usernameLooksValid = USERNAME_REGEX.test(normalizedHandle);
+
+  const handleResetRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResetEmailError(null);
+
+    const emailCheck = validateEmail(resetEmail);
+    if (!emailCheck.valid) {
+      setResetEmailError(emailCheck.error ?? 'Enter a valid email address.');
+      resetEmailRef.current?.focus();
+      return;
+    }
+
+    setResetLoading(true);
+    try {
+      const supabase = createClient();
+      const redirectTo = `${window.location.origin}/auth/callback?next=/reset-password`;
+      await supabase.auth.resetPasswordForEmail(emailCheck.normalized, {
+        redirectTo,
+      });
+    } catch {
+      // Intentionally swallow to prevent account enumeration
+    } finally {
+      setResetLoading(false);
+      setResetSent(true);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,6 +162,127 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
       setLoading(false);
     }
   };
+
+  if (isForgotMode && !isRegister) {
+    return (
+      <div className="w-full">
+        <header className="mb-8">
+          <h1 className="font-display text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-ink text-balance">
+            Reset your password
+          </h1>
+          <p className="mt-2 text-[14px] leading-relaxed text-muted text-pretty">
+            Enter the email address for your account and we&apos;ll send a recovery link.
+          </p>
+        </header>
+
+        {resetSent ? (
+          <div className="space-y-5">
+            <div
+              role="status"
+              className="rounded-2xl bg-surface border border-accent/35 p-4 flex items-start gap-3"
+            >
+              <div className="w-9 h-9 rounded-xl bg-accent-tint border border-accent/25 flex items-center justify-center text-accent shrink-0">
+                <Mail className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <p className="text-[14px] font-medium text-ink leading-snug">
+                  {NEUTRAL_RESET_CONFIRMATION}
+                </p>
+                <p className="text-[12px] text-muted leading-relaxed">
+                  Check your inbox and spam folder, then open the link to choose a new password.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setResetSent(false);
+                setResetEmail('');
+                setResetEmailError(null);
+                setIsForgotMode(false);
+              }}
+              className="w-full h-12 rounded-xl bg-surface border border-line hover:border-line-strong text-[14px] font-semibold text-ink inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              <span>Back to sign in</span>
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleResetRequest} noValidate className="space-y-5">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="auth-reset-email"
+                className="block text-[13px] font-medium text-ink"
+              >
+                Email
+              </label>
+              <input
+                ref={resetEmailRef}
+                id="auth-reset-email"
+                name="email"
+                type="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                autoComplete="email"
+                required
+                aria-invalid={Boolean(resetEmailError)}
+                aria-describedby={resetEmailError ? 'auth-reset-email-error' : undefined}
+                value={resetEmail}
+                onChange={(e) => {
+                  setResetEmail(e.target.value);
+                  if (resetEmailError) setResetEmailError(null);
+                }}
+                placeholder="you@example.com"
+                className={`w-full h-12 px-3.5 rounded-xl bg-surface border text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
+                  resetEmailError
+                    ? 'border-danger focus-visible:ring-danger'
+                    : 'border-line hover:border-line-strong'
+                }`}
+              />
+              {resetEmailError && (
+                <p
+                  id="auth-reset-email-error"
+                  role="alert"
+                  className="text-[12px] text-danger leading-snug"
+                >
+                  {resetEmailError}
+                </p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={resetLoading}
+              className="w-full h-12 rounded-xl bg-accent text-on-accent text-[15px] font-semibold tracking-[-0.01em] flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.99] transition-[filter,transform,opacity] touch-manipulation disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+            >
+              {resetLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <span>Sending reset link…</span>
+                </>
+              ) : (
+                <span>Send Reset Link</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setResetEmailError(null);
+                setIsForgotMode(false);
+              }}
+              className="w-full h-11 rounded-xl text-[13px] font-medium text-muted hover:text-ink inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Back to sign in</span>
+            </button>
+          </form>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="w-full">
@@ -190,12 +358,28 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
 
         {/* Password */}
         <div className="space-y-1.5">
-          <label
-            htmlFor="auth-password"
-            className="block text-[13px] font-medium text-ink"
-          >
-            Password
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="auth-password"
+              className="block text-[13px] font-medium text-ink"
+            >
+              Password
+            </label>
+            {!isRegister && (
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null);
+                  setResetSent(false);
+                  setResetEmailError(null);
+                  setIsForgotMode(true);
+                }}
+                className="text-[12px] font-medium text-muted hover:text-accent transition-colors rounded px-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                Forgot password?
+              </button>
+            )}
+          </div>
           <div className="relative">
             <input
               ref={passwordRef}
