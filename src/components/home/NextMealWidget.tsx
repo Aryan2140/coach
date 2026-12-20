@@ -135,19 +135,20 @@ export function NextMealWidget({
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={() => onCompleteMeal(nextMeal)}
-                aria-label={`Log ${nextMeal.meal.name}`}
-                className="h-10 px-3.5 rounded-xl bg-accent text-on-accent text-[12px] font-semibold inline-flex items-center gap-1.5 hover:brightness-105 transition-transform active:scale-[0.98] touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Log</span>
-              </button>
-            </div>
-
-            <div className="flex items-center justify-end sm:hidden pt-0.5 text-[11px] text-accent font-medium">
-              Slide →
+              <div className="flex flex-col items-end gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onCompleteMeal(nextMeal)}
+                  aria-label={`Log ${nextMeal.meal.name}`}
+                  className="h-10 px-3.5 rounded-xl bg-accent text-on-accent text-[12px] font-semibold inline-flex items-center gap-1.5 hover:brightness-105 transition-transform active:scale-[0.98] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Log</span>
+                </button>
+                <span className="sm:hidden text-[10.5px] text-accent font-medium leading-none pr-0.5">
+                  Slide →
+                </span>
+              </div>
             </div>
           </motion.div>
         </div>

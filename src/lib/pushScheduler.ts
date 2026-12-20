@@ -113,6 +113,9 @@ export function buildSuccinctPhaseAdvice(
     case 'recomp':
       advice = 'Check lifts & waist trend.';
       break;
+    case 'deload':
+      advice = 'Keep weights at 85% & prioritize sleep.';
+      break;
     default:
       advice = 'Check weight trend & recovery.';
       break;

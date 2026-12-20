@@ -320,6 +320,7 @@ test('progressLayout defaults consistency to top & open, all other charts minimi
   const def = createDefaultProgressLayout();
   assert.deepEqual(def.expanded, {
     consistency: true,
+    bodyweight_tdee: false,
     strength: false,
     prs: false,
     hypertrophy_volume: false,
@@ -331,6 +332,7 @@ test('progressLayout defaults consistency to top & open, all other charts minimi
   });
   assert.deepEqual(def.hidden, {
     consistency: false,
+    bodyweight_tdee: false,
     strength: false,
     prs: false,
     hypertrophy_volume: false,
@@ -342,6 +344,7 @@ test('progressLayout defaults consistency to top & open, all other charts minimi
   });
   assert.deepEqual(def.order, [
     'consistency',
+    'bodyweight_tdee',
     'strength',
     'prs',
     'hypertrophy_volume',
@@ -354,7 +357,7 @@ test('progressLayout defaults consistency to top & open, all other charts minimi
 
   // Moving consistency down
   const movedConsistency = moveProgressChart(def.order, 0, 1);
-  assert.equal(movedConsistency[0], 'strength');
+  assert.equal(movedConsistency[0], 'bodyweight_tdee');
   assert.equal(movedConsistency[1], 'consistency');
 
   // Migrating legacy saved order without consistency puts consistency at top and respects consistencyExpanded & hidden
@@ -368,6 +371,7 @@ test('progressLayout defaults consistency to top & open, all other charts minimi
     'consistency',
     'cardio',
     'strength',
+    'bodyweight_tdee',
     'prs',
     'hypertrophy_volume',
     'volume',

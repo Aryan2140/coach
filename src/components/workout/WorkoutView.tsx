@@ -46,8 +46,14 @@ import {
   evaluateSplitProgression,
   type LoggedSetInput,
 } from '@/lib/progressionEngine';
+import {
+  applyDeloadToExerciseTarget,
+  getDeloadTargetSets,
+  isActiveDeloadPhase,
+} from '@/lib/nutritionCoach';
 import { getTodayIsoDate, isSplitScheduledOnDate } from '@/lib/schedule';
 import { lbsToKg } from '@/lib/units';
+import { useNutritionPhase } from '@/lib/useNutritionPhase';
 import {
   buildExerciseListItems,
   getActiveSplitQueue,
@@ -109,6 +115,8 @@ export function WorkoutView() {
     resetCursor,
   } = useWorkoutSession();
   const { openLogUnscheduled } = useQuickActions();
+  const { activePhase, todayIso: phaseTodayIso } = useNutritionPhase(userId);
+  const isDeloadActive = isActiveDeloadPhase(activePhase, phaseTodayIso);
   const router = useRouter();
 
   const [direction, setDirection] = useState(1);
@@ -291,7 +299,7 @@ export function WorkoutView() {
 
   const currentExercise = isSwitchedMode ? switchedExercise : splitCurrentExercise;
 
-  const totalSetsForCurrent = isSwitchedMode
+  const rawTotalSetsForCurrent = isSwitchedMode
     ? Math.max(switchedSetIdx + 1, 1)
     : currentSplitExercise
     ? getTargetSetsForSplitExercise(
@@ -300,6 +308,11 @@ export function WorkoutView() {
         activeSplit?.short_enabled
       )
     : 1;
+
+  const totalSetsForCurrent =
+    !isSwitchedMode && isDeloadActive
+      ? getDeloadTargetSets(rawTotalSetsForCurrent)
+      : rawTotalSetsForCurrent;
 
   const safeSetIdx = isSwitchedMode
     ? Math.max(0, switchedSetIdx)
@@ -327,11 +340,16 @@ export function WorkoutView() {
 
   const effectiveTargetSetsForAdvice = isSwitchedMode
     ? matchedSplitExerciseForSwitched
-      ? getTargetSetsForSplitExercise(
-          matchedSplitExerciseForSwitched,
-          sessionMode,
-          activeSplit?.short_enabled
-        )
+      ? (() => {
+          const base = getTargetSetsForSplitExercise(
+            matchedSplitExerciseForSwitched,
+            sessionMode,
+            activeSplit?.short_enabled
+          );
+          return isDeloadActive ? getDeloadTargetSets(base) : base;
+        })()
+      : isDeloadActive
+      ? 2
       : 3
     : totalSetsForCurrent;
 
@@ -342,11 +360,14 @@ export function WorkoutView() {
 
     const exerciseInputs = activeQueue.map((se) => {
       const ex = exercisesById.get(se.exercise_id);
-      const targetSets = getTargetSetsForSplitExercise(
+      const baseTargetSets = getTargetSetsForSplitExercise(
         se,
         sessionMode,
         activeSplit.short_enabled
       );
+      const targetSets = isDeloadActive
+        ? getDeloadTargetSets(baseTargetSets)
+        : baseTargetSets;
       const completedHistory = (historyByExercise[se.exercise_id] ?? []).filter((sess) =>
         manualSessionReset
           ? sess.workoutLogId !== activeWorkoutLogId
@@ -403,6 +424,7 @@ export function WorkoutView() {
     effectiveLoggedSlots,
     exercisesById,
     historyByExercise,
+    isDeloadActive,
     manualSessionReset,
     sessionMode,
     todayIso,
@@ -411,51 +433,58 @@ export function WorkoutView() {
   const currentTarget = useMemo(() => {
     if (!currentExercise) return null;
 
+    let baseTarget = null;
     if (!isSwitchedMode && currentSplitExercise && splitProgressionEval) {
       const evaluated = splitProgressionEval.targetsByExerciseId[currentSplitExercise.exercise_id];
-      if (evaluated) return evaluated;
+      if (evaluated) baseTarget = evaluated;
     }
 
-    const completedHistory = (historyByExercise[currentExercise.id] ?? []).filter((sess) =>
-      manualSessionReset
-        ? sess.workoutLogId !== activeWorkoutLogId
-        : !isSessionFromTodayOrActive(sess, todayIso, activeWorkoutLogId)
-    );
+    if (!baseTarget) {
+      const completedHistory = (historyByExercise[currentExercise.id] ?? []).filter((sess) =>
+        manualSessionReset
+          ? sess.workoutLogId !== activeWorkoutLogId
+          : !isSessionFromTodayOrActive(sess, todayIso, activeWorkoutLogId)
+      );
 
-    const todayLoggedSets: LoggedSetInput[] = [];
-    if (isSwitchedMode && switchedExercise) {
-      for (let i = 0; i < Math.max(effectiveTargetSetsForAdvice, safeSetIdx + 1); i += 1) {
-        const slot = effectiveLoggedSlots[`unscheduled:${switchedExercise.id}:${i}`];
-        if (slot) {
-          todayLoggedSets.push({
-            setLogId: slot.setLogId,
-            setNumber: i + 1,
-            weightKg: slot.weightKg,
-            reps: slot.reps,
-            isEstimated: slot.isEstimated,
-            loggedAt: slot.loggedAt,
-            splitExerciseId: null,
-          });
+      const todayLoggedSets: LoggedSetInput[] = [];
+      if (isSwitchedMode && switchedExercise) {
+        for (let i = 0; i < Math.max(effectiveTargetSetsForAdvice, safeSetIdx + 1); i += 1) {
+          const slot = effectiveLoggedSlots[`unscheduled:${switchedExercise.id}:${i}`];
+          if (slot) {
+            todayLoggedSets.push({
+              setLogId: slot.setLogId,
+              setNumber: i + 1,
+              weightKg: slot.weightKg,
+              reps: slot.reps,
+              isEstimated: slot.isEstimated,
+              loggedAt: slot.loggedAt,
+              splitExerciseId: null,
+            });
+          }
         }
       }
+
+      baseTarget = calculateNextSessionTarget(
+        {
+          exerciseId: currentExercise.id,
+          exerciseName: currentExercise.name,
+          targetSets: effectiveTargetSetsForAdvice,
+          repMin: effectiveRepMin,
+          repMax: effectiveRepMax,
+          weightStepKg: effectiveWeightStepKg,
+        },
+        completedHistory,
+        {
+          isTargeted: true,
+          todayLoggedSets,
+          currentDateIso: todayIso,
+        }
+      );
     }
 
-    return calculateNextSessionTarget(
-      {
-        exerciseId: currentExercise.id,
-        exerciseName: currentExercise.name,
-        targetSets: effectiveTargetSetsForAdvice,
-        repMin: effectiveRepMin,
-        repMax: effectiveRepMax,
-        weightStepKg: effectiveWeightStepKg,
-      },
-      completedHistory,
-      {
-        isTargeted: true,
-        todayLoggedSets,
-        currentDateIso: todayIso,
-      }
-    );
+    return isDeloadActive
+      ? applyDeloadToExerciseTarget(baseTarget, effectiveWeightStepKg)
+      : baseTarget;
   }, [
     activeWorkoutLogId,
     currentExercise,
@@ -466,6 +495,7 @@ export function WorkoutView() {
     effectiveTargetSetsForAdvice,
     effectiveWeightStepKg,
     historyByExercise,
+    isDeloadActive,
     isSwitchedMode,
     manualSessionReset,
     safeSetIdx,
@@ -1140,11 +1170,16 @@ export function WorkoutView() {
     return map;
   }, [activeSplit?.id, splitExercises, splits]);
 
-  const headerSubtitle = isOffline
-    ? `Offline${pendingWorkoutSyncCount > 0 ? ` · ${pendingWorkoutSyncCount} queued` : ''}`
-    : pendingWorkoutSyncCount > 0
-    ? `Syncing ${pendingWorkoutSyncCount}…`
-    : undefined;
+  const headerSubtitle = [
+    isDeloadActive ? 'Deload · 85% Load' : null,
+    isOffline
+      ? `Offline${pendingWorkoutSyncCount > 0 ? ` · ${pendingWorkoutSyncCount} queued` : ''}`
+      : pendingWorkoutSyncCount > 0
+      ? `Syncing ${pendingWorkoutSyncCount}…`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ') || undefined;
 
   const canRenderWorkoutCard = Boolean(
     isSwitchedMode ? switchedExercise : activeSplit && activeQueue.length > 0 && currentSplitExercise

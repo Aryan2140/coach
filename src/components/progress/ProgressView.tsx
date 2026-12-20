@@ -53,10 +53,11 @@ import {
   type ProgressChartId,
   type ProgressLayoutPreferences,
 } from '@/lib/progressLayout';
+import { BodyweightTdeeCard } from '@/components/progress/BodyweightTdeeCard';
 import { getTodayIsoDate } from '@/lib/schedule';
 import { createClient } from '@/lib/supabase/client';
 import { kgToLbs } from '@/lib/units';
-import type { CardioLog } from '@/types/database';
+import type { BodyweightLog, CardioLog } from '@/types/database';
 
 const TIMEFRAMES: ProgressTimeframe[] = ['4W', '12W', '6M', 'All'];
 
@@ -75,7 +76,7 @@ export function ProgressView() {
     ensureExercisesLoaded,
     ensureExtendedHistoryLoaded,
   } = useAppData();
-  const { preferences } = usePreferences();
+  const { preferences, updatePreferences } = usePreferences();
   const todayIso = getTodayIsoDate();
 
   const massUnit = preferences.primary_mass_unit;
@@ -86,6 +87,7 @@ export function ProgressView() {
   const [correlationMetric, setCorrelationMetric] = useState<'energy' | 'protein'>('energy');
   const [exerciseSearchOpen, setExerciseSearchOpen] = useState(false);
   const [cardioLogs, setCardioLogs] = useState<CardioLog[]>([]);
+  const [bodyweightLogs, setBodyweightLogs] = useState<BodyweightLog[]>([]);
 
   const [layout, setLayout] = useState<ProgressLayoutPreferences>(() =>
     readProgressLayout(userId)
@@ -147,23 +149,34 @@ export function ProgressView() {
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    const loadCardio = async () => {
+    const loadExtraLogs = async () => {
       try {
         const supabase = createClient();
-        const { data, error } = await supabase
-          .from('cardio_logs')
-          .select('*')
-          .eq('user_id', userId)
-          .order('logged_at', { ascending: false })
-          .limit(180);
-        if (!cancelled && !error && data) {
-          setCardioLogs(data as CardioLog[]);
+        const [cardioRes, bwRes] = await Promise.all([
+          supabase
+            .from('cardio_logs')
+            .select('*')
+            .eq('user_id', userId)
+            .order('logged_at', { ascending: false })
+            .limit(180),
+          supabase
+            .from('bodyweight_logs')
+            .select('*')
+            .eq('user_id', userId)
+            .order('logged_date', { ascending: false })
+            .limit(365),
+        ]);
+        if (!cancelled && !cardioRes.error && cardioRes.data) {
+          setCardioLogs(cardioRes.data as CardioLog[]);
+        }
+        if (!cancelled && !bwRes.error && bwRes.data) {
+          setBodyweightLogs(bwRes.data as BodyweightLog[]);
         }
       } catch {
         // non-fatal
       }
     };
-    void loadCardio();
+    void loadExtraLogs();
     return () => {
       cancelled = true;
     };
@@ -503,6 +516,28 @@ export function ProgressView() {
   const renderChartSection = (chartId: ProgressChartId) => {
     if (layout.hidden[chartId]) return null;
     const isExpanded = Boolean(layout.expanded[chartId]);
+
+    if (chartId === 'bodyweight_tdee') {
+      return (
+        <BodyweightTdeeCard
+          key="bodyweight_tdee"
+          userId={userId}
+          bodyweightLogs={bodyweightLogs}
+          nutritionLogs={nutritionLogs}
+          currentTargetKcal={resolvedTargets.energy_kcal}
+          massUnit={massUnit}
+          energyUnit={energyUnit}
+          timeframe={timeframe}
+          todayIso={todayIso}
+          isExpanded={isExpanded}
+          onToggleExpand={() => toggleChart('bodyweight_tdee')}
+          onLogsChange={setBodyweightLogs}
+          onApplyMaintenanceKcal={async (kcal) => {
+            await updatePreferences({ daily_energy_target_kcal: kcal });
+          }}
+        />
+      );
+    }
 
     if (chartId === 'prs') {
       const recentCount = prBoard.filter((r) => r.isRecentPr).length;

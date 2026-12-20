@@ -1,14 +1,17 @@
 'use client';
 
 import React from 'react';
-import { ArrowRight, Dumbbell, Plus, Upload } from 'lucide-react';
+import { ArrowRight, Dumbbell, Plus, Sparkles, Upload } from 'lucide-react';
 import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
 import { accentColorVar } from '@/lib/accentColors';
+import type { DailyPriorityGoal } from '@/lib/progressionEngine';
 import type { Split } from '@/types/database';
 
 export function TodaySplitWidget({
   splits,
   selectedSplit,
+  dailyGoal,
+  isDeloadActive = false,
   sessionMode,
   onSelectSplitAndOpen,
   onSetSessionMode,
@@ -18,6 +21,8 @@ export function TodaySplitWidget({
 }: {
   splits: Split[];
   selectedSplit: Split | null;
+  dailyGoal: DailyPriorityGoal;
+  isDeloadActive?: boolean;
   activeExerciseCount?: number;
   sessionMode: 'regular' | 'short';
   onSelectSplitAndOpen: (splitId: string) => void;
@@ -29,7 +34,7 @@ export function TodaySplitWidget({
   return (
     <section
       data-testid="widget-today-split"
-      className="rounded-2xl bg-surface border border-line p-4 space-y-2.5 flex flex-col justify-between"
+      className="rounded-2xl bg-surface border border-line p-4 space-y-3 flex flex-col justify-between"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -45,6 +50,11 @@ export function TodaySplitWidget({
           <span className="text-[12px] font-medium text-muted truncate">
             Today&apos;s Split
           </span>
+          {isDeloadActive && (
+            <span className="inline-flex items-center rounded-full bg-accent-tint border border-accent/35 px-2 py-0.5 text-[10px] font-semibold text-accent shrink-0">
+              Deload · 85%
+            </span>
+          )}
         </div>
 
         {selectedSplit && selectedSplit.short_enabled && (
@@ -94,8 +104,25 @@ export function TodaySplitWidget({
         />
       ) : selectedSplit ? (
         <>
-          <div className="text-[15px] font-semibold text-ink truncate">
-            {selectedSplit.name}
+          <div className="space-y-2.5">
+            <h2 className="text-[18px] font-semibold tracking-tight text-ink leading-tight truncate">
+              {selectedSplit.name}
+            </h2>
+
+            <div
+              data-testid="widget-priority-goal"
+              className="rounded-xl bg-accent-tint/85 border border-accent/25 px-3 py-2.5 space-y-1"
+            >
+              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-accent">
+                <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Coach Focus</span>
+              </div>
+              <p className="text-[13.5px] font-medium text-ink leading-snug text-pretty">
+                {isDeloadActive
+                  ? 'Deload week active — weights auto-scaled to 85% with reduced sets to clear fatigue.'
+                  : dailyGoal.headline}
+              </p>
+            </div>
           </div>
 
           <button
@@ -108,28 +135,43 @@ export function TodaySplitWidget({
           </button>
         </>
       ) : (
-        <div className="flex items-center justify-between gap-2.5">
-          <span className="text-[14px] font-medium text-ink">
-            Rest day
-          </span>
-          <select
-            aria-label="Start any split"
-            defaultValue=""
-            onChange={(e) => {
-              if (!e.target.value) return;
-              onSelectSplitAndOpen(e.target.value);
-            }}
-            className="h-10 px-3 rounded-xl bg-control border border-line text-[13px] font-medium text-ink hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <option value="" disabled>
-              Start split…
-            </option>
-            {splits.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2.5">
+            <span className="text-[16px] font-semibold text-ink">
+              Rest day
+            </span>
+            <select
+              aria-label="Start any split"
+              defaultValue=""
+              onChange={(e) => {
+                if (!e.target.value) return;
+                onSelectSplitAndOpen(e.target.value);
+              }}
+              className="h-9 px-3 rounded-xl bg-control border border-line text-[12.5px] font-medium text-ink hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <option value="" disabled>
+                Start split…
               </option>
-            ))}
-          </select>
+              {splits.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div
+            data-testid="widget-priority-goal"
+            className="rounded-xl bg-accent-tint/70 border border-accent/25 px-3 py-2 space-y-0.5"
+          >
+            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-accent">
+              <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>Coach Focus</span>
+            </div>
+            <p className="text-[13px] font-medium text-ink leading-snug text-pretty">
+              {dailyGoal.headline}
+            </p>
+          </div>
         </div>
       )}
     </section>

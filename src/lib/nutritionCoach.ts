@@ -1,6 +1,7 @@
 import {
   calculateNextSessionTarget,
   type ExerciseSessionHistory,
+  type NextSessionTarget,
 } from './progressionEngine';
 import type {
   Exercise,
@@ -54,6 +55,13 @@ export const NUTRITION_PHASE_PRESETS: NutritionPhasePreset[] = [
     defaultWeeks: 8,
     kcalDeltaFromMaintenance: 0,
     summary: 'Hold weight and recover training capacity',
+  },
+  {
+    id: 'deload',
+    name: 'Deload Week',
+    defaultWeeks: 1,
+    kcalDeltaFromMaintenance: 0,
+    summary: 'Maintenance calories + auto-scales workout weights to 85% & trims sets',
   },
 ];
 
@@ -350,7 +358,82 @@ export function formatPhasePillText(
     const sign = step >= 0 ? '+' : '';
     return `Ramp · Wk ${p.currentWeek}/${p.totalWeeks} · ${sign}${step} kcal`;
   }
+  if (phase.phase_type === 'deload') {
+    return `Deload · 85% Load (${p.remainingDays}d left)`;
+  }
   return `${phase.name} · ${p.remainingDays}d left (Wk ${p.currentWeek}/${p.totalWeeks})`;
+}
+
+export const DEFAULT_DELOAD_LOAD_FACTOR = 0.85;
+
+/**
+ * Returns true when an active, non-paused, non-ended 'deload' nutrition phase
+ * is running on `todayIso`.
+ */
+export function isActiveDeloadPhase(
+  phase: Pick<
+    NutritionPhase,
+    'phase_type' | 'start_date' | 'end_date' | 'duration_weeks' | 'status' | 'paused_at'
+  > | null | undefined,
+  todayIso: string
+): boolean {
+  if (!phase || phase.phase_type !== 'deload' || phase.status !== 'active') {
+    return false;
+  }
+  return !computePhaseProgress(phase, todayIso).isEnded;
+}
+
+/**
+ * Reduces working sets by ~40% during a deload week (e.g. 4→2, 3→2, 5→3, min 1).
+ */
+export function getDeloadTargetSets(baseSets: number): number {
+  const safeBase = Math.max(1, Math.round(baseSets));
+  if (safeBase <= 1) return 1;
+  return Math.max(1, Math.round(safeBase * 0.6));
+}
+
+function roundWeightDownToStep(weightKg: number, stepKg: number): number {
+  const step = Number.isFinite(stepKg) && stepKg > 0 ? stepKg : 2.5;
+  const scaled = Math.floor(weightKg / step + 1e-6) * step;
+  return Math.max(0, Math.round(scaled * 1000) / 1000);
+}
+
+/**
+ * Scales an exercise's NextSessionTarget weights to `loadFactor` (default 85%),
+ * rounded cleanly to `weightStepKg`, without mutating historical progression data.
+ */
+export function applyDeloadToExerciseTarget(
+  target: NextSessionTarget,
+  weightStepKg: number,
+  loadFactor = DEFAULT_DELOAD_LOAD_FACTOR
+): NextSessionTarget {
+  const factor = Math.max(0.5, Math.min(0.95, loadFactor));
+  const pctLabel = Math.round(factor * 100);
+  const scaleWeight = (w: number | null): number | null => {
+    if (w == null || !Number.isFinite(w) || w <= 0) return w;
+    return roundWeightDownToStep(w * factor, weightStepKg);
+  };
+
+  const nextTargetWeightKg = scaleWeight(target.targetWeightKg);
+  const nextTargetWeightsPerSet = target.targetWeightsPerSet.map((w) => scaleWeight(w));
+  const nextSetTargets = target.setTargets.map((st) => ({
+    ...st,
+    targetWeightKg: scaleWeight(st.targetWeightKg),
+    action: 'deload' as const,
+    isTargetedSet: false,
+    reason: `Deload · ${pctLabel}% load`,
+  }));
+
+  return {
+    ...target,
+    action: 'deload',
+    targetWeightKg: nextTargetWeightKg,
+    targetWeightsPerSet: nextTargetWeightsPerSet,
+    setTargets: nextSetTargets,
+    targetedSetIndices: [],
+    isExerciseTargeted: false,
+    rationale: `Deload week active — working weight scaled to ${pctLabel}% with reduced sets to clear fatigue.`,
+  };
 }
 
 export function estimateMaintenanceFromPhase(

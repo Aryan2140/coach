@@ -12,7 +12,6 @@ import {
   readCardioTimerState,
   type CardioTimerState,
 } from '@/lib/cardio';
-import { CoachPriorityWidget } from '@/components/home/CoachPriorityWidget';
 import { MacroProgressWidget } from '@/components/home/MacroProgressWidget';
 import { NextMealWidget } from '@/components/home/NextMealWidget';
 import { RemainingMacrosCard } from '@/components/home/RemainingMacrosCard';
@@ -37,7 +36,7 @@ import {
   getScheduledMealsForDate,
   type ScheduledMealItem,
 } from '@/lib/nutrition';
-import { formatPhasePillText } from '@/lib/nutritionCoach';
+import { formatPhasePillText, isActiveDeloadPhase } from '@/lib/nutritionCoach';
 import {
   deleteNutritionLog,
   logScheduledMeal,
@@ -440,27 +439,22 @@ export function HomeView() {
             preferences.nutrition_mode !== 'meal_plan' ? 'md:col-span-2' : ''
           }
         >
-          <CoachPriorityWidget
-            splitsCount={splits.length}
+          <TodaySplitWidget
+            splits={splits}
+            selectedSplit={selectedSplit}
             dailyGoal={dailyGoal}
+            isDeloadActive={isActiveDeloadPhase(activePhase, phaseTodayIso)}
+            activeExerciseCount={activeSplitExercises.length}
+            sessionMode={sessionMode}
+            onSelectSplitAndOpen={(splitId) => {
+              setActiveSplitOverrideId(splitId);
+            }}
+            onSetSessionMode={setSessionMode}
+            onOpenWorkout={() => handleOpenCoachWorkout(null)}
             onCreateSplit={openCreateSplit}
             onImportSplit={() => setShareMode('import')}
           />
         </div>
-
-        <TodaySplitWidget
-          splits={splits}
-          selectedSplit={selectedSplit}
-          activeExerciseCount={activeSplitExercises.length}
-          sessionMode={sessionMode}
-          onSelectSplitAndOpen={(splitId) => {
-            setActiveSplitOverrideId(splitId);
-          }}
-          onSetSessionMode={setSessionMode}
-          onOpenWorkout={() => handleOpenCoachWorkout(null)}
-          onCreateSplit={openCreateSplit}
-          onImportSplit={() => setShareMode('import')}
-        />
 
         {preferences.nutrition_mode === 'meal_plan' && (
           <NextMealWidget

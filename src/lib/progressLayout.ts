@@ -1,5 +1,6 @@
 export type ProgressChartId =
   | 'consistency'
+  | 'bodyweight_tdee'
   | 'strength'
   | 'prs'
   | 'hypertrophy_volume'
@@ -20,6 +21,11 @@ export const PROGRESS_CHARTS_META: Record<ProgressChartId, ProgressChartMeta> = 
     id: 'consistency',
     label: '4-Week Consistency',
     description: '28-day workout, cardio & macro adherence grid',
+  },
+  bodyweight_tdee: {
+    id: 'bodyweight_tdee',
+    label: 'Bodyweight & Adaptive TDEE',
+    description: '7-day smoothed scale trend & real maintenance calorie estimate',
   },
   strength: {
     id: 'strength',
@@ -65,6 +71,7 @@ export const PROGRESS_CHARTS_META: Record<ProgressChartId, ProgressChartMeta> = 
 
 export const DEFAULT_PROGRESS_CHART_ORDER: ProgressChartId[] = [
   'consistency',
+  'bodyweight_tdee',
   'strength',
   'prs',
   'hypertrophy_volume',
@@ -90,6 +97,7 @@ export function createDefaultProgressLayout(): ProgressLayoutPreferences {
     order: [...DEFAULT_PROGRESS_CHART_ORDER],
     expanded: {
       consistency: true,
+      bodyweight_tdee: false,
       strength: false,
       prs: false,
       hypertrophy_volume: false,
@@ -101,6 +109,7 @@ export function createDefaultProgressLayout(): ProgressLayoutPreferences {
     },
     hidden: {
       consistency: false,
+      bodyweight_tdee: false,
       strength: false,
       prs: false,
       hypertrophy_volume: false,
@@ -168,6 +177,7 @@ export function normalizeProgressLayout(
     order,
     expanded: {
       consistency: consistencyExpanded,
+      bodyweight_tdee: Boolean(rawExpanded.bodyweight_tdee),
       strength: Boolean(rawExpanded.strength),
       prs: Boolean(rawExpanded.prs),
       hypertrophy_volume: Boolean(rawExpanded.hypertrophy_volume),
@@ -179,6 +189,7 @@ export function normalizeProgressLayout(
     },
     hidden: {
       consistency: Boolean(rawHidden.consistency),
+      bodyweight_tdee: Boolean(rawHidden.bodyweight_tdee),
       strength: Boolean(rawHidden.strength),
       prs: Boolean(rawHidden.prs),
       hypertrophy_volume: Boolean(rawHidden.hypertrophy_volume),

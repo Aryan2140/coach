@@ -275,6 +275,14 @@ export function PhaseSetupModal({
             })}
           </div>
 
+          {selectedType === 'deload' && (
+            <div className="rounded-xl bg-accent-tint/80 border border-accent/30 px-3 py-2.5 text-[12px] text-ink leading-snug">
+              <span className="font-semibold text-accent">Auto-Deload Planner:</span>{' '}
+              Holds maintenance calories and automatically scales your workout target weights to{' '}
+              <span className="font-semibold">85%</span> with reduced working sets (~40% less volume) while active.
+            </div>
+          )}
+
           {adaptivePreview && (
             <div className="rounded-xl bg-elevated border border-line p-3 space-y-2.5">
               <div className="grid grid-cols-2 gap-2 text-[11px] tabular-nums">

@@ -346,6 +346,16 @@ export interface NutritionLog {
   created_at: string;
 }
 
+export interface BodyweightLog {
+  id: string;
+  user_id: string;
+  logged_date: string;
+  weight_kg: number;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export type NutritionPhaseType =
   | 'lean_bulk'
   | 'recomp'
@@ -353,6 +363,7 @@ export type NutritionPhaseType =
   | 'mini_cut'
   | 'maintenance'
   | 'maintenance_ramp'
+  | 'deload'
   | 'custom';
 
 export type NutritionPhaseStatus = 'active' | 'paused' | 'completed';
