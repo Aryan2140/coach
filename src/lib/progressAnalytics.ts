@@ -91,6 +91,10 @@ const cardioTrendsMemo = new Map<
   }
 >();
 const consistencyGridMemo = new Map<string, ConsistencyDay[]>();
+const prBoardMemo = new Map<string, ExercisePRRow[]>();
+const volumeLandmarksMemo = new Map<string, MuscleVolumeLandmark[]>();
+const muscleBalanceMemo = new Map<string, MuscleBalanceSummary>();
+const repRangeMemo = new Map<string, RepRangeDistribution>();
 
 export function clearProgressAnalyticsCache(): void {
   strengthSeriesMemo.clear();
@@ -98,6 +102,10 @@ export function clearProgressAnalyticsCache(): void {
   weeklyMuscleSetsMemo.clear();
   cardioTrendsMemo.clear();
   consistencyGridMemo.clear();
+  prBoardMemo.clear();
+  volumeLandmarksMemo.clear();
+  muscleBalanceMemo.clear();
+  repRangeMemo.clear();
 }
 
 export function getTimeframeStartIso(
@@ -556,4 +564,460 @@ export function buildConsistencyGrid(input: {
   }
 
   return memoSet(consistencyGridMemo, cacheKey, days);
+}
+
+/* ------------------------------------------------------------------ */
+/* 6. Personal Records Board (e1RM + heaviest working set)             */
+/* ------------------------------------------------------------------ */
+
+export interface ExercisePRRow {
+  exerciseId: string;
+  exerciseName: string;
+  primaryMuscle: string;
+  bestE1rmKg: number;
+  heaviestWeightKg: number;
+  heaviestReps: number;
+  bestDateIso: string;
+  isRecentPr: boolean;
+}
+
+function estimateE1rmKg(weightKg: number, reps: number): number {
+  if (weightKg <= 0 || reps <= 0) return 0;
+  if (reps === 1) return weightKg;
+  return weightKg * (1 + Math.min(reps, 30) / 30);
+}
+
+export function buildExercisePRBoard(input: {
+  historyByExercise: Record<string, ExerciseSessionHistory[]>;
+  exercises: Pick<Exercise, 'id' | 'name' | 'primary_muscle'>[];
+  timeframe: ProgressTimeframe;
+  todayIso: string;
+}): ExercisePRRow[] {
+  const cacheKey = `${input.timeframe}|${input.todayIso}|${input.exercises.length}|${fingerprintHistoryMap(input.historyByExercise)}`;
+  const cached = memoGet(prBoardMemo, cacheKey);
+  if (cached) return cached;
+
+  const startIso = getTimeframeStartIso(input.timeframe, input.todayIso);
+  const recentCutoffIso = addDaysIso(input.todayIso, -13);
+  const exById = new Map(input.exercises.map((e) => [e.id, e]));
+  const rows: ExercisePRRow[] = [];
+
+  for (const [exerciseId, sessions] of Object.entries(input.historyByExercise)) {
+    const meta = exById.get(exerciseId);
+    if (!meta || sessions.length === 0) continue;
+
+    let bestE1rmKg = 0;
+    let bestDateIso = '';
+    let heaviestWeightKg = 0;
+    let heaviestReps = 0;
+
+    for (const sess of sessions) {
+      const dateIso = sess.startedAt.slice(0, 10);
+      if (startIso && dateIso < startIso) continue;
+      for (const s of sess.sets) {
+        if (s.isWarmup || s.isEstimated) continue;
+        const w = Number(s.weightKg) || 0;
+        const r = Math.round(Number(s.reps) || 0);
+        if (w <= 0 || r <= 0) continue;
+
+        const e1rm = estimateE1rmKg(w, r);
+        if (e1rm > bestE1rmKg + 0.0005 || (Math.abs(e1rm - bestE1rmKg) <= 0.0005 && dateIso > bestDateIso)) {
+          bestE1rmKg = e1rm;
+          bestDateIso = dateIso;
+        }
+        if (w > heaviestWeightKg + 0.0005 || (Math.abs(w - heaviestWeightKg) <= 0.0005 && r > heaviestReps)) {
+          heaviestWeightKg = w;
+          heaviestReps = r;
+        }
+      }
+    }
+
+    if (bestE1rmKg > 0 && bestDateIso) {
+      rows.push({
+        exerciseId,
+        exerciseName: meta.name,
+        primaryMuscle: meta.primary_muscle || 'Other',
+        bestE1rmKg: Math.round(bestE1rmKg * 10) / 10,
+        heaviestWeightKg: Math.round(heaviestWeightKg * 10) / 10,
+        heaviestReps,
+        bestDateIso,
+        isRecentPr: bestDateIso >= recentCutoffIso && bestDateIso <= input.todayIso,
+      });
+    }
+  }
+
+  rows.sort((a, b) => {
+    if (a.isRecentPr !== b.isRecentPr) return a.isRecentPr ? -1 : 1;
+    if (b.bestDateIso !== a.bestDateIso) return b.bestDateIso.localeCompare(a.bestDateIso);
+    return b.bestE1rmKg - a.bestE1rmKg;
+  });
+
+  return memoSet(prBoardMemo, cacheKey, rows);
+}
+
+/* ------------------------------------------------------------------ */
+/* 7. Volume Landmarks (MEV / MAV / MRV) per Muscle Group             */
+/* ------------------------------------------------------------------ */
+
+export type VolumeLandmarkStatus = 'below_mev' | 'optimal' | 'high' | 'over_mrv';
+
+export interface MuscleVolumeLandmark {
+  muscle: string;
+  effectiveSets: number;
+  directSets: number;
+  fractionalSets: number;
+  mev: number;
+  mavLow: number;
+  mavHigh: number;
+  mrv: number;
+  status: VolumeLandmarkStatus;
+}
+
+const DEFAULT_MEV = 6;
+const DEFAULT_MAV_LOW = 10;
+const DEFAULT_MAV_HIGH = 18;
+const DEFAULT_MRV = 20;
+
+export function buildMuscleVolumeLandmarks(input: {
+  historyByExercise: Record<string, ExerciseSessionHistory[]>;
+  exercises: Pick<Exercise, 'id' | 'primary_muscle' | 'secondary_muscles'>[];
+  todayIso: string;
+}): MuscleVolumeLandmark[] {
+  const weekStartIso = getWeekStartIso(input.todayIso);
+  const cacheKey = `${weekStartIso}|${input.exercises.length}|${fingerprintHistoryMap(input.historyByExercise)}`;
+  const cached = memoGet(volumeLandmarksMemo, cacheKey);
+  if (cached) return cached;
+
+  const exById = new Map(input.exercises.map((e) => [e.id, e]));
+  const tally = new Map<string, { direct: number; fractional: number }>();
+
+  const ensure = (muscle: string) => {
+    const key = muscle.trim();
+    if (!key) return null;
+    let entry = tally.get(key);
+    if (!entry) {
+      entry = { direct: 0, fractional: 0 };
+      tally.set(key, entry);
+    }
+    return entry;
+  };
+
+  for (const [exerciseId, sessions] of Object.entries(input.historyByExercise)) {
+    const meta = exById.get(exerciseId);
+    if (!meta) continue;
+    for (const sess of sessions) {
+      const dateIso = sess.startedAt.slice(0, 10);
+      if (dateIso < weekStartIso || dateIso > input.todayIso) continue;
+      const workingSetCount = sess.sets.filter((s) => !s.isWarmup && s.reps > 0).length;
+      if (workingSetCount <= 0) continue;
+
+      const primary = ensure(meta.primary_muscle || 'Other');
+      if (primary) primary.direct += workingSetCount;
+
+      if (Array.isArray(meta.secondary_muscles)) {
+        for (const sec of meta.secondary_muscles) {
+          if (!sec || sec.toLowerCase() === (meta.primary_muscle || '').toLowerCase()) continue;
+          const secEntry = ensure(sec);
+          if (secEntry) secEntry.fractional += workingSetCount * 0.5;
+        }
+      }
+    }
+  }
+
+  const out: MuscleVolumeLandmark[] = [...tally.entries()]
+    .map(([muscle, counts]) => {
+      const effectiveSets = Math.round((counts.direct + counts.fractional) * 10) / 10;
+      const status: VolumeLandmarkStatus =
+        effectiveSets > DEFAULT_MRV
+          ? 'over_mrv'
+          : effectiveSets > DEFAULT_MAV_HIGH
+          ? 'high'
+          : effectiveSets >= DEFAULT_MEV
+          ? 'optimal'
+          : 'below_mev';
+      return {
+        muscle,
+        effectiveSets,
+        directSets: counts.direct,
+        fractionalSets: Math.round(counts.fractional * 10) / 10,
+        mev: DEFAULT_MEV,
+        mavLow: DEFAULT_MAV_LOW,
+        mavHigh: DEFAULT_MAV_HIGH,
+        mrv: DEFAULT_MRV,
+        status,
+      };
+    })
+    .sort((a, b) => b.effectiveSets - a.effectiveSets || a.muscle.localeCompare(b.muscle));
+
+  return memoSet(volumeLandmarksMemo, cacheKey, out);
+}
+
+/* ------------------------------------------------------------------ */
+/* 8. Push / Pull, Upper / Lower & Quads / Posterior Balance           */
+/* ------------------------------------------------------------------ */
+
+export interface BalancePair {
+  id: 'push_pull' | 'upper_lower' | 'quad_posterior';
+  label: string;
+  leftLabel: string;
+  rightLabel: string;
+  leftSets: number;
+  rightSets: number;
+  ratioLabel: string;
+  statusLabel: string;
+  leftPercent: number;
+}
+
+export interface MuscleBalanceSummary {
+  totalWorkingSets: number;
+  pairs: BalancePair[];
+}
+
+function makeBalancePair(
+  id: BalancePair['id'],
+  label: string,
+  leftLabel: string,
+  rightLabel: string,
+  leftSets: number,
+  rightSets: number
+): BalancePair {
+  const total = leftSets + rightSets;
+  const leftPercent = total > 0 ? Math.round((leftSets / total) * 100) : 50;
+  let ratioLabel = '—';
+  let statusLabel = 'No sets yet';
+
+  if (total > 0) {
+    if (rightSets === 0) {
+      ratioLabel = `${leftSets}:0`;
+      statusLabel = `${leftLabel}-heavy`;
+    } else if (leftSets === 0) {
+      ratioLabel = `0:${rightSets}`;
+      statusLabel = `${rightLabel}-heavy`;
+    } else {
+      const ratio = leftSets / rightSets;
+      ratioLabel = `${ratio.toFixed(2)}:1`;
+      if (ratio >= 0.75 && ratio <= 1.35) {
+        statusLabel = 'Balanced';
+      } else if (ratio > 1.35) {
+        statusLabel = `${leftLabel}-biased`;
+      } else {
+        statusLabel = `${rightLabel}-biased`;
+      }
+    }
+  }
+
+  return { id, label, leftLabel, rightLabel, leftSets, rightSets, ratioLabel, statusLabel, leftPercent };
+}
+
+export function buildMuscleBalanceSummary(input: {
+  historyByExercise: Record<string, ExerciseSessionHistory[]>;
+  exercises: Pick<Exercise, 'id' | 'primary_muscle' | 'movement_pattern'>[];
+  timeframe: ProgressTimeframe;
+  todayIso: string;
+}): MuscleBalanceSummary {
+  const cacheKey = `${input.timeframe}|${input.todayIso}|${input.exercises.length}|${fingerprintHistoryMap(input.historyByExercise)}`;
+  const cached = memoGet(muscleBalanceMemo, cacheKey);
+  if (cached) return cached;
+
+  const startIso = getTimeframeStartIso(input.timeframe, input.todayIso);
+  const exById = new Map(input.exercises.map((e) => [e.id, e]));
+
+  let push = 0;
+  let pull = 0;
+  let upper = 0;
+  let lower = 0;
+  let quads = 0;
+  let posterior = 0;
+  let totalWorkingSets = 0;
+
+  for (const [exerciseId, sessions] of Object.entries(input.historyByExercise)) {
+    const meta = exById.get(exerciseId);
+    if (!meta) continue;
+
+    let setCount = 0;
+    for (const sess of sessions) {
+      const dateIso = sess.startedAt.slice(0, 10);
+      if (startIso && dateIso < startIso) continue;
+      setCount += sess.sets.filter((s) => !s.isWarmup && s.reps > 0).length;
+    }
+    if (setCount <= 0) continue;
+    totalWorkingSets += setCount;
+
+    const muscle = (meta.primary_muscle || '').toLowerCase();
+    const pattern = (meta.movement_pattern || '').toLowerCase();
+
+    if (
+      muscle.includes('chest') ||
+      muscle.includes('shoulder') ||
+      muscle.includes('delt') ||
+      muscle.includes('tricep') ||
+      pattern.includes('push') ||
+      pattern.includes('press')
+    ) {
+      push += setCount;
+    } else if (
+      muscle.includes('back') ||
+      muscle.includes('lat') ||
+      muscle.includes('bicep') ||
+      muscle.includes('trap') ||
+      muscle.includes('rear') ||
+      pattern.includes('pull') ||
+      pattern.includes('row')
+    ) {
+      pull += setCount;
+    }
+
+    if (
+      muscle.includes('quad') ||
+      muscle.includes('hamstring') ||
+      muscle.includes('glute') ||
+      muscle.includes('calf') ||
+      muscle.includes('calves') ||
+      muscle.includes('leg') ||
+      muscle.includes('adductor') ||
+      muscle.includes('abductor')
+    ) {
+      lower += setCount;
+    } else if (
+      muscle.includes('chest') ||
+      muscle.includes('back') ||
+      muscle.includes('lat') ||
+      muscle.includes('shoulder') ||
+      muscle.includes('delt') ||
+      muscle.includes('bicep') ||
+      muscle.includes('tricep') ||
+      muscle.includes('forearm') ||
+      muscle.includes('trap')
+    ) {
+      upper += setCount;
+    }
+
+    if (muscle.includes('quad')) {
+      quads += setCount;
+    } else if (
+      muscle.includes('hamstring') ||
+      muscle.includes('glute') ||
+      muscle.includes('calf') ||
+      muscle.includes('calves')
+    ) {
+      posterior += setCount;
+    }
+  }
+
+  const summary: MuscleBalanceSummary = {
+    totalWorkingSets,
+    pairs: [
+      makeBalancePair('push_pull', 'Push vs Pull', 'Push', 'Pull', push, pull),
+      makeBalancePair('upper_lower', 'Upper vs Lower', 'Upper', 'Lower', upper, lower),
+      makeBalancePair('quad_posterior', 'Quads vs Posterior', 'Quads', 'Posterior', quads, posterior),
+    ],
+  };
+
+  return memoSet(muscleBalanceMemo, cacheKey, summary);
+}
+
+/* ------------------------------------------------------------------ */
+/* 9. Rep-Range Distribution & Tonnage                                 */
+/* ------------------------------------------------------------------ */
+
+export interface RepRangeBucket {
+  id: 'strength' | 'hypertrophy' | 'endurance';
+  label: string;
+  rangeLabel: string;
+  sets: number;
+  percent: number;
+  tonnageKg: number;
+}
+
+export interface RepRangeDistribution {
+  totalSets: number;
+  totalTonnageKg: number;
+  avgWeeklyTonnageKg: number;
+  buckets: RepRangeBucket[];
+}
+
+export function buildRepRangeDistribution(input: {
+  historyByExercise: Record<string, ExerciseSessionHistory[]>;
+  timeframe: ProgressTimeframe;
+  todayIso: string;
+}): RepRangeDistribution {
+  const cacheKey = `${input.timeframe}|${input.todayIso}|${fingerprintHistoryMap(input.historyByExercise)}`;
+  const cached = memoGet(repRangeMemo, cacheKey);
+  if (cached) return cached;
+
+  const startIso = getTimeframeStartIso(input.timeframe, input.todayIso);
+  let strengthSets = 0;
+  let strengthTonnage = 0;
+  let hypSets = 0;
+  let hypTonnage = 0;
+  let endSets = 0;
+  let endTonnage = 0;
+  const activeWeeks = new Set<string>();
+
+  for (const sessions of Object.values(input.historyByExercise)) {
+    for (const sess of sessions) {
+      const dateIso = sess.startedAt.slice(0, 10);
+      if (startIso && dateIso < startIso) continue;
+      const weekKey = getWeekStartIso(dateIso);
+      let hadWorkingSet = false;
+      for (const s of sess.sets) {
+        if (s.isWarmup) continue;
+        const r = Math.round(Number(s.reps) || 0);
+        const w = Math.max(0, Number(s.weightKg) || 0);
+        if (r <= 0) continue;
+        hadWorkingSet = true;
+        const tonnage = w * r;
+        if (r <= 5) {
+          strengthSets += 1;
+          strengthTonnage += tonnage;
+        } else if (r <= 12) {
+          hypSets += 1;
+          hypTonnage += tonnage;
+        } else {
+          endSets += 1;
+          endTonnage += tonnage;
+        }
+      }
+      if (hadWorkingSet) activeWeeks.add(weekKey);
+    }
+  }
+
+  const totalSets = strengthSets + hypSets + endSets;
+  const totalTonnageKg = Math.round(strengthTonnage + hypTonnage + endTonnage);
+  const weekCount = Math.max(1, activeWeeks.size);
+  const pct = (count: number) => (totalSets > 0 ? Math.round((count / totalSets) * 100) : 0);
+
+  const dist: RepRangeDistribution = {
+    totalSets,
+    totalTonnageKg,
+    avgWeeklyTonnageKg: totalSets > 0 ? Math.round(totalTonnageKg / weekCount) : 0,
+    buckets: [
+      {
+        id: 'strength',
+        label: 'Strength',
+        rangeLabel: '1–5 reps',
+        sets: strengthSets,
+        percent: pct(strengthSets),
+        tonnageKg: Math.round(strengthTonnage),
+      },
+      {
+        id: 'hypertrophy',
+        label: 'Hypertrophy',
+        rangeLabel: '6–12 reps',
+        sets: hypSets,
+        percent: pct(hypSets),
+        tonnageKg: Math.round(hypTonnage),
+      },
+      {
+        id: 'endurance',
+        label: 'Endurance',
+        rangeLabel: '13+ reps',
+        sets: endSets,
+        percent: pct(endSets),
+        tonnageKg: Math.round(endTonnage),
+      },
+    ],
+  };
+
+  return memoSet(repRangeMemo, cacheKey, dist);
 }

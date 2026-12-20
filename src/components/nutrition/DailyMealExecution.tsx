@@ -65,9 +65,10 @@ export function DailyMealExecution({
               <UnitDisplay
                 type="energy"
                 value={nextMeal.totals.energy_kcal}
+                layout="stacked"
                 primaryClassName="text-[13px] font-semibold text-ink tabular-nums"
-                secondaryClassName="hidden"
-                className="shrink-0"
+                secondaryClassName="text-[11px] font-medium text-muted tabular-nums"
+                className="shrink-0 text-right"
               />
             </div>
 

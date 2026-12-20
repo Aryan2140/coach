@@ -5,6 +5,8 @@ import { Reorder } from 'framer-motion';
 import {
   ArrowDown,
   ArrowUp,
+  ChevronDown,
+  ChevronRight,
   Eye,
   EyeOff,
   GripVertical,
@@ -52,6 +54,16 @@ export function ProgressPreferencesSection() {
     });
   };
 
+  const handleToggleHidden = (chartId: ProgressChartId) => {
+    commitLayout({
+      ...layout,
+      hidden: {
+        ...layout.hidden,
+        [chartId]: !layout.hidden[chartId],
+      },
+    });
+  };
+
   const handleReset = () => {
     commitLayout(createDefaultProgressLayout());
   };
@@ -81,21 +93,24 @@ export function ProgressPreferencesSection() {
         {layout.order.map((chartId, idx) => {
           const meta = PROGRESS_CHARTS_META[chartId];
           const isExpanded = Boolean(layout.expanded[chartId]);
+          const isHidden = Boolean(layout.hidden[chartId]);
 
           return (
             <Reorder.Item
               key={chartId}
               value={chartId}
-              className="rounded-xl bg-elevated border border-line px-3 py-2.5 flex items-center justify-between gap-2.5 cursor-grab active:cursor-grabbing select-none"
+              className={`rounded-xl bg-elevated border border-line px-3 py-2.5 flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing select-none ${
+                isHidden ? 'opacity-60' : ''
+              }`}
             >
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
                 <GripVertical className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
                   <div className="text-[13px] font-semibold text-ink truncate">
                     {meta.label}
                   </div>
                   <div className="text-[11px] text-muted truncate">
-                    {meta.description}
+                    {isHidden ? 'Hidden from Progress' : meta.description}
                   </div>
                 </div>
               </div>
@@ -103,24 +118,44 @@ export function ProgressPreferencesSection() {
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
-                  onClick={() => handleToggleExpanded(chartId)}
-                  aria-label={`${isExpanded ? 'Minimise' : 'Maximise'} ${meta.label}`}
-                  title={isExpanded ? 'Maximised on Progress' : 'Minimised on Progress'}
-                  className={`h-9 px-2.5 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
-                    isExpanded
-                      ? 'bg-accent-tint border-accent/40 text-accent'
+                  onClick={() => handleToggleHidden(chartId)}
+                  aria-label={`${isHidden ? 'Show' : 'Hide'} ${meta.label}`}
+                  title={isHidden ? 'Show on Progress' : 'Hide from Progress'}
+                  className={`h-9 px-2 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+                    isHidden
+                      ? 'bg-danger/10 border-danger/30 text-danger'
                       : 'bg-surface border-line text-muted hover:text-ink'
                   }`}
                 >
-                  {isExpanded ? (
-                    <Eye className="w-3.5 h-3.5" />
-                  ) : (
+                  {isHidden ? (
                     <EyeOff className="w-3.5 h-3.5" />
+                  ) : (
+                    <Eye className="w-3.5 h-3.5" />
                   )}
-                  <span className="hidden sm:inline">
-                    {isExpanded ? 'Open' : 'Min'}
-                  </span>
                 </button>
+
+                {!isHidden && (
+                  <button
+                    type="button"
+                    onClick={() => handleToggleExpanded(chartId)}
+                    aria-label={`${isExpanded ? 'Minimise' : 'Maximise'} ${meta.label}`}
+                    title={isExpanded ? 'Open by default' : 'Closed by default'}
+                    className={`h-9 px-2 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+                      isExpanded
+                        ? 'bg-accent-tint border-accent/40 text-accent'
+                        : 'bg-surface border-line text-muted hover:text-ink'
+                    }`}
+                  >
+                    {isExpanded ? (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    )}
+                    <span className="hidden sm:inline">
+                      {isExpanded ? 'Open' : 'Min'}
+                    </span>
+                  </button>
+                )}
 
                 <button
                   type="button"

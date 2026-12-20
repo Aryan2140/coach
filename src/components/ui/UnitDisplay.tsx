@@ -33,7 +33,9 @@ export function UnitDisplay({
       ? getMassParts(value, preferences, decimals ?? 1)
       : getEnergyParts(value, preferences, decimals ?? 0);
 
-  if (parts.length === 1) {
+  const hideSecondary = /\bhidden\b/.test(secondaryClassName);
+
+  if (parts.length === 1 || hideSecondary) {
     const [first] = parts;
     return (
       <span className={`inline-flex items-baseline ${className}`}>

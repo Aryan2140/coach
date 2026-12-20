@@ -35,22 +35,11 @@ export function AppShell({
       : 'kcal';
 
   return (
-    <div
-      className={`${
-        lockViewport ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'
-      } bg-canvas text-ink flex flex-col`}
-    >
-      {/* Solid opaque top safe-area fill so iOS standalone status bar matches theme canvas without blur */}
-      <div
-        aria-hidden="true"
-        style={{ backgroundColor: 'var(--bg-canvas)', backgroundImage: 'none' }}
-        className="fixed top-0 inset-x-0 z-40 h-[env(safe-area-inset-top)] pointer-events-none"
-      />
-
-      {/* Top Solid Status Header */}
+    <div className="h-[100dvh] overflow-hidden bg-canvas text-ink flex flex-col">
+      {/* Top Solid Status Header (non-scrolling flex child prevents iOS Safari/PWA translucent blur bleed) */}
       <header
         style={{ backgroundColor: 'var(--bg-canvas)', backgroundImage: 'none' }}
-        className="sticky top-0 z-30 shrink-0 border-b border-line pt-[env(safe-area-inset-top)]"
+        className="shrink-0 z-30 border-b border-line pt-[env(safe-area-inset-top)]"
       >
         <div
           className={`mx-auto max-w-5xl px-4 flex items-center justify-between gap-3 ${
@@ -101,7 +90,7 @@ export function AppShell({
         className={
           lockViewport
             ? 'flex-1 min-h-0 overflow-hidden mx-auto w-full max-w-5xl px-3.5 pt-2 pb-[calc(66px+env(safe-area-inset-bottom))]'
-            : 'flex-1 mx-auto w-full max-w-5xl px-4 pt-3 pb-[calc(82px+env(safe-area-inset-bottom))]'
+            : 'flex-1 min-h-0 overflow-y-auto overscroll-y-contain mx-auto w-full max-w-5xl px-4 pt-3 pb-[calc(82px+env(safe-area-inset-bottom))]'
         }
       >
         {children}

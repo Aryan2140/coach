@@ -4,14 +4,25 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity,
+  ArrowDown,
+  ArrowUp,
   BarChart3,
   CalendarDays,
+  Check,
   ChevronDown,
   ChevronUp,
+  Eye,
+  EyeOff,
   Flame,
+  Gauge,
+  Layers,
+  RotateCcw,
+  Scale,
   Search,
   Settings,
+  SlidersHorizontal,
   TrendingUp,
+  Trophy,
 } from 'lucide-react';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
@@ -23,12 +34,19 @@ import { getResolvedMacroTargets } from '@/lib/nutrition';
 import {
   buildCardioTrends,
   buildConsistencyGrid,
+  buildExercisePRBoard,
+  buildMuscleBalanceSummary,
+  buildMuscleVolumeLandmarks,
   buildNutritionStrengthWeekly,
+  buildRepRangeDistribution,
   buildStrengthSeries,
   buildWeeklyMuscleSets,
   type ProgressTimeframe,
 } from '@/lib/progressAnalytics';
 import {
+  createDefaultProgressLayout,
+  moveProgressChart,
+  PROGRESS_CHARTS_META,
   PROGRESS_LAYOUT_EVENT,
   readProgressLayout,
   writeProgressLayout,
@@ -88,6 +106,8 @@ export function ProgressView() {
     };
   }, [userId]);
 
+  const [editMode, setEditMode] = useState(false);
+
   const toggleChart = (chartId: ProgressChartId) => {
     const next: ProgressLayoutPreferences = {
       ...layout,
@@ -97,6 +117,27 @@ export function ProgressView() {
       },
     };
     setLayout(writeProgressLayout(userId, next));
+  };
+
+  const toggleHiddenChart = (chartId: ProgressChartId) => {
+    const next: ProgressLayoutPreferences = {
+      ...layout,
+      hidden: {
+        ...layout.hidden,
+        [chartId]: !layout.hidden[chartId],
+      },
+    };
+    setLayout(writeProgressLayout(userId, next));
+  };
+
+  const moveChart = (idx: number, delta: -1 | 1) => {
+    const nextOrder = moveProgressChart(layout.order, idx, delta);
+    if (nextOrder === layout.order) return;
+    setLayout(writeProgressLayout(userId, { ...layout, order: nextOrder }));
+  };
+
+  const resetLayout = () => {
+    setLayout(writeProgressLayout(userId, createDefaultProgressLayout()));
   };
 
   useEffect(() => {
@@ -191,6 +232,48 @@ export function ProgressView() {
         todayIso,
       }),
     [exercises, historyByExercise, todayIso]
+  );
+
+  const prBoard = useMemo(
+    () =>
+      buildExercisePRBoard({
+        historyByExercise,
+        exercises,
+        timeframe,
+        todayIso,
+      }),
+    [exercises, historyByExercise, timeframe, todayIso]
+  );
+
+  const volumeLandmarks = useMemo(
+    () =>
+      buildMuscleVolumeLandmarks({
+        historyByExercise,
+        exercises,
+        todayIso,
+      }),
+    [exercises, historyByExercise, todayIso]
+  );
+
+  const muscleBalance = useMemo(
+    () =>
+      buildMuscleBalanceSummary({
+        historyByExercise,
+        exercises,
+        timeframe,
+        todayIso,
+      }),
+    [exercises, historyByExercise, timeframe, todayIso]
+  );
+
+  const repRangeDist = useMemo(
+    () =>
+      buildRepRangeDistribution({
+        historyByExercise,
+        timeframe,
+        todayIso,
+      }),
+    [historyByExercise, timeframe, todayIso]
   );
 
   const cardioTrends = useMemo(
@@ -418,7 +501,377 @@ export function ProgressView() {
   ).length;
 
   const renderChartSection = (chartId: ProgressChartId) => {
+    if (layout.hidden[chartId]) return null;
     const isExpanded = Boolean(layout.expanded[chartId]);
+
+    if (chartId === 'prs') {
+      const recentCount = prBoard.filter((r) => r.isRecentPr).length;
+      return (
+        <section
+          key="prs"
+          className="rounded-2xl bg-surface border border-line overflow-hidden"
+        >
+          <button
+            type="button"
+            onClick={() => toggleChart('prs')}
+            aria-expanded={isExpanded}
+            className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-control/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Trophy className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+              <h2 className="text-[14px] font-semibold text-ink truncate">
+                Personal Records
+              </h2>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 tabular-nums">
+              {recentCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-md bg-accent-tint border border-accent/30 text-[10px] font-semibold text-accent">
+                  {recentCount} new
+                </span>
+              )}
+              <span className="text-[12px] text-muted">{prBoard.length} lifts</span>
+              {isExpanded ? (
+                <ChevronUp className="w-4 h-4 text-muted" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-muted" aria-hidden="true" />
+              )}
+            </div>
+          </button>
+
+          {isExpanded && (
+            <div className="px-4 pb-4 pt-3 border-t border-line space-y-2">
+              {prBoard.length === 0 ? (
+                <p className="text-[12px] text-muted py-1">
+                  Log clean working sets to track all-time e1RM &amp; heaviest lifts.
+                </p>
+              ) : (
+                <div className="divide-y divide-line">
+                  {prBoard.slice(0, 12).map((row) => (
+                    <div
+                      key={row.exerciseId}
+                      className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-[13px] font-medium text-ink truncate">
+                            {row.exerciseName}
+                          </span>
+                          {row.isRecentPr && (
+                            <span className="px-1.5 py-0.5 rounded bg-accent-tint text-[10px] font-semibold text-accent shrink-0">
+                              PR
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-muted tabular-nums">
+                          {row.primaryMuscle} · {formatShortDate(row.bestDateIso)}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0 tabular-nums">
+                        <div className="text-[13px] font-semibold text-ink">
+                          {formatMass(row.bestE1rmKg)}
+                        </div>
+                        <div className="text-[11px] text-muted">
+                          Best {formatMass(row.heaviestWeightKg)} × {row.heaviestReps}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      );
+    }
+
+    if (chartId === 'hypertrophy_volume') {
+      const optimalCount = volumeLandmarks.filter((m) => m.status === 'optimal').length;
+      return (
+        <section
+          key="hypertrophy_volume"
+          className="rounded-2xl bg-surface border border-line overflow-hidden"
+        >
+          <button
+            type="button"
+            onClick={() => toggleChart('hypertrophy_volume')}
+            aria-expanded={isExpanded}
+            className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-control/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Layers className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+              <h2 className="text-[14px] font-semibold text-ink truncate">
+                Volume Landmarks (MEV/MRV)
+              </h2>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 tabular-nums">
+              <span className="text-[12px] text-muted">
+                {optimalCount} in zone
+              </span>
+              {isExpanded ? (
+                <ChevronUp className="w-4 h-4 text-muted" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-muted" aria-hidden="true" />
+              )}
+            </div>
+          </button>
+
+          {isExpanded && (
+            <div className="px-4 pb-4 pt-3 border-t border-line space-y-3">
+              <p className="text-[11px] text-muted leading-snug">
+                Direct sets count 1.0 and secondary muscles count 0.5. Zones: below MEV (&lt;6), optimal (6–18), high (19–20), over MRV (20+).
+              </p>
+              {volumeLandmarks.length === 0 ? (
+                <p className="text-[12px] text-muted py-1">
+                  Log working sets this week to see MEV / MAV / MRV zones.
+                </p>
+              ) : (
+                <div className="space-y-2.5 tabular-nums">
+                  {volumeLandmarks.map((item) => {
+                    const barPct = Math.min(100, Math.round((item.effectiveSets / 22) * 100));
+                    const statusColor =
+                      item.status === 'over_mrv'
+                        ? 'text-danger'
+                        : item.status === 'high'
+                        ? 'text-amber-500'
+                        : item.status === 'optimal'
+                        ? 'text-accent'
+                        : 'text-muted';
+                    const barColor =
+                      item.status === 'over_mrv'
+                        ? 'bg-danger'
+                        : item.status === 'high'
+                        ? 'bg-amber-500'
+                        : item.status === 'optimal'
+                        ? 'bg-accent'
+                        : 'bg-line-strong';
+                    const statusText =
+                      item.status === 'over_mrv'
+                        ? 'Over MRV'
+                        : item.status === 'high'
+                        ? 'Near MRV'
+                        : item.status === 'optimal'
+                        ? 'In Zone'
+                        : 'Below MEV';
+
+                    return (
+                      <div key={item.muscle} className="space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-[12px]">
+                          <span className="font-medium text-ink truncate">
+                            {item.muscle}
+                          </span>
+                          <span className="flex items-center gap-2 shrink-0">
+                            <span className={`text-[11px] font-semibold ${statusColor}`}>
+                              {statusText}
+                            </span>
+                            <span className="text-ink font-semibold">
+                              {item.effectiveSets}
+                            </span>
+                            <span className="text-[10px] text-muted">
+                              ({item.directSets}+{item.fractionalSets})
+                            </span>
+                          </span>
+                        </div>
+                        <div className="relative h-2 rounded-full bg-control border border-line overflow-hidden">
+                          {/* MEV (6/22) & MRV (20/22) reference ticks */}
+                          <span
+                            aria-hidden="true"
+                            className="absolute inset-y-0 w-px bg-line-strong/80"
+                            style={{ left: '27%' }}
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="absolute inset-y-0 w-px bg-line-strong/80"
+                            style={{ left: '91%' }}
+                          />
+                          <div
+                            className={`h-full rounded-full transition-all ${barColor}`}
+                            style={{ width: `${Math.max(4, barPct)}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      );
+    }
+
+    if (chartId === 'muscle_balance') {
+      return (
+        <section
+          key="muscle_balance"
+          className="rounded-2xl bg-surface border border-line overflow-hidden"
+        >
+          <button
+            type="button"
+            onClick={() => toggleChart('muscle_balance')}
+            aria-expanded={isExpanded}
+            className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-control/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Scale className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+              <h2 className="text-[14px] font-semibold text-ink truncate">
+                Push / Pull &amp; Limb Balance
+              </h2>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 tabular-nums">
+              <span className="text-[12px] text-muted">
+                {muscleBalance.totalWorkingSets} sets
+              </span>
+              {isExpanded ? (
+                <ChevronUp className="w-4 h-4 text-muted" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-muted" aria-hidden="true" />
+              )}
+            </div>
+          </button>
+
+          {isExpanded && (
+            <div className="px-4 pb-4 pt-3 border-t border-line space-y-3 tabular-nums">
+              {muscleBalance.totalWorkingSets === 0 ? (
+                <p className="text-[12px] text-muted py-1">
+                  Log working sets in this timeframe to analyse structural balance.
+                </p>
+              ) : (
+                muscleBalance.pairs.map((pair) => (
+                  <div key={pair.id} className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-[12px]">
+                      <span className="font-medium text-ink">{pair.label}</span>
+                      <span className="flex items-center gap-2">
+                        <span
+                          className={`text-[11px] font-semibold ${
+                            pair.statusLabel === 'Balanced'
+                              ? 'text-accent'
+                              : 'text-muted'
+                          }`}
+                        >
+                          {pair.statusLabel}
+                        </span>
+                        <span className="text-[11px] text-muted">
+                          {pair.ratioLabel}
+                        </span>
+                      </span>
+                    </div>
+                    <div className="h-2.5 rounded-full bg-control border border-line overflow-hidden flex">
+                      <div
+                        className="h-full bg-accent transition-all"
+                        style={{ width: `${pair.leftPercent}%` }}
+                      />
+                      <div
+                        className="h-full bg-line-strong transition-all"
+                        style={{ width: `${100 - pair.leftPercent}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-muted">
+                      <span>
+                        {pair.leftLabel}: <strong className="text-ink">{pair.leftSets}</strong>
+                      </span>
+                      <span>
+                        {pair.rightLabel}: <strong className="text-ink">{pair.rightSets}</strong>
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </section>
+      );
+    }
+
+    if (chartId === 'rep_zones') {
+      const displayTonnage = (kg: number) => {
+        const val = massUnit === 'lbs' ? kgToLbs(kg) : kg;
+        if (val >= 1000) return `${(val / 1000).toFixed(1).replace(/\.0$/, '')}k ${massUnit}`;
+        return `${Math.round(val)} ${massUnit}`;
+      };
+      return (
+        <section
+          key="rep_zones"
+          className="rounded-2xl bg-surface border border-line overflow-hidden"
+        >
+          <button
+            type="button"
+            onClick={() => toggleChart('rep_zones')}
+            aria-expanded={isExpanded}
+            className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-control/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Gauge className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+              <h2 className="text-[14px] font-semibold text-ink truncate">
+                Rep-Range &amp; Tonnage
+              </h2>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 tabular-nums">
+              <span className="text-[12px] text-muted">
+                {displayTonnage(repRangeDist.avgWeeklyTonnageKg)}/wk
+              </span>
+              {isExpanded ? (
+                <ChevronUp className="w-4 h-4 text-muted" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-muted" aria-hidden="true" />
+              )}
+            </div>
+          </button>
+
+          {isExpanded && (
+            <div className="px-4 pb-4 pt-3 border-t border-line space-y-3 tabular-nums">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <div className="text-[11px] font-medium text-muted">
+                    Total Tonnage ({timeframe})
+                  </div>
+                  <div className="text-[16px] font-semibold text-ink mt-0.5">
+                    {displayTonnage(repRangeDist.totalTonnageKg)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] font-medium text-muted">
+                    Avg Weekly Load
+                  </div>
+                  <div className="text-[16px] font-semibold text-ink mt-0.5">
+                    {displayTonnage(repRangeDist.avgWeeklyTonnageKg)}
+                  </div>
+                </div>
+              </div>
+
+              {repRangeDist.totalSets === 0 ? (
+                <p className="text-[12px] text-muted py-1">
+                  No working sets logged in this timeframe.
+                </p>
+              ) : (
+                <div className="space-y-2.5 pt-1 border-t border-line">
+                  {repRangeDist.buckets.map((bucket) => (
+                    <div key={bucket.id} className="space-y-1">
+                      <div className="flex items-center justify-between text-[12px]">
+                        <span className="font-medium text-ink">
+                          {bucket.label}{' '}
+                          <span className="text-[11px] text-muted font-normal">
+                            ({bucket.rangeLabel})
+                          </span>
+                        </span>
+                        <span className="text-muted">
+                          <strong className="text-ink">{bucket.percent}%</strong> · {bucket.sets} sets
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-control border border-line overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-accent transition-all"
+                          style={{ width: `${Math.max(bucket.sets > 0 ? 4 : 0, bucket.percent)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      );
+    }
 
     if (chartId === 'consistency') {
       return (
@@ -1260,16 +1713,123 @@ export function ProgressView() {
     <AppShell
       title="Progress"
       rightSlot={
-        <Link
-          href="/settings?section=progress"
-          aria-label="Progress Chart Settings"
-          className="w-9 h-9 min-w-9 min-h-9 rounded-xl bg-control border border-line flex items-center justify-center text-muted hover:text-ink hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          <Settings className="w-4 h-4" aria-hidden="true" />
-        </Link>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setEditMode((v) => !v)}
+            aria-pressed={editMode}
+            className={`h-9 px-3 rounded-xl border text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              editMode
+                ? 'bg-accent border-accent text-on-accent font-semibold'
+                : 'bg-control border-line text-muted hover:text-ink hover:border-line-strong'
+            }`}
+          >
+            {editMode ? (
+              <>
+                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Done</span>
+              </>
+            ) : (
+              <>
+                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Edit</span>
+              </>
+            )}
+          </button>
+          <Link
+            href="/settings?section=progress"
+            aria-label="Progress Chart Settings"
+            className="w-9 h-9 min-w-9 min-h-9 rounded-xl bg-control border border-line flex items-center justify-center text-muted hover:text-ink hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <Settings className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </div>
       }
     >
       <div className="space-y-3">
+        {editMode && (
+          <section className="rounded-2xl bg-surface border border-accent/35 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="text-[13px] font-semibold text-ink">
+                  Edit Progress Cards
+                </h2>
+                <p className="text-[11px] text-muted">
+                  Hide or reorder what appears on this tab.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={resetLayout}
+                className="h-8 px-2.5 rounded-lg bg-elevated border border-line text-[11px] font-medium text-muted hover:text-ink inline-flex items-center gap-1 shrink-0"
+              >
+                <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                <span>Reset</span>
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              {layout.order.map((chartId, idx) => {
+                const meta = PROGRESS_CHARTS_META[chartId];
+                const isHidden = Boolean(layout.hidden[chartId]);
+                return (
+                  <div
+                    key={chartId}
+                    className={`rounded-xl bg-elevated border border-line px-3 py-2 flex items-center justify-between gap-2 ${
+                      isHidden ? 'opacity-60' : ''
+                    }`}
+                  >
+                    <span className="text-[12px] font-medium text-ink truncate">
+                      {meta.label}
+                    </span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => toggleHiddenChart(chartId)}
+                        aria-label={`${isHidden ? 'Show' : 'Hide'} ${meta.label}`}
+                        className={`h-8 px-2 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+                          isHidden
+                            ? 'bg-danger/10 border-danger/30 text-danger'
+                            : 'bg-surface border-line text-muted hover:text-ink'
+                        }`}
+                      >
+                        {isHidden ? (
+                          <>
+                            <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Hidden</span>
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Shown</span>
+                          </>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => moveChart(idx, -1)}
+                        aria-label={`Move ${meta.label} up`}
+                        className="w-8 h-8 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-ink disabled:opacity-30"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === layout.order.length - 1}
+                        onClick={() => moveChart(idx, 1)}
+                        aria-label={`Move ${meta.label} down`}
+                        className="w-8 h-8 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-ink disabled:opacity-30"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {/* Global Timeframe Selector */}
         <div
           role="tablist"

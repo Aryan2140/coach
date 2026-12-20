@@ -10,12 +10,13 @@ import {
   useTransform,
 } from 'framer-motion';
 import { Check, ChevronRight, Plus, RotateCcw, Utensils } from 'lucide-react';
-import { UnitDisplay } from '@/components/ui/UnitDisplay';
 import {
   formatTimeShort,
   type ScheduledMealItem,
 } from '@/lib/nutrition';
 import type { UndoToastState } from '@/lib/useUndoToast';
+
+const MAX_VISIBLE_INGREDIENTS = 8;
 
 export function NextMealWidget({
   nextMeal,
@@ -33,6 +34,13 @@ export function NextMealWidget({
   const cardRef = useRef<HTMLDivElement | null>(null);
   const dragX = useMotionValue(0);
   const bgOpacity = useTransform(dragX, [0, 140], [0.15, 0.9]);
+
+  const visibleIngredients = nextMeal
+    ? nextMeal.ingredients.slice(0, MAX_VISIBLE_INGREDIENTS)
+    : [];
+  const hiddenIngredientCount = nextMeal
+    ? Math.max(0, nextMeal.ingredients.length - visibleIngredients.length)
+    : 0;
 
   return (
     <section
@@ -94,30 +102,37 @@ export function NextMealWidget({
                 animate(dragX, 0, { type: 'spring', stiffness: 450, damping: 34 });
               }
             }}
-            className="relative z-10 rounded-xl bg-surface border border-line p-2.5 space-y-1.5 touch-pan-y cursor-grab active:cursor-grabbing"
+            className="relative z-10 rounded-xl bg-surface border border-line p-3 space-y-2 touch-pan-y cursor-grab active:cursor-grabbing"
           >
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex items-center gap-1">
                   <span className="text-[15px] font-semibold text-ink truncate">
                     {nextMeal.meal.name}
                   </span>
                   <ChevronRight className="w-3.5 h-3.5 text-accent/80 shrink-0" aria-hidden="true" />
                 </div>
-                <div className="text-[12px] text-muted tabular-nums flex items-center gap-1.5 flex-wrap">
-                  <UnitDisplay
-                    type="energy"
-                    value={nextMeal.totals.energy_kcal}
-                    primaryClassName="font-medium text-ink tabular-nums"
-                    secondaryClassName="hidden"
-                  />
-                  <span>·</span>
-                  <span>
-                    P {Math.round(nextMeal.totals.protein_g)}g · C{' '}
-                    {Math.round(nextMeal.totals.carbs_g)}g · F{' '}
-                    {Math.round(nextMeal.totals.fat_g)}g
-                  </span>
-                </div>
+
+                {visibleIngredients.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 tabular-nums">
+                    {visibleIngredients.map((ing) => (
+                      <span
+                        key={ing.id}
+                        className="inline-flex items-center px-2 py-0.5 rounded-lg bg-control border border-line text-[11px] font-medium text-ink leading-snug max-w-full break-words"
+                      >
+                        <span className="text-muted mr-1">{ing.quantity}×</span>
+                        <span>{ing.foodItem.name}</span>
+                      </span>
+                    ))}
+                    {hiddenIngredientCount > 0 && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-accent-tint border border-accent/30 text-[11px] font-semibold text-accent leading-snug">
+                        +{hiddenIngredientCount} more
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-[12px] text-muted">Scheduled meal</p>
+                )}
               </div>
 
               <button
@@ -131,17 +146,8 @@ export function NextMealWidget({
               </button>
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-1 border-t border-line text-[11px] text-muted tabular-nums">
-              <span className="truncate">
-                {nextMeal.ingredients.length > 0
-                  ? nextMeal.ingredients
-                      .map((ing) => `${ing.quantity}× ${ing.foodItem.name}`)
-                      .join(' · ')
-                  : 'Scheduled meal'}
-              </span>
-              <span className="text-accent font-medium shrink-0 sm:hidden">
-                Slide →
-              </span>
+            <div className="flex items-center justify-end sm:hidden pt-0.5 text-[11px] text-accent font-medium">
+              Slide →
             </div>
           </motion.div>
         </div>

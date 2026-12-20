@@ -1,8 +1,12 @@
 export type ProgressChartId =
   | 'consistency'
   | 'strength'
-  | 'correlation'
+  | 'prs'
+  | 'hypertrophy_volume'
   | 'volume'
+  | 'muscle_balance'
+  | 'rep_zones'
+  | 'correlation'
   | 'cardio';
 
 export interface ProgressChartMeta {
@@ -22,15 +26,35 @@ export const PROGRESS_CHARTS_META: Record<ProgressChartId, ProgressChartMeta> = 
     label: 'Strength Progression',
     description: 'Searchable exercise e1RM & top working set trends',
   },
-  correlation: {
-    id: 'correlation',
-    label: 'Nutrition vs Strength',
-    description: 'Weekly energy or protein intake against strength index',
+  prs: {
+    id: 'prs',
+    label: 'Personal Records',
+    description: 'All-time e1RM & heaviest working sets with recent PR badges',
+  },
+  hypertrophy_volume: {
+    id: 'hypertrophy_volume',
+    label: 'Volume Landmarks (MEV/MRV)',
+    description: 'Weekly direct + fractional sets vs hypertrophy growth zones',
   },
   volume: {
     id: 'volume',
     label: 'Weekly Hard Sets',
     description: 'Working sets per muscle group this week',
+  },
+  muscle_balance: {
+    id: 'muscle_balance',
+    label: 'Push / Pull & Limb Balance',
+    description: 'Structural volume ratios for symmetry & injury prevention',
+  },
+  rep_zones: {
+    id: 'rep_zones',
+    label: 'Rep-Range & Tonnage',
+    description: 'Strength (1–5), hypertrophy (6–12), endurance (13+) & weekly load',
+  },
+  correlation: {
+    id: 'correlation',
+    label: 'Nutrition vs Strength',
+    description: 'Weekly energy or protein intake against strength index',
   },
   cardio: {
     id: 'cardio',
@@ -42,14 +66,19 @@ export const PROGRESS_CHARTS_META: Record<ProgressChartId, ProgressChartMeta> = 
 export const DEFAULT_PROGRESS_CHART_ORDER: ProgressChartId[] = [
   'consistency',
   'strength',
-  'correlation',
+  'prs',
+  'hypertrophy_volume',
   'volume',
+  'muscle_balance',
+  'rep_zones',
+  'correlation',
   'cardio',
 ];
 
 export interface ProgressLayoutPreferences {
   order: ProgressChartId[];
   expanded: Record<ProgressChartId, boolean>;
+  hidden: Record<ProgressChartId, boolean>;
 }
 
 const VALID_CHART_IDS = new Set<ProgressChartId>(DEFAULT_PROGRESS_CHART_ORDER);
@@ -62,15 +91,37 @@ export function createDefaultProgressLayout(): ProgressLayoutPreferences {
     expanded: {
       consistency: true,
       strength: false,
-      correlation: false,
+      prs: false,
+      hypertrophy_volume: false,
       volume: false,
+      muscle_balance: false,
+      rep_zones: false,
+      correlation: false,
+      cardio: false,
+    },
+    hidden: {
+      consistency: false,
+      strength: false,
+      prs: false,
+      hypertrophy_volume: false,
+      volume: false,
+      muscle_balance: false,
+      rep_zones: false,
+      correlation: false,
       cardio: false,
     },
   };
 }
 
 export function normalizeProgressLayout(
-  raw: (Partial<ProgressLayoutPreferences> & { consistencyExpanded?: boolean }) | null | undefined
+  raw:
+    | (Partial<Omit<ProgressLayoutPreferences, 'expanded' | 'hidden'>> & {
+        expanded?: Partial<Record<ProgressChartId, boolean>>;
+        hidden?: Partial<Record<ProgressChartId, boolean>>;
+        consistencyExpanded?: boolean;
+      })
+    | null
+    | undefined
 ): ProgressLayoutPreferences {
   const defaults = createDefaultProgressLayout();
   if (!raw || typeof raw !== 'object') return defaults;
@@ -101,6 +152,11 @@ export function normalizeProgressLayout(
       ? (raw.expanded as Record<string, unknown>)
       : ({} as Record<string, unknown>);
 
+  const rawHidden =
+    raw.hidden && typeof raw.hidden === 'object'
+      ? (raw.hidden as Record<string, unknown>)
+      : ({} as Record<string, unknown>);
+
   const consistencyExpanded =
     typeof rawExpanded.consistency === 'boolean'
       ? rawExpanded.consistency
@@ -113,9 +169,24 @@ export function normalizeProgressLayout(
     expanded: {
       consistency: consistencyExpanded,
       strength: Boolean(rawExpanded.strength),
-      correlation: Boolean(rawExpanded.correlation),
+      prs: Boolean(rawExpanded.prs),
+      hypertrophy_volume: Boolean(rawExpanded.hypertrophy_volume),
       volume: Boolean(rawExpanded.volume),
+      muscle_balance: Boolean(rawExpanded.muscle_balance),
+      rep_zones: Boolean(rawExpanded.rep_zones),
+      correlation: Boolean(rawExpanded.correlation),
       cardio: Boolean(rawExpanded.cardio),
+    },
+    hidden: {
+      consistency: Boolean(rawHidden.consistency),
+      strength: Boolean(rawHidden.strength),
+      prs: Boolean(rawHidden.prs),
+      hypertrophy_volume: Boolean(rawHidden.hypertrophy_volume),
+      volume: Boolean(rawHidden.volume),
+      muscle_balance: Boolean(rawHidden.muscle_balance),
+      rep_zones: Boolean(rawHidden.rep_zones),
+      correlation: Boolean(rawHidden.correlation),
+      cardio: Boolean(rawHidden.cardio),
     },
   };
 }

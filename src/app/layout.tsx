@@ -120,7 +120,7 @@ export const metadata: Metadata = {
   applicationName: 'COACH',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'default',
     title: 'COACH',
     startupImage: APPLE_STARTUP_IMAGES,
   },

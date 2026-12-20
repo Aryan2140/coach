@@ -13,6 +13,12 @@ import {
   moveProgressChart,
   normalizeProgressLayout,
 } from '../src/lib/progressLayout.ts';
+import {
+  buildExercisePRBoard,
+  buildMuscleBalanceSummary,
+  buildMuscleVolumeLandmarks,
+  buildRepRangeDistribution,
+} from '../src/lib/progressAnalytics.ts';
 
 test('getResumeSetIndex preserves set progress when returning after set 2/3', () => {
   const loggedSlots = {
@@ -310,49 +316,173 @@ test('buildExerciseListItems marks completed/partial/missed and interleaves unsc
   );
 });
 
-test('progressLayout defaults consistency to top & open, progression charts to minimised, and supports reordering', () => {
+test('progressLayout defaults consistency to top & open, all other charts minimised & visible, and supports reordering/hiding', () => {
   const def = createDefaultProgressLayout();
   assert.deepEqual(def.expanded, {
     consistency: true,
     strength: false,
-    correlation: false,
+    prs: false,
+    hypertrophy_volume: false,
     volume: false,
+    muscle_balance: false,
+    rep_zones: false,
+    correlation: false,
+    cardio: false,
+  });
+  assert.deepEqual(def.hidden, {
+    consistency: false,
+    strength: false,
+    prs: false,
+    hypertrophy_volume: false,
+    volume: false,
+    muscle_balance: false,
+    rep_zones: false,
+    correlation: false,
     cardio: false,
   });
   assert.deepEqual(def.order, [
     'consistency',
     'strength',
-    'correlation',
+    'prs',
+    'hypertrophy_volume',
     'volume',
+    'muscle_balance',
+    'rep_zones',
+    'correlation',
     'cardio',
   ]);
 
   // Moving consistency down
   const movedConsistency = moveProgressChart(def.order, 0, 1);
-  assert.deepEqual(movedConsistency, [
-    'strength',
-    'consistency',
-    'correlation',
-    'volume',
-    'cardio',
-  ]);
+  assert.equal(movedConsistency[0], 'strength');
+  assert.equal(movedConsistency[1], 'consistency');
 
-  // Migrating legacy saved order without consistency puts consistency at top and respects consistencyExpanded
+  // Migrating legacy saved order without consistency puts consistency at top and respects consistencyExpanded & hidden
   const normalized = normalizeProgressLayout({
     order: ['cardio', 'cardio', 'strength'],
     expanded: { strength: true, cardio: false, correlation: false, volume: false },
+    hidden: { cardio: true },
     consistencyExpanded: false,
   });
   assert.deepEqual(normalized.order, [
     'consistency',
     'cardio',
     'strength',
-    'correlation',
+    'prs',
+    'hypertrophy_volume',
     'volume',
+    'muscle_balance',
+    'rep_zones',
+    'correlation',
   ]);
   assert.equal(normalized.expanded.consistency, false);
   assert.equal(normalized.expanded.strength, true);
-  assert.equal(normalized.expanded.volume, false);
+  assert.equal(normalized.expanded.prs, false);
+  assert.equal(normalized.hidden.cardio, true);
+  assert.equal(normalized.hidden.prs, false);
+});
+
+test('progressAnalytics computes PR board, MEV/MRV landmarks, muscle balance ratios, and rep-range tonnage', () => {
+  const todayIso = '2026-12-20';
+  const exercises = [
+    {
+      id: 'ex-bench',
+      name: 'Bench Press',
+      primary_muscle: 'Chest',
+      secondary_muscles: ['Triceps', 'Shoulders'],
+      movement_pattern: 'Push',
+    },
+    {
+      id: 'ex-row',
+      name: 'Barbell Row',
+      primary_muscle: 'Back',
+      secondary_muscles: ['Biceps'],
+      movement_pattern: 'Pull',
+    },
+    {
+      id: 'ex-squat',
+      name: 'Back Squat',
+      primary_muscle: 'Quads',
+      secondary_muscles: ['Glutes'],
+      movement_pattern: 'Squat',
+    },
+  ];
+  const historyByExercise = {
+    'ex-bench': [
+      {
+        workoutLogId: 'w-1',
+        startedAt: '2026-12-18T10:00:00Z',
+        sets: [
+          { setNumber: 1, weightKg: 100, reps: 5, isEstimated: false, isWarmup: false },
+          { setNumber: 2, weightKg: 90, reps: 8, isEstimated: false, isWarmup: false },
+          { setNumber: 3, weightKg: 60, reps: 10, isEstimated: false, isWarmup: true }, // ignored warmup
+        ],
+      },
+    ],
+    'ex-row': [
+      {
+        workoutLogId: 'w-2',
+        startedAt: '2026-12-17T10:00:00Z',
+        sets: [
+          { setNumber: 1, weightKg: 80, reps: 10, isEstimated: false, isWarmup: false },
+          { setNumber: 2, weightKg: 80, reps: 10, isEstimated: false, isWarmup: false },
+          { setNumber: 3, weightKg: 80, reps: 10, isEstimated: false, isWarmup: false },
+          { setNumber: 4, weightKg: 80, reps: 10, isEstimated: false, isWarmup: false },
+        ],
+      },
+    ],
+    'ex-squat': [
+      {
+        workoutLogId: 'w-3',
+        startedAt: '2026-12-15T10:00:00Z',
+        sets: [
+          { setNumber: 1, weightKg: 120, reps: 15, isEstimated: false, isWarmup: false },
+        ],
+      },
+    ],
+  };
+
+  const prs = buildExercisePRBoard({ historyByExercise, exercises, timeframe: '12W', todayIso });
+  assert.equal(prs.length, 3);
+  const benchPr = prs.find((p) => p.exerciseId === 'ex-bench');
+  assert.ok(benchPr);
+  assert.equal(benchPr.isRecentPr, true);
+  assert.equal(benchPr.heaviestWeightKg, 100);
+  assert.equal(benchPr.heaviestReps, 5);
+  assert.equal(benchPr.bestE1rmKg, 116.7);
+
+  const landmarks = buildMuscleVolumeLandmarks({ historyByExercise, exercises, todayIso });
+  const backLm = landmarks.find((l) => l.muscle === 'Back');
+  assert.ok(backLm);
+  assert.equal(backLm.directSets, 4);
+  assert.equal(backLm.effectiveSets, 4);
+  assert.equal(backLm.status, 'below_mev');
+  const tricepsLm = landmarks.find((l) => l.muscle === 'Triceps');
+  assert.ok(tricepsLm);
+  assert.equal(tricepsLm.fractionalSets, 1);
+
+  const balance = buildMuscleBalanceSummary({
+    historyByExercise,
+    exercises,
+    timeframe: '12W',
+    todayIso,
+  });
+  assert.equal(balance.totalWorkingSets, 7);
+  const pushPull = balance.pairs.find((p) => p.id === 'push_pull');
+  assert.ok(pushPull);
+  assert.equal(pushPull.leftSets, 2);
+  assert.equal(pushPull.rightSets, 4);
+
+  const repZones = buildRepRangeDistribution({
+    historyByExercise,
+    timeframe: '12W',
+    todayIso,
+  });
+  assert.equal(repZones.totalSets, 7);
+  assert.equal(repZones.buckets[0].sets, 1); // strength (5 reps)
+  assert.equal(repZones.buckets[1].sets, 5); // hypertrophy (8, 10x4)
+  assert.equal(repZones.buckets[2].sets, 1); // endurance (15 reps)
+  assert.equal(repZones.totalTonnageKg, 100 * 5 + 90 * 8 + 80 * 10 * 4 + 120 * 15);
 });
 
 test('getSetProgressionHighlight highlights only the bumped metric (reps or weight) when unlogged', () => {
