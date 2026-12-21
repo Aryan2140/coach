@@ -4,19 +4,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity,
-  ArrowDown,
-  ArrowUp,
   BarChart3,
   CalendarDays,
-  Check,
   ChevronDown,
   ChevronUp,
-  Eye,
-  EyeOff,
   Flame,
   Gauge,
   Layers,
-  RotateCcw,
   Scale,
   Search,
   Settings,
@@ -45,9 +39,6 @@ import {
   type ProgressTimeframe,
 } from '@/lib/progressAnalytics';
 import {
-  createDefaultProgressLayout,
-  moveProgressChart,
-  PROGRESS_CHARTS_META,
   PROGRESS_LAYOUT_EVENT,
   readProgressLayout,
   writeProgressLayout,
@@ -109,8 +100,6 @@ export function ProgressView() {
     };
   }, [userId]);
 
-  const [editMode, setEditMode] = useState(false);
-
   const toggleChart = (chartId: ProgressChartId) => {
     const next: ProgressLayoutPreferences = {
       ...layout,
@@ -120,27 +109,6 @@ export function ProgressView() {
       },
     };
     setLayout(writeProgressLayout(userId, next));
-  };
-
-  const toggleHiddenChart = (chartId: ProgressChartId) => {
-    const next: ProgressLayoutPreferences = {
-      ...layout,
-      hidden: {
-        ...layout.hidden,
-        [chartId]: !layout.hidden[chartId],
-      },
-    };
-    setLayout(writeProgressLayout(userId, next));
-  };
-
-  const moveChart = (idx: number, delta: -1 | 1) => {
-    const nextOrder = moveProgressChart(layout.order, idx, delta);
-    if (nextOrder === layout.order) return;
-    setLayout(writeProgressLayout(userId, { ...layout, order: nextOrder }));
-  };
-
-  const resetLayout = () => {
-    setLayout(writeProgressLayout(userId, createDefaultProgressLayout()));
   };
 
   useEffect(() => {
@@ -1723,28 +1691,13 @@ export function ProgressView() {
       title="Progress"
       rightSlot={
         <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setEditMode((v) => !v)}
-            aria-pressed={editMode}
-            className={`h-9 px-3 rounded-xl border text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-              editMode
-                ? 'bg-accent border-accent text-on-accent font-semibold'
-                : 'bg-control border-line text-muted hover:text-ink hover:border-line-strong'
-            }`}
+          <Link
+            href="/settings?section=progress"
+            className="h-9 px-3 rounded-xl border border-line bg-control text-[12px] font-medium text-muted hover:text-ink hover:border-line-strong inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            {editMode ? (
-              <>
-                <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Done</span>
-              </>
-            ) : (
-              <>
-                <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Edit</span>
-              </>
-            )}
-          </button>
+            <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Edit</span>
+          </Link>
           <Link
             href="/settings?section=progress"
             aria-label="Progress Chart Settings"
@@ -1757,88 +1710,6 @@ export function ProgressView() {
     >
       <div className="space-y-3">
         <FeatureTipBanner tipId="progress" />
-        {editMode && (
-          <section className="rounded-2xl bg-surface border border-accent/35 p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="text-[13px] font-semibold text-ink">
-                  Edit Progress Cards
-                </h2>
-                <p className="text-[11px] text-muted">
-                  Hide or reorder what appears on this tab.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={resetLayout}
-                className="h-8 px-2.5 rounded-lg bg-elevated border border-line text-[11px] font-medium text-muted hover:text-ink inline-flex items-center gap-1 shrink-0"
-              >
-                <RotateCcw className="w-3 h-3" aria-hidden="true" />
-                <span>Reset</span>
-              </button>
-            </div>
-            <div className="space-y-1.5">
-              {layout.order.map((chartId, idx) => {
-                const meta = PROGRESS_CHARTS_META[chartId];
-                const isHidden = Boolean(layout.hidden[chartId]);
-                return (
-                  <div
-                    key={chartId}
-                    className={`rounded-xl bg-elevated border border-line px-3 py-2 flex items-center justify-between gap-2 ${
-                      isHidden ? 'opacity-60' : ''
-                    }`}
-                  >
-                    <span className="text-[12px] font-medium text-ink truncate">
-                      {meta.label}
-                    </span>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => toggleHiddenChart(chartId)}
-                        aria-label={`${isHidden ? 'Show' : 'Hide'} ${meta.label}`}
-                        className={`h-8 px-2 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
-                          isHidden
-                            ? 'bg-danger/10 border-danger/30 text-danger'
-                            : 'bg-surface border-line text-muted hover:text-ink'
-                        }`}
-                      >
-                        {isHidden ? (
-                          <>
-                            <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Hidden</span>
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>Shown</span>
-                          </>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === 0}
-                        onClick={() => moveChart(idx, -1)}
-                        aria-label={`Move ${meta.label} up`}
-                        className="w-8 h-8 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-ink disabled:opacity-30"
-                      >
-                        <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === layout.order.length - 1}
-                        onClick={() => moveChart(idx, 1)}
-                        aria-label={`Move ${meta.label} down`}
-                        className="w-8 h-8 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-ink disabled:opacity-30"
-                      >
-                        <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
 
         {/* Global Timeframe Selector */}
         <div
