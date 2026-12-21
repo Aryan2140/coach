@@ -174,16 +174,7 @@ function AnimatedCardioIcon({
         initial={false}
         animate={{ fillOpacity: active ? 0.16 : 0 }}
       />
-      {/* Faint baseline ECG trace */}
-      <path
-        d="M4.2 12.2h3.1l1.4-2.8 2 5.4 1.8-4 1.1 1.4h6.2"
-        stroke="currentColor"
-        strokeWidth={1.3}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeOpacity={0.28}
-      />
-      {/* Single crisp ECG pulse sweep, then resets cleanly */}
+      {/* Single crisp ECG line: sweeps off right, reappears from left, resets to original */}
       <motion.path
         d="M4.2 12.2h3.1l1.4-2.8 2 5.4 1.8-4 1.1 1.4h6.2"
         stroke="currentColor"
@@ -194,16 +185,18 @@ function AnimatedCardioIcon({
         animate={
           beating
             ? {
-                pathLength: [0, 1],
-                opacity: [0.35, 1],
+                pathLength: [1, 0, 0, 1],
+                pathOffset: [0, 1, 0, 0],
+                opacity: [1, 1, 0, 1],
               }
-            : { pathLength: 1, opacity: 1 }
+            : { pathLength: 1, pathOffset: 0, opacity: 1 }
         }
         transition={
           beating
             ? {
-                duration: 0.55,
-                ease: 'easeOut',
+                duration: 0.72,
+                times: [0, 0.46, 0.47, 1],
+                ease: 'easeInOut',
               }
             : { duration: 0.18 }
         }
