@@ -39,7 +39,7 @@ export const FEATURE_TIPS: Record<FeatureTipId, FeatureTipContent> = {
   workout: {
     id: 'workout',
     title: 'Workout Shortcuts',
-    body: 'Swipe or tap Done to log a set. Tap the exercise title to switch lifts mid-session, or use Regular/Short in the top right for quicker sessions.',
+    body: 'Press the right arrow to log a set. Tap the exercise title to switch lifts mid-session, or use Regular/Short in the top right for quicker sessions.',
   },
   nutrition: {
     id: 'nutrition',
