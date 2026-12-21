@@ -151,19 +151,17 @@ function AnimatedCardioIcon({
       initial={false}
       animate={
         beating
-          ? { scale: [1, 1.15, 0.96, 1.09, 1, 1] }
+          ? { scale: [1, 1.14, 0.96, 1.06, 1] }
           : { scale: 1 }
       }
       transition={
         beating
           ? {
-              duration: running ? 1.05 : 1.4,
-              repeat: Infinity,
-              repeatDelay: running ? 0.15 : 0.9,
-              times: [0, 0.16, 0.28, 0.42, 0.58, 1],
+              duration: 0.55,
+              times: [0, 0.25, 0.5, 0.78, 1],
               ease: 'easeInOut',
             }
-          : { duration: 0.2 }
+          : { duration: 0.18 }
       }
     >
       {/* Subtle Heart Outline */}
@@ -185,7 +183,7 @@ function AnimatedCardioIcon({
         strokeLinejoin="round"
         strokeOpacity={0.28}
       />
-      {/* Sweeping live monitor waveform */}
+      {/* Single crisp ECG pulse sweep, then resets cleanly */}
       <motion.path
         d="M4.2 12.2h3.1l1.4-2.8 2 5.4 1.8-4 1.1 1.4h6.2"
         stroke="currentColor"
@@ -196,21 +194,18 @@ function AnimatedCardioIcon({
         animate={
           beating
             ? {
-                pathLength: [0, 0.55, 0.35, 0],
-                pathOffset: [0, 0.35, 0.72, 1],
-                opacity: [0.3, 1, 1, 0.2],
+                pathLength: [0, 1],
+                opacity: [0.35, 1],
               }
-            : { pathLength: 1, pathOffset: 0, opacity: 1 }
+            : { pathLength: 1, opacity: 1 }
         }
         transition={
           beating
             ? {
-                duration: running ? 1.05 : 1.4,
-                repeat: Infinity,
-                repeatDelay: running ? 0.15 : 0.9,
-                ease: 'easeInOut',
+                duration: 0.55,
+                ease: 'easeOut',
               }
-            : { duration: 0.2 }
+            : { duration: 0.18 }
         }
       />
     </motion.svg>

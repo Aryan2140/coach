@@ -749,7 +749,7 @@ export function ProgressView() {
             <div className="flex items-center gap-2 min-w-0">
               <Scale className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
               <h2 className="text-[14px] font-semibold text-ink truncate">
-                Push / Pull &amp; Limb Balance
+                Limb Balance
               </h2>
             </div>
             <div className="flex items-center gap-2 shrink-0 tabular-nums">
@@ -818,11 +818,6 @@ export function ProgressView() {
     }
 
     if (chartId === 'rep_zones') {
-      const displayTonnage = (kg: number) => {
-        const val = massUnit === 'lbs' ? kgToLbs(kg) : kg;
-        if (val >= 1000) return `${(val / 1000).toFixed(1).replace(/\.0$/, '')}k ${massUnit}`;
-        return `${Math.round(val)} ${massUnit}`;
-      };
       return (
         <section
           key="rep_zones"
@@ -837,12 +832,12 @@ export function ProgressView() {
             <div className="flex items-center gap-2 min-w-0">
               <Gauge className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
               <h2 className="text-[14px] font-semibold text-ink truncate">
-                Rep-Range &amp; Tonnage
+                Rep Ranges
               </h2>
             </div>
             <div className="flex items-center gap-2 shrink-0 tabular-nums">
               <span className="text-[12px] text-muted">
-                {displayTonnage(repRangeDist.avgWeeklyTonnageKg)}/wk
+                {repRangeDist.totalSets} sets
               </span>
               {isExpanded ? (
                 <ChevronUp className="w-4 h-4 text-muted" aria-hidden="true" />
@@ -854,39 +849,17 @@ export function ProgressView() {
 
           {isExpanded && (
             <div className="px-4 pb-4 pt-3 border-t border-line space-y-3 tabular-nums">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <div className="text-[11px] font-medium text-muted">
-                    Total Tonnage ({timeframe})
-                  </div>
-                  <div className="text-[16px] font-semibold text-ink mt-0.5">
-                    {displayTonnage(repRangeDist.totalTonnageKg)}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[11px] font-medium text-muted">
-                    Avg Weekly Load
-                  </div>
-                  <div className="text-[16px] font-semibold text-ink mt-0.5">
-                    {displayTonnage(repRangeDist.avgWeeklyTonnageKg)}
-                  </div>
-                </div>
-              </div>
-
               {repRangeDist.totalSets === 0 ? (
                 <p className="text-[12px] text-muted py-1">
                   No working sets logged in this timeframe.
                 </p>
               ) : (
-                <div className="space-y-2.5 pt-1 border-t border-line">
+                <div className="space-y-2.5">
                   {repRangeDist.buckets.map((bucket) => (
                     <div key={bucket.id} className="space-y-1">
                       <div className="flex items-center justify-between text-[12px]">
                         <span className="font-medium text-ink">
-                          {bucket.label}{' '}
-                          <span className="text-[11px] text-muted font-normal">
-                            ({bucket.rangeLabel})
-                          </span>
+                          {bucket.rangeLabel}
                         </span>
                         <span className="text-muted">
                           <strong className="text-ink">{bucket.percent}%</strong> · {bucket.sets} sets

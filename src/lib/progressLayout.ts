@@ -49,13 +49,13 @@ export const PROGRESS_CHARTS_META: Record<ProgressChartId, ProgressChartMeta> = 
   },
   muscle_balance: {
     id: 'muscle_balance',
-    label: 'Push / Pull & Limb Balance',
+    label: 'Limb Balance',
     description: 'Structural volume ratios for symmetry & injury prevention',
   },
   rep_zones: {
     id: 'rep_zones',
-    label: 'Rep-Range & Tonnage',
-    description: 'Strength (1–5), hypertrophy (6–12), endurance (13+) & weekly load',
+    label: 'Rep Ranges',
+    description: 'Working set distribution across 1–5, 6–12, and 13+ rep ranges',
   },
   correlation: {
     id: 'correlation',
