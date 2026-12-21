@@ -15,7 +15,9 @@ import {
 import { MacroProgressWidget } from '@/components/home/MacroProgressWidget';
 import { NextMealWidget } from '@/components/home/NextMealWidget';
 import { RemainingMacrosCard } from '@/components/home/RemainingMacrosCard';
+import { SetupChecklistCard } from '@/components/home/SetupChecklistCard';
 import { TodaySplitWidget } from '@/components/home/TodaySplitWidget';
+import { needsInitialMacroSetup } from '@/lib/tdeeCalculator';
 import {
   EndOfPhaseModal,
   PhaseQuickActionSheet,
@@ -432,6 +434,13 @@ export function HomeView() {
           {actionError}
         </div>
       )}
+
+      <SetupChecklistCard
+        userId={userId}
+        hasSplit={splits.length > 0}
+        hasCustomMacros={!needsInitialMacroSetup(preferences)}
+        onCreateSplit={openCreateSplit}
+      />
 
       <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-3">
         <div

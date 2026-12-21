@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
+import { WelcomeTourModal } from '@/components/shell/WelcomeTourModal';
 
 export function AppShell({
   title,
@@ -95,6 +96,7 @@ export function AppShell({
       >
         {children}
       </main>
+      <WelcomeTourModal />
     </div>
   );
 }

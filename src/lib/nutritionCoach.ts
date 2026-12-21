@@ -432,7 +432,7 @@ export function applyDeloadToExerciseTarget(
     setTargets: nextSetTargets,
     targetedSetIndices: [],
     isExerciseTargeted: false,
-    rationale: `Deload week active — working weight scaled to ${pctLabel}% with reduced sets to clear fatigue.`,
+    rationale: `Deload week active. Working weight scaled to ${pctLabel}% with reduced sets to clear fatigue.`,
   };
 }
 

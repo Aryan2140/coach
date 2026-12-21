@@ -405,6 +405,7 @@ export type NotificationType =
   | 'meal_reminder'
   | 'split_reminder'
   | 'rest_timer'
+  | 'cardio_timer'
   | 'eod_nudge'
   | 'protein_checkin'
   | 'phase_review'
@@ -487,7 +488,7 @@ export interface PushNotificationPayload {
 export interface ScheduledPushJob {
   id: string;
   user_id: string;
-  job_type: 'rest_timer';
+  job_type: 'rest_timer' | 'cardio_timer';
   dedupe_key: string;
   fire_at: string;
   payload: PushNotificationPayload;

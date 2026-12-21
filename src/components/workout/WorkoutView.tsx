@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Dumbbell, Plus, Settings, Share2 } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
+import { FeatureTipBanner } from '@/components/ui/FeatureTipBanner';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
 import { useAppData, useWorkoutSession } from '@/components/providers/AppDataProvider';
@@ -1292,6 +1293,7 @@ export function WorkoutView() {
         />
       ) : (
         <div className="h-full flex flex-col justify-between gap-2 overflow-hidden">
+          <FeatureTipBanner tipId="workout" />
           <OfflineSyncBanner
             deleteToast={deleteToast}
             pendingWorkoutSyncCount={pendingWorkoutSyncCount}

@@ -24,6 +24,7 @@ import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { useQuickActions } from '@/components/providers/QuickActionProvider';
 import { AppShell } from '@/components/shell/AppShell';
+import { FeatureTipBanner } from '@/components/ui/FeatureTipBanner';
 
 const ChartCardSkeleton = () => (
   <div className="rounded-2xl bg-surface border border-line p-4 space-y-3 animate-pulse">
@@ -500,6 +501,7 @@ export function NutritionView() {
       }
     >
       <div className="space-y-3">
+        <FeatureTipBanner tipId="nutrition" />
         {actionError && (
           <div
             role="alert"

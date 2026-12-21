@@ -15,7 +15,12 @@ import {
 import { AppShell } from '@/components/shell/AppShell';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
+import { FeatureTipBanner } from '@/components/ui/FeatureTipBanner';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
+import {
+  cancelCardioTimerPush,
+  scheduleCardioTimerPush,
+} from '@/lib/notifications';
 import { createClient } from '@/lib/supabase/client';
 import {
   CARDIO_MODALITIES,
@@ -111,7 +116,23 @@ export function CardioView() {
 
   const stepTargetMinutes = useCallback(
     (deltaMinutes: number) => {
-      setTimer((prev) => adjustTargetSeconds(prev, deltaMinutes * 60));
+      const now = Date.now();
+      setTimer((prev) => {
+        const next = adjustTargetSeconds(prev, deltaMinutes * 60);
+        if (next.running && next.mode === 'countdown') {
+          const rem = computeRemainingMs(next, now);
+          if (rem > 1000) {
+            const mins = Math.max(1, Math.round(next.targetSeconds / 60));
+            void scheduleCardioTimerPush({
+              endsAtMs: now + rem,
+              summary: `${mins} min ${getModalityMeta(next.modality).shortLabel} finished.`,
+            });
+          } else {
+            void cancelCardioTimerPush();
+          }
+        }
+        return next;
+      });
     },
     []
   );
@@ -248,7 +269,24 @@ export function CardioView() {
     const now = Date.now();
     setNowMs(now);
     setConfirmReset(false);
-    setTimer((prev) => (prev.running ? pauseTimer(prev, now) : startTimer(prev, now)));
+    setTimer((prev) => {
+      if (prev.running) {
+        void cancelCardioTimerPush();
+        return pauseTimer(prev, now);
+      }
+      const next = startTimer(prev, now);
+      if (next.mode === 'countdown') {
+        const rem = computeRemainingMs(next, now);
+        if (rem > 1000) {
+          const mins = Math.max(1, Math.round(next.targetSeconds / 60));
+          void scheduleCardioTimerPush({
+            endsAtMs: now + rem,
+            summary: `${mins} min ${getModalityMeta(next.modality).shortLabel} finished.`,
+          });
+        }
+      }
+      return next;
+    });
   };
 
   const handleReset = () => {
@@ -257,11 +295,13 @@ export function CardioView() {
       return;
     }
     setConfirmReset(false);
+    void cancelCardioTimerPush();
     setTimer((prev) => resetTimer(prev));
   };
 
   const handleModeChange = (mode: CardioTimerMode) => {
     setConfirmReset(false);
+    void cancelCardioTimerPush();
     setTimer((prev) => ({
       ...resetTimer(prev),
       mode,
@@ -270,6 +310,7 @@ export function CardioView() {
 
   const handleCompleteAndLog = async () => {
     if (!userId || saving) return;
+    void cancelCardioTimerPush();
     const durationSeconds =
       elapsedSeconds >= 10
         ? elapsedSeconds
@@ -390,6 +431,7 @@ export function CardioView() {
   return (
     <AppShell title="Cardio">
       <div className="space-y-3 pb-4">
+        <FeatureTipBanner tipId="cardio" />
         {statusMsg && (
           <div
             role="status"

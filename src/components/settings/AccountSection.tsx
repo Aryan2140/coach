@@ -2,11 +2,12 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { LogOut } from 'lucide-react';
+import { LogOut, RotateCcw } from 'lucide-react';
 import { useAppData, useWorkoutSession } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { purgeAllAppDataCache } from '@/lib/appDataCache';
 import { purgeAllOfflineWorkoutStorage } from '@/lib/offlineWorkoutQueue';
+import { replayOnboardingTour } from '@/lib/onboardingTour';
 
 export function AccountSection() {
   const router = useRouter();
@@ -86,6 +87,15 @@ export function AccountSection() {
           </div>
         </div>
       </form>
+
+      <button
+        type="button"
+        onClick={() => replayOnboardingTour(userId)}
+        className="w-full h-11 rounded-xl bg-elevated border border-line text-ink text-[13px] font-semibold inline-flex items-center justify-center gap-2 hover:border-accent/45 transition-colors"
+      >
+        <RotateCcw className="w-4 h-4 text-accent" aria-hidden="true" />
+        <span>Replay App Tour</span>
+      </button>
 
       <button
         type="button"

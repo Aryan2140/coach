@@ -101,16 +101,54 @@ export function SettingsView() {
   const tabs: Array<{
     id: SettingsTab;
     label: string;
+    summary: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
-    { id: 'notifications', label: 'Alerts', icon: Bell },
-    { id: 'themes', label: 'Themes', icon: Palette },
-    { id: 'nutrition', label: 'Nutrition', icon: Flame },
-    { id: 'splits', label: 'Splits', icon: Layers },
-    { id: 'progress', label: 'Progress', icon: TrendingUp },
-    { id: 'units', label: 'Units', icon: Scale },
-    { id: 'account', label: 'Account', icon: User },
+    {
+      id: 'notifications',
+      label: 'Alerts',
+      summary: 'Configure push reminders for meals, splits, hydration, and background timers.',
+      icon: Bell,
+    },
+    {
+      id: 'themes',
+      label: 'Themes',
+      summary: 'Pick your visual style and accent color.',
+      icon: Palette,
+    },
+    {
+      id: 'nutrition',
+      label: 'Nutrition',
+      summary: 'Switch between Meal Plan and Macro Tracking, or manage targets and custom nutrients.',
+      icon: Flame,
+    },
+    {
+      id: 'splits',
+      label: 'Splits',
+      summary: 'Build, reorder, import, or export your weekly training splits.',
+      icon: Layers,
+    },
+    {
+      id: 'progress',
+      label: 'Progress',
+      summary: 'Choose which analytics cards appear on your Progress tab and their order.',
+      icon: TrendingUp,
+    },
+    {
+      id: 'units',
+      label: 'Units',
+      summary: 'Set weight (kg/lbs) and energy (kcal/kJ) display units.',
+      icon: Scale,
+    },
+    {
+      id: 'account',
+      label: 'Account',
+      summary: 'Update your display name, replay the app tour, or sign out.',
+      icon: User,
+    },
   ];
+
+  const activeTabMeta = tabs.find((t) => t.id === activeTab);
 
   return (
     <AppShell
@@ -162,6 +200,12 @@ export function SettingsView() {
             );
           })}
         </div>
+
+        {activeTabMeta && (
+          <p className="text-[12px] text-muted px-1 -mt-1.5">
+            {activeTabMeta.summary}
+          </p>
+        )}
 
         {activeTab === 'units' && <UnitPreferencesSection />}
         {activeTab === 'themes' && <ThemePreferencesSection />}

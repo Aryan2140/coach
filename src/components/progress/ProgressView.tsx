@@ -27,6 +27,7 @@ import {
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { AppShell } from '@/components/shell/AppShell';
+import { FeatureTipBanner } from '@/components/ui/FeatureTipBanner';
 import { ExerciseLibraryModal } from '@/components/workout/ExerciseLibraryModal';
 import { kmhToMph } from '@/lib/cardio';
 import { displayEnergyFromKcal } from '@/lib/macroHelpers';
@@ -1755,6 +1756,7 @@ export function ProgressView() {
       }
     >
       <div className="space-y-3">
+        <FeatureTipBanner tipId="progress" />
         {editMode && (
           <section className="rounded-2xl bg-surface border border-accent/35 p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">

@@ -119,7 +119,7 @@ export function TodaySplitWidget({
               </div>
               <p className="text-[13.5px] font-medium text-ink leading-snug text-pretty">
                 {isDeloadActive
-                  ? 'Deload week active — weights auto-scaled to 85% with reduced sets to clear fatigue.'
+                  ? 'Deload week active. Weights auto-scaled to 85% with reduced sets to clear fatigue.'
                   : dailyGoal.headline}
               </p>
             </div>

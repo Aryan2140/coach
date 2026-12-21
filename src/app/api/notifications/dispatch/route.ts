@@ -127,7 +127,7 @@ async function handleDispatch(request: Request) {
       const res = await sendPushToUserSubscriptions({
         supabase: admin,
         userId: claimed.user_id,
-        notificationType: 'rest_timer',
+        notificationType: claimed.payload?.type ?? 'rest_timer',
         eventKey: claimed.dedupe_key,
         payload: claimed.payload,
         urgency: 'high',

@@ -265,6 +265,71 @@ export function SplitBuilderModal({
     }
   };
 
+  const applyStarterTemplate = (template: {
+    name: string;
+    weekdays: number[];
+    keywords: string[];
+  }) => {
+    setName(template.name);
+    setRecurrenceType('weekdays');
+    setWeekdays(template.weekdays);
+    const stepKg =
+      preferences.primary_mass_unit === 'lbs'
+        ? Number(lbsToKg(5).toFixed(3))
+        : 2.5;
+    const picked: DraftWithKey[] = [];
+    const usedIds = new Set<string>();
+    for (const kw of template.keywords) {
+      const lower = kw.toLowerCase();
+      const match = exercises.find(
+        (ex) => !usedIds.has(ex.id) && ex.name.toLowerCase().includes(lower)
+      );
+      if (match) {
+        usedIds.add(match.id);
+        picked.push({
+          localKey: `tpl-${match.id}-${picked.length}`,
+          exercise_id: match.id,
+          sort_order: picked.length,
+          target_sets: 3,
+          short_target_sets: 2,
+          include_in_short: picked.length < 4,
+          rep_min: 8,
+          rep_max: 10,
+          weight_step_kg: stepKg,
+          rest_seconds: 150,
+          is_active: true,
+          notes: null,
+        });
+      }
+    }
+    if (picked.length > 0) {
+      setDrafts(picked);
+    }
+  };
+
+  const STARTER_TEMPLATES = [
+    {
+      name: 'Push Day',
+      weekdays: [1, 4],
+      keywords: ['bench press', 'incline', 'overhead press', 'lateral raise', 'tricep'],
+    },
+    {
+      name: 'Pull Day',
+      weekdays: [2, 5],
+      keywords: ['lat pulldown', 'barbell row', 'cable row', 'face pull', 'curl'],
+    },
+    {
+      name: 'Leg Day',
+      weekdays: [3, 6],
+      keywords: ['squat', 'romanian deadlift', 'leg press', 'leg curl', 'calf'],
+    },
+    {
+      name: 'Full Body',
+      weekdays: [1, 3, 5],
+      keywords: ['squat', 'bench press', 'barbell row', 'overhead press', 'romanian deadlift'],
+    },
+  ];
+
   return (
     <ModalSheet
       isOpen={isOpen}
@@ -279,6 +344,26 @@ export function SplitBuilderModal({
         {error && (
           <div className="rounded-xl bg-danger/10 border border-danger/35 px-3.5 py-2 text-[12px] text-danger">
             {error}
+          </div>
+        )}
+
+        {!editingSplit && (
+          <div className="rounded-xl bg-elevated border border-line p-3 space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+              Quick Starter Templates
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {STARTER_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.name}
+                  type="button"
+                  onClick={() => applyStarterTemplate(tpl)}
+                  className="h-8 px-3 rounded-lg bg-surface border border-line text-[12px] font-medium text-ink hover:border-accent/50 hover:text-accent transition-colors"
+                >
+                  {tpl.name}
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

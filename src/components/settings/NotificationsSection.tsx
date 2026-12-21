@@ -22,6 +22,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useAppData } from '@/components/providers/AppDataProvider';
+import { FeatureTipBanner } from '@/components/ui/FeatureTipBanner';
 import { useNotificationSettings } from '@/components/settings/useNotificationSettings';
 import { detectBrowserTimezone } from '@/lib/notifications';
 import { formatTimeShort, MEAL_SLOT_LABELS } from '@/lib/nutrition';
@@ -154,6 +155,7 @@ export function NotificationsSection() {
 
   return (
     <div className="space-y-3.5">
+      <FeatureTipBanner tipId="alerts" />
       {/* Master Control & Device Connection */}
       <section className="rounded-2xl bg-surface border border-line p-4 space-y-3.5">
         <div className="flex items-center justify-between gap-3">
@@ -558,16 +560,16 @@ export function NotificationsSection() {
               <Timer className="w-4 h-4 text-accent shrink-0" />
               <div className="min-w-0">
                 <h3 className="text-[13px] font-semibold text-ink">
-                  Rest Timer Complete
+                  Rest &amp; Cardio Timers
                 </h3>
                 <p className="text-[11px] text-muted">
-                  Alerts when rest finishes in the background or locked screen
+                  Alerts when rest or cardio countdown finishes in the background
                 </p>
               </div>
             </div>
             <ToggleSwitch
               checked={prefs.rest_timer_enabled}
-              label="Enable rest timer complete alert"
+              label="Enable rest and cardio timer alerts"
               onChange={(next) => updatePrefs({ rest_timer_enabled: next }, true)}
             />
           </div>

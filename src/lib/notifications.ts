@@ -743,3 +743,38 @@ export async function cancelRestTimerPush(): Promise<void> {
     // Non-fatal
   }
 }
+
+export async function scheduleCardioTimerPush(params: {
+  endsAtMs: number;
+  summary: string;
+}): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    await fetch('/api/notifications/cardio-timer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'schedule',
+        endsAtMs: params.endsAtMs,
+        summary: params.summary,
+      }),
+      keepalive: true,
+    });
+  } catch {
+    // Non-fatal (offline or notifications disabled)
+  }
+}
+
+export async function cancelCardioTimerPush(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    await fetch('/api/notifications/cardio-timer', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'cancel' }),
+      keepalive: true,
+    });
+  } catch {
+    // Non-fatal
+  }
+}
