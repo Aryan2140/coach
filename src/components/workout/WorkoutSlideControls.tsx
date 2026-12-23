@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ChevronUp,
   History,
+  Layers,
   Repeat,
 } from 'lucide-react';
 
@@ -19,6 +20,7 @@ export function WorkoutSlideControls({
   onPrev,
   onNext,
   onOpenSwitch,
+  onOpenSwitchSplit,
   onOpenLogged,
   onOpenLibrary,
   onOpenUnscheduled,
@@ -31,6 +33,7 @@ export function WorkoutSlideControls({
   onPrev: () => void;
   onNext: () => void;
   onOpenSwitch: () => void;
+  onOpenSwitchSplit?: () => void;
   onOpenLogged: () => void;
   onOpenLibrary: () => void;
   onOpenUnscheduled?: () => void;
@@ -143,6 +146,22 @@ export function WorkoutSlideControls({
               <ArrowLeftRight className="w-4 h-4 text-secondary" />
               <span>Switch Exercise</span>
             </button>
+
+            {onOpenSwitchSplit && (
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="open-switch-split-btn"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenSwitchSplit();
+                }}
+                className="w-full min-h-12 px-3 rounded-xl text-left text-[13px] font-medium text-ink flex items-center gap-2.5 hover:bg-elevated transition-colors"
+              >
+                <Layers className="w-4 h-4 text-accent" />
+                <span>Switch Split</span>
+              </button>
+            )}
 
             {onOpenUnscheduled && (
               <button
