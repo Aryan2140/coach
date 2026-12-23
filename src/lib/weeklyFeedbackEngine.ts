@@ -50,11 +50,20 @@ export interface SundayCheckInSchedule {
   label: string;
 }
 
+export interface WeeklyFeedbackSignals {
+  weightRateLabel: string;
+  proteinLabel: string;
+  liftsLabel: string;
+}
+
 export interface WeeklyFeedbackReport {
   schedule: SundayCheckInSchedule;
   verdict: WeeklyFeedbackVerdict;
   verdictTitle: string;
   verdictSummary: string;
+  signals: WeeklyFeedbackSignals;
+  primaryItem: WeeklyFeedbackItem | null;
+  secondaryItems: WeeklyFeedbackItem[];
   items: WeeklyFeedbackItem[];
   recommendedCaloriesKcal: number | null;
   suggestDeload: boolean;
@@ -455,6 +464,28 @@ export function buildWeeklyFeedbackReport(params: {
   };
   items.sort((a, b) => priorityOrder[a.tone] - priorityOrder[b.tone]);
 
+  // Separate genuinely actionable items from "good" confirmations so the UI stays clean
+  const actionableItems = items.filter((i) => i.tone !== 'good');
+  const primaryItem = actionableItems[0] ?? null;
+  const secondaryItems = actionableItems.slice(1, 3);
+
+  const signals: WeeklyFeedbackSignals = {
+    weightRateLabel:
+      bwTrend.weeklyChangePct !== null
+        ? `${bwTrend.weeklyChangePct > 0 ? '+' : ''}${bwTrend.weeklyChangePct.toFixed(1)}%/wk`
+        : 'No trend',
+    proteinLabel:
+      macroAdherence.proteinPerKgBw !== null
+        ? `${macroAdherence.proteinPerKgBw.toFixed(1)} g/kg`
+        : macroAdherence.loggedDays > 0
+        ? `${macroAdherence.proteinHitRatePct}% hit`
+        : 'No logs',
+    liftsLabel:
+      overload.trackedLifts >= 2
+        ? `${overload.progressingCount} up · ${overload.stallingCount} stalled`
+        : 'Building',
+  };
+
   // Build compact context snapshot for Gemini Q&A
   const phaseLine = activePhase
     ? `Active phase: ${activePhase.name} (${activePhase.phase_type}, week ${
@@ -499,6 +530,9 @@ export function buildWeeklyFeedbackReport(params: {
     verdict,
     verdictTitle,
     verdictSummary,
+    signals,
+    primaryItem,
+    secondaryItems,
     items,
     recommendedCaloriesKcal,
     suggestDeload,

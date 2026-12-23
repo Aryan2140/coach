@@ -2045,11 +2045,6 @@ export function ProgressView() {
           {PROGRESS_SECTIONS.map((sec) => {
             const Icon = sec.icon;
             const active = activeSection === sec.id;
-            const showDot =
-              sec.id === 'feedback' &&
-              (weeklyFeedbackReport.verdict === 'adjust' ||
-                weeklyFeedbackReport.verdict === 'deload_watch' ||
-                weeklyFeedbackReport.schedule.isSunday);
             return (
               <button
                 key={sec.id}
@@ -2057,7 +2052,7 @@ export function ProgressView() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setActiveSection(sec.id)}
-                className={`relative h-10 px-2 rounded-xl text-[12px] inline-flex items-center justify-center gap-1.5 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`h-10 px-2 rounded-xl text-[12px] inline-flex items-center justify-center gap-1.5 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   active
                     ? 'bg-elevated border border-accent/40 text-accent font-semibold'
                     : 'border border-transparent text-muted font-medium hover:text-ink'
@@ -2065,12 +2060,6 @@ export function ProgressView() {
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="truncate">{sec.label}</span>
-                {showDot && !active && (
-                  <span
-                    aria-hidden="true"
-                    className="w-1.5 h-1.5 rounded-full bg-accent shrink-0"
-                  />
-                )}
               </button>
             );
           })}

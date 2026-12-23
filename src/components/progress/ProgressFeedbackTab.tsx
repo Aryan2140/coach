@@ -4,13 +4,12 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
-  CalendarCheck,
   Check,
-  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Flame,
   Send,
   Sparkles,
-  TrendingUp,
 } from 'lucide-react';
 import {
   formatQuotaResetLocalTime,
@@ -34,10 +33,10 @@ interface CoachMessage {
 }
 
 const QUICK_PROMPTS = [
-  'Should I adjust my calories this week?',
-  'Do I need a deload week soon?',
-  'Which muscle groups need more weekly sets?',
-  'Is my protein intake enough for my phase?',
+  { label: 'Calories?', query: 'Should I adjust my calories this week?' },
+  { label: 'Deload?', query: 'Do I need a deload week soon?' },
+  { label: 'Volume?', query: 'Which muscle groups need more or fewer weekly sets?' },
+  { label: 'Protein?', query: 'Is my protein intake enough for my current phase?' },
 ];
 
 export function ProgressFeedbackTab({
@@ -51,6 +50,8 @@ export function ProgressFeedbackTab({
 }) {
   const [applyingKcal, setApplyingKcal] = useState(false);
   const [appliedKcal, setAppliedKcal] = useState(false);
+  const [showPrimaryWhy, setShowPrimaryWhy] = useState(false);
+  const [expandedSecondaryId, setExpandedSecondaryId] = useState<string | null>(null);
 
   const [quota, setQuota] = useState<QuotaSnapshot | null>(null);
   const [question, setQuestion] = useState('');
@@ -152,68 +153,60 @@ export function ProgressFeedbackTab({
     remaining !== null && remaining <= GEMINI_LOW_QUOTA_WARNING_THRESHOLD;
   const isQuotaExhausted = remaining !== null && remaining <= 0;
 
-  const verdictStyle =
-    report.verdict === 'on_track'
-      ? {
-          badge: 'On Track',
-          cardCls: 'bg-accent-tint/70 border-accent/35',
-          badgeCls: 'bg-surface border-accent/40 text-accent',
-          Icon: CheckCircle2,
-        }
-      : report.verdict === 'deload_watch'
-      ? {
-          badge: 'Deload Watch',
-          cardCls: 'bg-danger/8 border-danger/30',
-          badgeCls: 'bg-danger/15 border-danger/35 text-danger',
-          Icon: AlertTriangle,
-        }
-      : report.verdict === 'adjust'
-      ? {
-          badge: 'Adjustments Ready',
-          cardCls: 'bg-surface border-accent/35',
-          badgeCls: 'bg-accent-tint border-accent/35 text-accent',
-          Icon: TrendingUp,
-        }
-      : {
-          badge: 'Building Data',
-          cardCls: 'bg-surface border-line',
-          badgeCls: 'bg-control border-line text-muted',
-          Icon: CalendarCheck,
-        };
+  const primary = report.primaryItem;
+  const heroTitle = primary ? primary.title : report.verdictTitle;
+  const heroAction = primary ? primary.action : report.verdictSummary;
+  const heroWhy = primary ? primary.rationale : null;
 
-  const VerdictIcon = verdictStyle.Icon;
+  const scheduleCaption = report.schedule.isSunday
+    ? 'Sunday Check-In'
+    : `Next Sunday check-in in ${report.schedule.daysUntilSunday}d`;
 
   return (
     <div className="space-y-3">
-      {/* 1. Sunday Weekly Check-In Verdict */}
+      {/* 1. Hero Takeaway: #1 highest-impact action or clean On Track status */}
       <section
         data-testid="weekly-feedback-card"
-        className={`rounded-2xl border p-4 space-y-3 ${verdictStyle.cardCls}`}
+        className="rounded-2xl bg-surface border border-line p-4 space-y-3.5"
       >
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-accent">
-              <CalendarCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{report.schedule.label}</span>
-            </div>
-            <h2 className="text-[16px] font-semibold text-ink leading-snug">
-              {report.verdictTitle}
-            </h2>
-          </div>
-          <span
-            className={`px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold shrink-0 ${verdictStyle.badgeCls}`}
-          >
-            {verdictStyle.badge}
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-medium text-muted">
+            {scheduleCaption}
           </span>
+          {heroWhy && (
+            <button
+              type="button"
+              onClick={() => setShowPrimaryWhy((v) => !v)}
+              aria-expanded={showPrimaryWhy}
+              className="text-[11px] font-medium text-accent inline-flex items-center gap-0.5 hover:underline"
+            >
+              <span>Why</span>
+              {showPrimaryWhy ? (
+                <ChevronUp className="w-3 h-3" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-3 h-3" aria-hidden="true" />
+              )}
+            </button>
+          )}
         </div>
 
-        <p className="text-[12.5px] text-ink/90 leading-relaxed">
-          {report.verdictSummary}
-        </p>
+        <div className="space-y-1">
+          <h2 className="text-[18px] font-semibold tracking-tight text-ink leading-snug">
+            {heroTitle}
+          </h2>
+          <p className="text-[13px] text-muted leading-relaxed">
+            {heroAction}
+          </p>
+        </div>
 
-        {/* Actionable one-tap buttons when suggested */}
+        {showPrimaryWhy && heroWhy && (
+          <p className="rounded-xl bg-elevated border border-line px-3 py-2 text-[12px] text-ink/90 leading-relaxed">
+            {heroWhy}
+          </p>
+        )}
+
         {(report.recommendedCaloriesKcal !== null || report.suggestDeload) && (
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="flex flex-wrap gap-2">
             {report.recommendedCaloriesKcal !== null && (
               <button
                 type="button"
@@ -226,14 +219,12 @@ export function ProgressFeedbackTab({
                 {appliedKcal ? (
                   <>
                     <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Updated target</span>
+                    <span>Target updated</span>
                   </>
                 ) : (
                   <>
                     <Flame className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>
-                      Apply {formatEnergy(report.recommendedCaloriesKcal)}
-                    </span>
+                    <span>Apply {formatEnergy(report.recommendedCaloriesKcal)}</span>
                   </>
                 )}
               </button>
@@ -241,72 +232,78 @@ export function ProgressFeedbackTab({
             {report.suggestDeload && (
               <Link
                 href="/nutrition"
-                className="h-9 px-3.5 rounded-xl bg-surface border border-line-strong text-ink text-[12px] font-semibold inline-flex items-center gap-1.5 hover:border-accent/45"
+                className="h-9 px-3.5 rounded-xl bg-control border border-line text-ink text-[12px] font-semibold inline-flex items-center hover:border-accent/45"
               >
-                <VerdictIcon className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                <span>Start Deload Week</span>
+                Start Deload Week
               </Link>
             )}
           </div>
         )}
+
+        {/* 3-Tile Scannable Signal Strip */}
+        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-line tabular-nums">
+          <div className="rounded-xl bg-elevated border border-line px-2.5 py-2">
+            <div className="text-[10px] font-medium text-muted">Weight</div>
+            <div className="text-[12.5px] font-semibold text-ink truncate mt-0.5">
+              {report.signals.weightRateLabel}
+            </div>
+          </div>
+          <div className="rounded-xl bg-elevated border border-line px-2.5 py-2">
+            <div className="text-[10px] font-medium text-muted">Protein</div>
+            <div className="text-[12.5px] font-semibold text-ink truncate mt-0.5">
+              {report.signals.proteinLabel}
+            </div>
+          </div>
+          <div className="rounded-xl bg-elevated border border-line px-2.5 py-2">
+            <div className="text-[10px] font-medium text-muted">Lifts</div>
+            <div className="text-[12.5px] font-semibold text-ink truncate mt-0.5">
+              {report.signals.liftsLabel}
+            </div>
+          </div>
+        </div>
       </section>
 
-      {/* 2. Science-Based Breakdown Items */}
-      {report.items.length > 0 && (
-        <section className="rounded-2xl bg-surface border border-line p-4 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[13px] font-semibold text-ink">
-              Weekly Breakdown
-            </h3>
-            <span className="text-[11px] text-muted">
-              Evidence-based check-in
-            </span>
-          </div>
-
-          <div className="space-y-2">
-            {report.items.map((item) => {
-              const pill =
-                item.tone === 'focus'
-                  ? 'bg-danger/10 border-danger/30 text-danger'
-                  : item.tone === 'tweak'
-                  ? 'bg-accent-tint border-accent/35 text-accent'
-                  : 'bg-control border-line text-muted';
-              const pillText =
-                item.tone === 'focus'
-                  ? 'Priority'
-                  : item.tone === 'tweak'
-                  ? 'Tweak'
-                  : 'Good';
-
-              return (
-                <div
-                  key={item.id}
-                  className="rounded-xl bg-elevated border border-line p-3 space-y-1.5"
+      {/* 2. Secondary Actionable Notes (ONLY shown when additional changes matter; max 2) */}
+      {report.secondaryItems.length > 0 && (
+        <section className="rounded-2xl bg-surface border border-line divide-y divide-line overflow-hidden">
+          {report.secondaryItems.map((item) => {
+            const expanded = expandedSecondaryId === item.id;
+            return (
+              <div key={item.id} className="p-3.5 space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandedSecondaryId(expanded ? null : item.id)
+                  }
+                  aria-expanded={expanded}
+                  className="w-full flex items-start justify-between gap-2 text-left"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold text-ink">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="text-[13px] font-semibold text-ink leading-snug">
                       {item.title}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold shrink-0 ${pill}`}
-                    >
-                      {pillText}
-                    </span>
+                    </div>
+                    <p className="text-[12px] text-muted leading-snug">
+                      {item.action}
+                    </p>
                   </div>
-                  <p className="text-[12.5px] font-medium text-ink leading-snug">
-                    {item.action}
-                  </p>
-                  <p className="text-[11.5px] text-muted leading-snug">
+                  {expanded ? (
+                    <ChevronUp className="w-4 h-4 text-muted shrink-0 mt-0.5" aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-muted shrink-0 mt-0.5" aria-hidden="true" />
+                  )}
+                </button>
+                {expanded && (
+                  <p className="text-[11.5px] text-ink/85 bg-elevated border border-line rounded-xl px-3 py-2 leading-relaxed">
                     {item.rationale}
                   </p>
-                </div>
-              );
-            })}
-          </div>
+                )}
+              </div>
+            );
+          })}
         </section>
       )}
 
-      {/* 3. Ask Coach AI (Gemini Q&A) */}
+      {/* 3. Ask Coach AI (Clean, compact conversational query) */}
       <section
         data-testid="progress-ai-coach"
         className="rounded-2xl bg-surface border border-line p-4 space-y-3"
@@ -314,14 +311,9 @@ export function ProgressFeedbackTab({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Sparkles className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
-            <div className="min-w-0">
-              <h3 className="text-[14px] font-semibold text-ink truncate">
-                Ask Coach AI
-              </h3>
-              <p className="text-[11px] text-muted truncate">
-                Uses your current training, bodyweight, and macro trends
-              </p>
-            </div>
+            <h3 className="text-[14px] font-semibold text-ink truncate">
+              Ask Coach
+            </h3>
           </div>
           {remaining !== null && (
             <span className="text-[11px] font-medium text-muted tabular-nums shrink-0">
@@ -330,7 +322,7 @@ export function ProgressFeedbackTab({
           )}
         </div>
 
-        {/* Low-Quota Warning (when <= 10 AI requests remaining) */}
+        {/* Low-Quota Warning (shown when <= 10 AI requests remaining) */}
         {showLowQuotaWarning && quota && (
           <div
             role="status"
@@ -349,32 +341,16 @@ export function ProgressFeedbackTab({
             />
             <span>
               {isQuotaExhausted
-                ? `0 of ${limit} AI requests remaining today. Resets at ${formatQuotaResetLocalTime(
+                ? `0 of ${limit} AI requests left today. Resets ${formatQuotaResetLocalTime(
                     quota.resetAt
                   )}.`
-                : `Low AI quota: ${remaining} of ${limit} AI requests remaining today. Resets at ${formatQuotaResetLocalTime(
+                : `${remaining} of ${limit} AI requests left today. Resets ${formatQuotaResetLocalTime(
                     quota.resetAt
                   )}.`}
             </span>
           </div>
         )}
 
-        {/* Quick Prompt Chips */}
-        <div className="flex flex-wrap gap-1.5">
-          {QUICK_PROMPTS.map((chip) => (
-            <button
-              key={chip}
-              type="button"
-              disabled={asking || isQuotaExhausted}
-              onClick={() => void submitQuestion(chip)}
-              className="px-2.5 py-1.5 rounded-lg bg-elevated border border-line text-[11.5px] font-medium text-ink hover:border-accent/45 hover:text-accent transition-colors disabled:opacity-40 text-left"
-            >
-              {chip}
-            </button>
-          ))}
-        </div>
-
-        {/* Question Form */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -391,7 +367,7 @@ export function ProgressFeedbackTab({
             placeholder={
               isQuotaExhausted
                 ? 'Daily AI limit reached'
-                : 'Ask about volume, calories, plateaus, or recovery...'
+                : 'Ask about calories, lifts, or recovery...'
             }
             aria-label="Ask Coach AI a question"
             className="flex-1 min-w-0 h-10 rounded-xl bg-control border border-line px-3 text-[13px] text-ink placeholder:text-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50"
@@ -403,9 +379,23 @@ export function ProgressFeedbackTab({
             className="h-10 px-3.5 rounded-xl bg-accent text-on-accent text-[12px] font-semibold inline-flex items-center gap-1.5 hover:brightness-105 disabled:opacity-45 shrink-0"
           >
             <Send className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{asking ? 'Thinking' : 'Ask'}</span>
+            <span>{asking ? '...' : 'Ask'}</span>
           </button>
         </form>
+
+        <div className="flex flex-wrap gap-1.5">
+          {QUICK_PROMPTS.map((chip) => (
+            <button
+              key={chip.label}
+              type="button"
+              disabled={asking || isQuotaExhausted}
+              onClick={() => void submitQuestion(chip.query)}
+              className="px-2.5 py-1 rounded-lg bg-elevated border border-line text-[11.5px] font-medium text-muted hover:text-ink hover:border-accent/45 transition-colors disabled:opacity-40"
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
 
         {askError && (
           <div
@@ -416,16 +406,15 @@ export function ProgressFeedbackTab({
           </div>
         )}
 
-        {/* Responses */}
         {messages.length > 0 && (
-          <div className="space-y-2.5 pt-1">
+          <div className="space-y-2 pt-1 border-t border-line">
             {messages.map((msg) => (
               <div
                 key={msg.id}
-                className="rounded-xl bg-elevated border border-line p-3 space-y-2 select-text"
+                className="rounded-xl bg-elevated border border-line p-3 space-y-1.5 select-text"
               >
-                <div className="text-[12px] font-semibold text-accent">
-                  Q: {msg.question}
+                <div className="text-[11.5px] font-semibold text-accent">
+                  {msg.question}
                 </div>
                 <p className="text-[12.5px] text-ink leading-relaxed whitespace-pre-line">
                   {msg.answer}
