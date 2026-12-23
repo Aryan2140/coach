@@ -149,14 +149,26 @@ export function ProgressPreferencesSection() {
     setLayout(saved);
   };
 
-  const handleReorder = (nextOrder: ProgressChartId[]) => {
-    commitLayout({ ...layout, order: nextOrder });
+  const trainingOrder = layout.order.filter(
+    (id) => PROGRESS_CHARTS_META[id]?.tab === 'training'
+  );
+  const bodyOrder = layout.order.filter(
+    (id) => PROGRESS_CHARTS_META[id]?.tab === 'body'
+  );
+
+  const handleTabReorder = (tab: 'training' | 'body', nextTabOrder: ProgressChartId[]) => {
+    const combined =
+      tab === 'training'
+        ? [...nextTabOrder, ...bodyOrder]
+        : [...trainingOrder, ...nextTabOrder];
+    commitLayout({ ...layout, order: combined });
   };
 
-  const handleMove = (idx: number, delta: -1 | 1) => {
-    const nextOrder = moveProgressChart(layout.order, idx, delta);
-    if (nextOrder === layout.order) return;
-    commitLayout({ ...layout, order: nextOrder });
+  const handleTabMove = (tab: 'training' | 'body', idx: number, delta: -1 | 1) => {
+    const currentTabOrder = tab === 'training' ? trainingOrder : bodyOrder;
+    const nextTabOrder = moveProgressChart(currentTabOrder, idx, delta);
+    if (nextTabOrder === currentTabOrder) return;
+    handleTabReorder(tab, nextTabOrder);
   };
 
   const handleToggleExpanded = (chartId: ProgressChartId) => {
@@ -183,12 +195,37 @@ export function ProgressPreferencesSection() {
     commitLayout(createDefaultProgressLayout());
   };
 
+  const sections: Array<{
+    tab: 'training' | 'body';
+    title: string;
+    subtitle: string;
+    items: ProgressChartId[];
+  }> = [
+    {
+      tab: 'training',
+      title: 'Training Tab',
+      subtitle: 'Consistency, strength, PRs, overload velocity, volume & balance',
+      items: trainingOrder,
+    },
+    {
+      tab: 'body',
+      title: 'Body & Fuel Tab',
+      subtitle: 'Bodyweight, Adaptive TDEE, macro adherence, nutrition & cardio',
+      items: bodyOrder,
+    },
+  ];
+
   return (
-    <section className="rounded-2xl bg-surface border border-line p-4 space-y-4">
+    <section className="rounded-2xl bg-surface border border-line p-4 space-y-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[14px] font-semibold text-ink">
-          Progress Charts Layout
-        </h2>
+        <div className="min-w-0">
+          <h2 className="text-[14px] font-semibold text-ink">
+            Progress Charts Layout
+          </h2>
+          <p className="text-[11px] text-muted mt-0.5">
+            Hold the 6 dots or use arrows to reorder cards within each Progress tab.
+          </p>
+        </div>
         <button
           type="button"
           onClick={handleReset}
@@ -199,26 +236,41 @@ export function ProgressPreferencesSection() {
         </button>
       </div>
 
-      <Reorder.Group
-        axis="y"
-        values={layout.order}
-        onReorder={handleReorder}
-        className="space-y-2"
-      >
-        {layout.order.map((chartId, idx) => (
-          <ProgressChartReorderRow
-            key={chartId}
-            chartId={chartId}
-            idx={idx}
-            total={layout.order.length}
-            isExpanded={Boolean(layout.expanded[chartId])}
-            isHidden={Boolean(layout.hidden[chartId])}
-            onToggleHidden={handleToggleHidden}
-            onToggleExpanded={handleToggleExpanded}
-            onMove={handleMove}
-          />
-        ))}
-      </Reorder.Group>
+      {sections.map((sec) => (
+        <div key={sec.tab} className="space-y-2.5">
+          <div className="px-0.5">
+            <h3 className="text-[12px] font-semibold uppercase tracking-wider text-accent">
+              {sec.title}
+            </h3>
+            <p className="text-[11px] text-muted">{sec.subtitle}</p>
+          </div>
+
+          <Reorder.Group
+            axis="y"
+            values={sec.items}
+            onReorder={(next) => handleTabReorder(sec.tab, next)}
+            className="space-y-2"
+          >
+            {sec.items.map((chartId, idx) => (
+              <ProgressChartReorderRow
+                key={chartId}
+                chartId={chartId}
+                idx={idx}
+                total={sec.items.length}
+                isExpanded={Boolean(layout.expanded[chartId])}
+                isHidden={Boolean(layout.hidden[chartId])}
+                onToggleHidden={handleToggleHidden}
+                onToggleExpanded={handleToggleExpanded}
+                onMove={(rowIdx, delta) => handleTabMove(sec.tab, rowIdx, delta)}
+              />
+            ))}
+          </Reorder.Group>
+        </div>
+      ))}
+
+      <div className="rounded-xl bg-elevated border border-line px-3.5 py-2.5 text-[11.5px] text-muted">
+        <strong className="text-ink font-semibold">Feedback Tab:</strong> Includes your weekly Sunday check-in and Coach AI Q&amp;A automatically.
+      </div>
     </section>
   );
 }

@@ -1,13 +1,25 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { LogOut, RotateCcw } from 'lucide-react';
+import { LogOut, RotateCcw, Sparkles } from 'lucide-react';
 import { useAppData, useWorkoutSession } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { purgeAllAppDataCache } from '@/lib/appDataCache';
+import {
+  formatQuotaResetLocalTime,
+  GEMINI_DAILY_LIMIT,
+  GEMINI_LOW_QUOTA_WARNING_THRESHOLD,
+} from '@/lib/geminiRateLimit';
 import { purgeAllOfflineWorkoutStorage } from '@/lib/offlineWorkoutQueue';
 import { replayOnboardingTour } from '@/lib/onboardingTour';
+
+interface AiQuotaState {
+  used: number;
+  limit: number;
+  remaining: number;
+  resetAt: string;
+}
 
 export function AccountSection() {
   const router = useRouter();
@@ -21,6 +33,30 @@ export function AccountSection() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [aiQuota, setAiQuota] = useState<AiQuotaState | null>(null);
+  const [loadingQuota, setLoadingQuota] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadQuota = async () => {
+      try {
+        const res = await fetch('/api/ai/quota', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = (await res.json()) as AiQuotaState;
+        if (!cancelled && typeof data.remaining === 'number') {
+          setAiQuota(data);
+        }
+      } catch {
+        // non-fatal
+      } finally {
+        if (!cancelled) setLoadingQuota(false);
+      }
+    };
+    void loadQuota();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleSaveDisplayName = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,6 +83,15 @@ export function AccountSection() {
     router.replace('/login');
     router.refresh();
   };
+
+  const quotaLimit = aiQuota?.limit ?? GEMINI_DAILY_LIMIT;
+  const quotaRemaining = aiQuota?.remaining ?? null;
+  const quotaPct =
+    quotaRemaining !== null
+      ? Math.max(0, Math.min(100, Math.round((quotaRemaining / quotaLimit) * 100)))
+      : 100;
+  const isLowQuota =
+    quotaRemaining !== null && quotaRemaining <= GEMINI_LOW_QUOTA_WARNING_THRESHOLD;
 
   return (
     <section className="rounded-2xl bg-surface border border-line p-4 space-y-4">
@@ -87,6 +132,48 @@ export function AccountSection() {
           </div>
         </div>
       </form>
+
+      {/* Daily AI Requests Quota Card */}
+      <div
+        data-testid="account-ai-quota-card"
+        className="rounded-xl bg-elevated border border-line p-3.5 space-y-2.5 tabular-nums"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
+            <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+            <span>AI Requests Available</span>
+          </div>
+          <span
+            className={`text-[12.5px] font-semibold ${
+              isLowQuota ? 'text-danger' : 'text-accent'
+            }`}
+          >
+            {loadingQuota
+              ? 'Loading...'
+              : quotaRemaining !== null
+              ? `${quotaRemaining} / ${quotaLimit}`
+              : `${quotaLimit} / ${quotaLimit}`}
+          </span>
+        </div>
+
+        <div className="h-2 rounded-full bg-control border border-line overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all ${
+              isLowQuota ? 'bg-danger' : 'bg-accent'
+            }`}
+            style={{ width: `${quotaPct}%` }}
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-2 text-[11px] text-muted">
+          <span>Shared across Coach AI, macro estimates, and split plans</span>
+          {aiQuota?.resetAt && (
+            <span className="shrink-0 font-medium text-ink/80">
+              Resets {formatQuotaResetLocalTime(aiQuota.resetAt)}
+            </span>
+          )}
+        </div>
+      </div>
 
       <button
         type="button"

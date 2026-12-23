@@ -56,8 +56,8 @@ export function AppShell({
               <h1
                 className={
                   lockViewport
-                    ? 'text-[19px] font-bold leading-tight tracking-tight text-ink truncate'
-                    : 'text-[24px] font-semibold leading-none tracking-[-0.02em] text-ink truncate'
+                    ? 'text-[19px] font-bold leading-[1.25] py-0.5 tracking-tight text-ink truncate'
+                    : 'text-[24px] font-semibold leading-[1.25] py-0.5 tracking-[-0.02em] text-ink truncate'
                 }
               >
                 {title}

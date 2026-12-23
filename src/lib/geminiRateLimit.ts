@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export const GEMINI_DAILY_LIMIT = 30;
+export const GEMINI_LOW_QUOTA_WARNING_THRESHOLD = 10;
 
 export interface GeminiQuotaResult {
   allowed: boolean;
@@ -17,10 +18,28 @@ interface ConsumeQuotaRow {
   reset_at: string;
 }
 
+export function getUtcDateIso(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
 export function getNextUtcMidnightIso(now: Date = new Date()): string {
   return new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 0, 0, 0)
   ).toISOString();
+}
+
+export function formatQuotaResetLocalTime(resetAtIso: string): string {
+  const date = new Date(resetAtIso);
+  if (Number.isNaN(date.getTime())) return '00:00 UTC';
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    }).format(date);
+  } catch {
+    return '00:00 UTC';
+  }
 }
 
 export function buildGeminiRateLimitHeaders(
@@ -31,6 +50,57 @@ export function buildGeminiRateLimitHeaders(
     'X-RateLimit-Remaining': String(quota.remaining),
     'X-RateLimit-Reset': quota.resetAt,
   };
+}
+
+/**
+ * Reads the authenticated user's current daily Gemini usage without consuming quota.
+ */
+export async function getGeminiDailyQuotaStatus(
+  supabase: Pick<SupabaseClient, 'from'>,
+  userId: string,
+  limit: number = GEMINI_DAILY_LIMIT,
+  now: Date = new Date()
+): Promise<GeminiQuotaResult> {
+  const safeLimit = Math.max(1, Math.floor(limit));
+  const todayUtc = getUtcDateIso(now);
+  const resetAt = getNextUtcMidnightIso(now);
+
+  try {
+    const { data, error } = await supabase
+      .from('gemini_daily_usage')
+      .select('request_count')
+      .eq('user_id', userId)
+      .eq('usage_date', todayUtc)
+      .maybeSingle<{ request_count: number }>();
+
+    if (error) {
+      return {
+        allowed: true,
+        used: 0,
+        limit: safeLimit,
+        remaining: safeLimit,
+        resetAt,
+      };
+    }
+
+    const used = Math.max(0, Number(data?.request_count ?? 0) || 0);
+    const remaining = Math.max(0, safeLimit - used);
+    return {
+      allowed: remaining > 0,
+      used,
+      limit: safeLimit,
+      remaining,
+      resetAt,
+    };
+  } catch {
+    return {
+      allowed: true,
+      used: 0,
+      limit: safeLimit,
+      remaining: safeLimit,
+      resetAt,
+    };
+  }
 }
 
 /**

@@ -131,7 +131,7 @@ export function SettingsView() {
     {
       id: 'progress',
       label: 'Progress',
-      summary: 'Choose which analytics cards appear on your Progress tab and their order.',
+      summary: 'Arrange and toggle chart cards for the Training and Body & Fuel Progress tabs.',
       icon: TrendingUp,
     },
     {
@@ -143,7 +143,7 @@ export function SettingsView() {
     {
       id: 'account',
       label: 'Account',
-      summary: 'Update your display name, replay the app tour, or sign out.',
+      summary: 'Update your display name, check daily AI requests, replay the tour, or sign out.',
       icon: User,
     },
   ];

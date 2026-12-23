@@ -8,21 +8,25 @@ import {
   CalendarDays,
   ChevronDown,
   ChevronUp,
+  Dumbbell,
   Flame,
   Gauge,
   Layers,
   Scale,
   Search,
-  Settings,
   SlidersHorizontal,
+  Sparkles,
   TrendingUp,
   Trophy,
+  Utensils,
+  Zap,
 } from 'lucide-react';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { AppShell } from '@/components/shell/AppShell';
 import { FeatureTipBanner } from '@/components/ui/FeatureTipBanner';
 import { ExerciseLibraryModal } from '@/components/workout/ExerciseLibraryModal';
+import { buildBodyweightTrend } from '@/lib/bodyweightAnalytics';
 import { kmhToMph } from '@/lib/cardio';
 import { displayEnergyFromKcal } from '@/lib/macroHelpers';
 import { getResolvedMacroTargets } from '@/lib/nutrition';
@@ -30,15 +34,18 @@ import {
   buildCardioTrends,
   buildConsistencyGrid,
   buildExercisePRBoard,
+  buildMacroAdherenceSummary,
   buildMuscleBalanceSummary,
   buildMuscleVolumeLandmarks,
   buildNutritionStrengthWeekly,
+  buildOverloadVelocitySummary,
   buildRepRangeDistribution,
   buildStrengthSeries,
   buildWeeklyMuscleSets,
   type ProgressTimeframe,
 } from '@/lib/progressAnalytics';
 import {
+  PROGRESS_CHARTS_META,
   PROGRESS_LAYOUT_EVENT,
   readProgressLayout,
   writeProgressLayout,
@@ -46,12 +53,27 @@ import {
   type ProgressLayoutPreferences,
 } from '@/lib/progressLayout';
 import { BodyweightTdeeCard } from '@/components/progress/BodyweightTdeeCard';
+import { ProgressFeedbackTab } from '@/components/progress/ProgressFeedbackTab';
 import { getTodayIsoDate } from '@/lib/schedule';
 import { createClient } from '@/lib/supabase/client';
 import { kgToLbs } from '@/lib/units';
+import { useNutritionPhase } from '@/lib/useNutritionPhase';
+import { buildWeeklyFeedbackReport } from '@/lib/weeklyFeedbackEngine';
 import type { BodyweightLog, CardioLog } from '@/types/database';
 
+type ProgressMenuSection = 'training' | 'body' | 'feedback';
+
 const TIMEFRAMES: ProgressTimeframe[] = ['4W', '12W', '6M', 'All'];
+
+const PROGRESS_SECTIONS: Array<{
+  id: ProgressMenuSection;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'training', label: 'Training', icon: Dumbbell },
+  { id: 'body', label: 'Body & Fuel', icon: Scale },
+  { id: 'feedback', label: 'Feedback', icon: Sparkles },
+];
 
 function formatShortDate(iso: string): string {
   const [, m, d] = iso.split('-').map((n) => Number.parseInt(n, 10));
@@ -69,12 +91,14 @@ export function ProgressView() {
     ensureExtendedHistoryLoaded,
   } = useAppData();
   const { preferences, updatePreferences } = usePreferences();
+  const { activePhase } = useNutritionPhase(userId);
   const todayIso = getTodayIsoDate();
 
   const massUnit = preferences.primary_mass_unit;
   const energyUnit = preferences.primary_energy_unit;
   const useImperial = massUnit === 'lbs';
 
+  const [activeSection, setActiveSection] = useState<ProgressMenuSection>('training');
   const [timeframe, setTimeframe] = useState<ProgressTimeframe>('12W');
   const [correlationMetric, setCorrelationMetric] = useState<'energy' | 'protein'>('energy');
   const [exerciseSearchOpen, setExerciseSearchOpen] = useState(false);
@@ -285,6 +309,68 @@ export function ProgressView() {
       }),
     [
       cardioLogs,
+      historyByExercise,
+      nutritionLogs,
+      resolvedTargets.energy_kcal,
+      resolvedTargets.protein_g,
+      todayIso,
+    ]
+  );
+
+  const overloadVelocity = useMemo(
+    () =>
+      buildOverloadVelocitySummary({
+        exercises,
+        historyByExercise,
+        timeframe,
+        todayIso,
+      }),
+    [exercises, historyByExercise, timeframe, todayIso]
+  );
+
+  const latestBodyweightKg = useMemo(
+    () => buildBodyweightTrend(bodyweightLogs, '4W', todayIso).latestAvg7Kg,
+    [bodyweightLogs, todayIso]
+  );
+
+  const macroAdherence = useMemo(
+    () =>
+      buildMacroAdherenceSummary({
+        nutritionLogs,
+        targetKcal: resolvedTargets.energy_kcal,
+        targetProteinG: resolvedTargets.protein_g,
+        latestBodyweightKg,
+        timeframe,
+        todayIso,
+      }),
+    [
+      latestBodyweightKg,
+      nutritionLogs,
+      resolvedTargets.energy_kcal,
+      resolvedTargets.protein_g,
+      timeframe,
+      todayIso,
+    ]
+  );
+
+  const weeklyFeedbackReport = useMemo(
+    () =>
+      buildWeeklyFeedbackReport({
+        todayIso,
+        activePhase,
+        targetKcal: resolvedTargets.energy_kcal,
+        targetProteinG: resolvedTargets.protein_g,
+        bodyweightLogs,
+        nutritionLogs,
+        exercises,
+        historyByExercise,
+        consistencyDays,
+      }),
+    [
+      activePhase,
+      bodyweightLogs,
+      consistencyDays,
+      exercises,
       historyByExercise,
       nutritionLogs,
       resolvedTargets.energy_kcal,
@@ -505,6 +591,242 @@ export function ProgressView() {
             await updatePreferences({ daily_energy_target_kcal: kcal });
           }}
         />
+      );
+    }
+
+    if (chartId === 'overload_velocity') {
+      const readinessCls =
+        overloadVelocity.readinessLabel === 'Deload Watch'
+          ? 'bg-danger/10 border-danger/30 text-danger'
+          : overloadVelocity.readinessLabel === 'Strong Momentum'
+          ? 'bg-accent-tint border-accent/35 text-accent'
+          : 'bg-control border-line text-muted';
+      return (
+        <section
+          key="overload_velocity"
+          className="rounded-2xl bg-surface border border-line overflow-hidden"
+        >
+          <button
+            type="button"
+            onClick={() => toggleChart('overload_velocity')}
+            aria-expanded={isExpanded}
+            className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-control/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Zap className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+              <h2 className="text-[14px] font-semibold text-ink truncate">
+                Overload &amp; Fatigue Index
+              </h2>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 tabular-nums">
+              <span className={`px-2 py-0.5 rounded-full border text-[10.5px] font-semibold ${readinessCls}`}>
+                {overloadVelocity.readinessLabel}
+              </span>
+              {isExpanded ? (
+                <ChevronUp className="w-4 h-4 text-muted" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-muted" aria-hidden="true" />
+              )}
+            </div>
+          </button>
+
+          {isExpanded && (
+            <div className="px-4 pb-4 pt-3 border-t border-line space-y-3 tabular-nums">
+              {overloadVelocity.trackedLifts === 0 ? (
+                <p className="text-[12px] text-muted py-1">
+                  Log at least 2 sessions per lift in this timeframe to track overload velocity.
+                </p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="rounded-xl bg-elevated border border-line p-2.5">
+                      <div className="text-[10.5px] text-muted">Progressing</div>
+                      <div className="text-[16px] font-semibold text-accent">
+                        {overloadVelocity.progressingCount}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-elevated border border-line p-2.5">
+                      <div className="text-[10.5px] text-muted">Holding</div>
+                      <div className="text-[16px] font-semibold text-ink">
+                        {overloadVelocity.holdingCount}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-elevated border border-line p-2.5">
+                      <div className="text-[10.5px] text-muted">Stalling</div>
+                      <div className="text-[16px] font-semibold text-danger">
+                        {overloadVelocity.stallingCount}
+                      </div>
+                    </div>
+                  </div>
+
+                  {overloadVelocity.topGainers.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-medium text-muted">Top momentum</div>
+                      <div className="space-y-1">
+                        {overloadVelocity.topGainers.map((lift) => (
+                          <div
+                            key={lift.exerciseId}
+                            className="rounded-xl bg-elevated border border-line px-3 py-2 flex items-center justify-between gap-2 text-[12px]"
+                          >
+                            <span className="font-medium text-ink truncate">
+                              {lift.exerciseName}
+                            </span>
+                            <span className="font-semibold text-accent shrink-0">
+                              +{lift.deltaPct.toFixed(1)}%
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {overloadVelocity.stalledLifts.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-medium text-muted">Watch / stalled</div>
+                      <div className="space-y-1">
+                        {overloadVelocity.stalledLifts.map((lift) => (
+                          <div
+                            key={lift.exerciseId}
+                            className="rounded-xl bg-elevated border border-line px-3 py-2 flex items-center justify-between gap-2 text-[12px]"
+                          >
+                            <span className="font-medium text-ink truncate">
+                              {lift.exerciseName}
+                            </span>
+                            <span className="font-semibold text-danger shrink-0">
+                              {lift.deltaPct > 0 ? `+${lift.deltaPct.toFixed(1)}%` : `${lift.deltaPct.toFixed(1)}%`}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </section>
+      );
+    }
+
+    if (chartId === 'macro_adherence') {
+      const avgDisplayEnergy = Math.round(
+        displayEnergyFromKcal(macroAdherence.avgKcal, energyUnit)
+      );
+      const deltaDisplayEnergy = Math.round(
+        displayEnergyFromKcal(macroAdherence.kcalDeltaVsTarget, energyUnit)
+      );
+      return (
+        <section
+          key="macro_adherence"
+          className="rounded-2xl bg-surface border border-line overflow-hidden"
+        >
+          <button
+            type="button"
+            onClick={() => toggleChart('macro_adherence')}
+            aria-expanded={isExpanded}
+            className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-control/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <Utensils className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+              <h2 className="text-[14px] font-semibold text-ink truncate">
+                Macro &amp; Protein Adherence
+              </h2>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 tabular-nums">
+              <span className="text-[12px] text-muted">
+                {macroAdherence.loggedDays > 0
+                  ? `${macroAdherence.proteinHitRatePct}% protein`
+                  : 'No logs'}
+              </span>
+              {isExpanded ? (
+                <ChevronUp className="w-4 h-4 text-muted" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-muted" aria-hidden="true" />
+              )}
+            </div>
+          </button>
+
+          {isExpanded && (
+            <div className="px-4 pb-4 pt-3 border-t border-line space-y-3 tabular-nums">
+              {macroAdherence.loggedDays === 0 ? (
+                <p className="text-[12px] text-muted py-1">
+                  Log daily nutrition in this timeframe to see average intake and protein quality.
+                </p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="rounded-xl bg-elevated border border-line p-2.5">
+                      <div className="text-[10.5px] text-muted">Avg Energy</div>
+                      <div className="text-[14px] font-semibold text-ink">
+                        {avgDisplayEnergy.toLocaleString()} {energyUnit}
+                      </div>
+                      <div className="text-[10px] text-muted truncate">
+                        {deltaDisplayEnergy >= 0 ? '+' : ''}
+                        {deltaDisplayEnergy} vs goal
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-elevated border border-line p-2.5">
+                      <div className="text-[10.5px] text-muted">Avg Protein</div>
+                      <div className="text-[14px] font-semibold text-accent">
+                        {macroAdherence.avgProteinG}g
+                      </div>
+                      <div className="text-[10px] text-muted truncate">
+                        {macroAdherence.proteinPerKgBw !== null
+                          ? `${macroAdherence.proteinPerKgBw.toFixed(2)} g/kg`
+                          : `${macroAdherence.loggedDays}d avg`}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-elevated border border-line p-2.5">
+                      <div className="text-[10.5px] text-muted">Target Hit</div>
+                      <div className="text-[14px] font-semibold text-ink">
+                        {macroAdherence.proteinHitRatePct}%
+                      </div>
+                      <div className="text-[10px] text-muted truncate">
+                        Energy: {macroAdherence.calorieHitRatePct}%
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11.5px]">
+                        <span className="text-muted">Protein goal (&gt;= 90%)</span>
+                        <span className="font-semibold text-ink">
+                          {macroAdherence.proteinHitRatePct}% of {macroAdherence.loggedDays}d
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-control border border-line overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-accent transition-all"
+                          style={{ width: `${Math.max(macroAdherence.proteinHitRatePct > 0 ? 4 : 0, macroAdherence.proteinHitRatePct)}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11.5px]">
+                        <span className="text-muted">Calorie goal (within 10%)</span>
+                        <span className="font-semibold text-ink">
+                          {macroAdherence.calorieHitRatePct}% of {macroAdherence.loggedDays}d
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-control border border-line overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-accent/80 transition-all"
+                          style={{ width: `${Math.max(macroAdherence.calorieHitRatePct > 0 ? 4 : 0, macroAdherence.calorieHitRatePct)}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="text-[11px] text-muted">
+                    Avg split: P {macroAdherence.avgProteinG}g · C {macroAdherence.avgCarbsG}g · F {macroAdherence.avgFatG}g
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </section>
       );
     }
 
@@ -1686,60 +2008,128 @@ export function ProgressView() {
     );
   };
 
+  const tabChartIds = useMemo(() => {
+    if (activeSection === 'feedback') return [];
+    return layout.order.filter(
+      (id) => PROGRESS_CHARTS_META[id]?.tab === activeSection
+    );
+  }, [activeSection, layout.order]);
+
+  const visibleTabChartIds = useMemo(
+    () => tabChartIds.filter((id) => !layout.hidden[id]),
+    [layout.hidden, tabChartIds]
+  );
+
   return (
     <AppShell
       title="Progress"
       rightSlot={
-        <div className="flex items-center gap-1.5">
-          <Link
-            href="/settings?section=progress"
-            className="h-9 px-3 rounded-xl border border-line bg-control text-[12px] font-medium text-muted hover:text-ink hover:border-line-strong inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Edit</span>
-          </Link>
-          <Link
-            href="/settings?section=progress"
-            aria-label="Progress Chart Settings"
-            className="w-9 h-9 min-w-9 min-h-9 rounded-xl bg-control border border-line flex items-center justify-center text-muted hover:text-ink hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <Settings className="w-4 h-4" aria-hidden="true" />
-          </Link>
-        </div>
+        <Link
+          href="/settings?section=progress"
+          className="h-9 px-3 rounded-xl border border-line bg-control text-[12px] font-medium text-muted hover:text-ink hover:border-line-strong inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>Edit</span>
+        </Link>
       }
     >
       <div className="space-y-3">
         <FeatureTipBanner tipId="progress" />
 
-        {/* Global Timeframe Selector */}
+        {/* Progress Sub-Menu Tabs: Training | Body & Fuel | Feedback */}
         <div
           role="tablist"
-          aria-label="Progress timeframe"
-          className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-control border border-line"
+          aria-label="Progress sections"
+          className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-surface border border-line"
         >
-          {TIMEFRAMES.map((tf) => {
-            const active = timeframe === tf;
+          {PROGRESS_SECTIONS.map((sec) => {
+            const Icon = sec.icon;
+            const active = activeSection === sec.id;
+            const showDot =
+              sec.id === 'feedback' &&
+              (weeklyFeedbackReport.verdict === 'adjust' ||
+                weeklyFeedbackReport.verdict === 'deload_watch' ||
+                weeklyFeedbackReport.schedule.isSunday);
             return (
               <button
-                key={tf}
+                key={sec.id}
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setTimeframe(tf)}
-                className={`h-10 rounded-[10px] text-[12px] tabular-nums transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                onClick={() => setActiveSection(sec.id)}
+                className={`relative h-10 px-2 rounded-xl text-[12px] inline-flex items-center justify-center gap-1.5 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   active
-                    ? 'bg-surface border border-accent/40 text-accent font-semibold'
+                    ? 'bg-elevated border border-accent/40 text-accent font-semibold'
                     : 'border border-transparent text-muted font-medium hover:text-ink'
                 }`}
               >
-                {tf}
+                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{sec.label}</span>
+                {showDot && !active && (
+                  <span
+                    aria-hidden="true"
+                    className="w-1.5 h-1.5 rounded-full bg-accent shrink-0"
+                  />
+                )}
               </button>
             );
           })}
         </div>
 
-        {/* User-Ordered Progression & Consistency Cards */}
-        {layout.order.map((chartId) => renderChartSection(chartId))}
+        {activeSection === 'feedback' ? (
+          <ProgressFeedbackTab
+            report={weeklyFeedbackReport}
+            energyUnit={energyUnit}
+            onApplyCalories={async (kcal) => {
+              await updatePreferences({ daily_energy_target_kcal: kcal });
+            }}
+          />
+        ) : (
+          <>
+            {/* Global Timeframe Selector */}
+            <div
+              role="tablist"
+              aria-label="Progress timeframe"
+              className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-control border border-line"
+            >
+              {TIMEFRAMES.map((tf) => {
+                const active = timeframe === tf;
+                return (
+                  <button
+                    key={tf}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setTimeframe(tf)}
+                    className={`h-9 rounded-[10px] text-[12px] tabular-nums transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                      active
+                        ? 'bg-surface border border-accent/40 text-accent font-semibold'
+                        : 'border border-transparent text-muted font-medium hover:text-ink'
+                    }`}
+                  >
+                    {tf}
+                  </button>
+                );
+              })}
+            </div>
+
+            {visibleTabChartIds.length === 0 ? (
+              <div className="rounded-2xl bg-surface border border-line p-5 text-center space-y-2">
+                <p className="text-[13px] font-medium text-ink">
+                  All charts in this tab are hidden.
+                </p>
+                <Link
+                  href="/settings?section=progress"
+                  className="inline-flex h-9 px-3.5 rounded-xl bg-control border border-line text-[12px] font-semibold text-accent hover:border-accent/45 items-center"
+                >
+                  Manage Progress Cards
+                </Link>
+              </div>
+            ) : (
+              visibleTabChartIds.map((chartId) => renderChartSection(chartId))
+            )}
+          </>
+        )}
       </div>
 
       <ExerciseLibraryModal

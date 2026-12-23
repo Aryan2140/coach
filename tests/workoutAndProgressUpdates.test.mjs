@@ -323,10 +323,12 @@ test('progressLayout defaults consistency to top & open, all other charts minimi
     bodyweight_tdee: false,
     strength: false,
     prs: false,
+    overload_velocity: false,
     hypertrophy_volume: false,
     volume: false,
     muscle_balance: false,
     rep_zones: false,
+    macro_adherence: false,
     correlation: false,
     cardio: false,
   });
@@ -335,29 +337,33 @@ test('progressLayout defaults consistency to top & open, all other charts minimi
     bodyweight_tdee: false,
     strength: false,
     prs: false,
+    overload_velocity: false,
     hypertrophy_volume: false,
     volume: false,
     muscle_balance: false,
     rep_zones: false,
+    macro_adherence: false,
     correlation: false,
     cardio: false,
   });
   assert.deepEqual(def.order, [
     'consistency',
-    'bodyweight_tdee',
     'strength',
     'prs',
+    'overload_velocity',
     'hypertrophy_volume',
     'volume',
     'muscle_balance',
     'rep_zones',
+    'bodyweight_tdee',
+    'macro_adherence',
     'correlation',
     'cardio',
   ]);
 
   // Moving consistency down
   const movedConsistency = moveProgressChart(def.order, 0, 1);
-  assert.equal(movedConsistency[0], 'bodyweight_tdee');
+  assert.equal(movedConsistency[0], 'strength');
   assert.equal(movedConsistency[1], 'consistency');
 
   // Migrating legacy saved order without consistency puts consistency at top and respects consistencyExpanded & hidden
@@ -371,12 +377,14 @@ test('progressLayout defaults consistency to top & open, all other charts minimi
     'consistency',
     'cardio',
     'strength',
-    'bodyweight_tdee',
     'prs',
+    'overload_velocity',
     'hypertrophy_volume',
     'volume',
     'muscle_balance',
     'rep_zones',
+    'bodyweight_tdee',
+    'macro_adherence',
     'correlation',
   ]);
   assert.equal(normalized.expanded.consistency, false);

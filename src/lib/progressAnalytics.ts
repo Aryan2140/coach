@@ -95,6 +95,8 @@ const prBoardMemo = new Map<string, ExercisePRRow[]>();
 const volumeLandmarksMemo = new Map<string, MuscleVolumeLandmark[]>();
 const muscleBalanceMemo = new Map<string, MuscleBalanceSummary>();
 const repRangeMemo = new Map<string, RepRangeDistribution>();
+const overloadVelocityMemo = new Map<string, OverloadVelocitySummary>();
+const macroAdherenceMemo = new Map<string, MacroAdherenceSummary>();
 
 export function clearProgressAnalyticsCache(): void {
   strengthSeriesMemo.clear();
@@ -106,6 +108,8 @@ export function clearProgressAnalyticsCache(): void {
   volumeLandmarksMemo.clear();
   muscleBalanceMemo.clear();
   repRangeMemo.clear();
+  overloadVelocityMemo.clear();
+  macroAdherenceMemo.clear();
 }
 
 export function getTimeframeStartIso(
@@ -1020,4 +1024,256 @@ export function buildRepRangeDistribution(input: {
   };
 
   return memoSet(repRangeMemo, cacheKey, dist);
+}
+
+/* ------------------------------------------------------------------ */
+/* 10. Overload & Fatigue Index (Exercise Momentum Tracker)            */
+/* ------------------------------------------------------------------ */
+
+export type OverloadLiftStatus = 'progressing' | 'holding' | 'stalling';
+
+export interface OverloadLiftEntry {
+  exerciseId: string;
+  exerciseName: string;
+  status: OverloadLiftStatus;
+  deltaPct: number;
+  latestE1rmKg: number;
+  sessionsCount: number;
+}
+
+export interface OverloadVelocitySummary {
+  trackedLifts: number;
+  progressingCount: number;
+  holdingCount: number;
+  stallingCount: number;
+  momentumPct: number;
+  readinessLabel: 'Strong Momentum' | 'Steady Progress' | 'Deload Watch' | 'Building Data';
+  topGainers: OverloadLiftEntry[];
+  stalledLifts: OverloadLiftEntry[];
+}
+
+export function buildOverloadVelocitySummary(params: {
+  exercises: Pick<Exercise, 'id' | 'name'>[];
+  historyByExercise: Record<string, ExerciseSessionHistory[]>;
+  timeframe: ProgressTimeframe;
+  todayIso: string;
+}): OverloadVelocitySummary {
+  const { exercises, historyByExercise, timeframe, todayIso } = params;
+  const cacheKey = `${timeframe}|${todayIso}|${exercises.length}|${fingerprintHistoryMap(historyByExercise)}`;
+  const cached = memoGet(overloadVelocityMemo, cacheKey);
+  if (cached) return cached;
+
+  const startIso = getTimeframeStartIso(timeframe, todayIso);
+  const nameById = new Map(exercises.map((e) => [e.id, e.name]));
+
+  const entries: OverloadLiftEntry[] = [];
+
+  for (const [exerciseId, sessions] of Object.entries(historyByExercise)) {
+    const validSessions: Array<{ dateIso: string; bestE1rmKg: number }> = [];
+    for (const sess of sessions) {
+      const dateIso = sess.startedAt.slice(0, 10);
+      if (startIso && dateIso < startIso) continue;
+      let best = 0;
+      for (const s of sess.sets) {
+        if (s.isWarmup || s.isEstimated) continue;
+        const e1rm = estimateE1rmKg(Number(s.weightKg) || 0, Number(s.reps) || 0);
+        if (e1rm > best) best = e1rm;
+      }
+      if (best > 0) {
+        validSessions.push({ dateIso, bestE1rmKg: best });
+      }
+    }
+
+    if (validSessions.length < 2) continue;
+    validSessions.sort((a, b) => a.dateIso.localeCompare(b.dateIso));
+
+    const latest = validSessions[validSessions.length - 1];
+    // Compare latest session against baseline (mean of previous 1-2 sessions)
+    const priorSlice = validSessions.slice(
+      Math.max(0, validSessions.length - 3),
+      validSessions.length - 1
+    );
+    const priorAvg =
+      priorSlice.reduce((sum, s) => sum + s.bestE1rmKg, 0) / priorSlice.length;
+
+    if (priorAvg <= 0) continue;
+    const deltaPct = Math.round(((latest.bestE1rmKg - priorAvg) / priorAvg) * 1000) / 10;
+
+    let status: OverloadLiftStatus = 'holding';
+    if (deltaPct >= 1.2) {
+      status = 'progressing';
+    } else if (deltaPct <= -1.5 || (validSessions.length >= 3 && deltaPct <= 0.2)) {
+      status = 'stalling';
+    }
+
+    entries.push({
+      exerciseId,
+      exerciseName: nameById.get(exerciseId) ?? 'Exercise',
+      status,
+      deltaPct,
+      latestE1rmKg: Math.round(latest.bestE1rmKg * 10) / 10,
+      sessionsCount: validSessions.length,
+    });
+  }
+
+  const progressing = entries
+    .filter((e) => e.status === 'progressing')
+    .sort((a, b) => b.deltaPct - a.deltaPct);
+  const holding = entries.filter((e) => e.status === 'holding');
+  const stalling = entries
+    .filter((e) => e.status === 'stalling')
+    .sort((a, b) => a.deltaPct - b.deltaPct);
+
+  const trackedLifts = entries.length;
+  const momentumPct =
+    trackedLifts > 0 ? Math.round(((progressing.length + holding.length * 0.5) / trackedLifts) * 100) : 0;
+
+  let readinessLabel: OverloadVelocitySummary['readinessLabel'] = 'Building Data';
+  if (trackedLifts >= 2) {
+    const stallRatio = stalling.length / trackedLifts;
+    if (stalling.length >= 2 && stallRatio >= 0.4) {
+      readinessLabel = 'Deload Watch';
+    } else if (progressing.length / trackedLifts >= 0.5) {
+      readinessLabel = 'Strong Momentum';
+    } else {
+      readinessLabel = 'Steady Progress';
+    }
+  }
+
+  const summary: OverloadVelocitySummary = {
+    trackedLifts,
+    progressingCount: progressing.length,
+    holdingCount: holding.length,
+    stallingCount: stalling.length,
+    momentumPct,
+    readinessLabel,
+    topGainers: progressing.slice(0, 4),
+    stalledLifts: stalling.slice(0, 4),
+  };
+
+  return memoSet(overloadVelocityMemo, cacheKey, summary);
+}
+
+/* ------------------------------------------------------------------ */
+/* 11. Macro & Protein Adherence (Fuel Quality Tracker)                */
+/* ------------------------------------------------------------------ */
+
+export interface MacroAdherenceSummary {
+  loggedDays: number;
+  avgKcal: number;
+  avgProteinG: number;
+  avgCarbsG: number;
+  avgFatG: number;
+  proteinPerKgBw: number | null;
+  proteinHitRatePct: number;
+  calorieHitRatePct: number;
+  kcalDeltaVsTarget: number;
+}
+
+export function buildMacroAdherenceSummary(params: {
+  nutritionLogs: Pick<
+    NutritionLog,
+    'logged_date' | 'energy_kcal' | 'protein_g' | 'carbs_g' | 'fat_g'
+  >[];
+  targetKcal: number;
+  targetProteinG: number;
+  latestBodyweightKg: number | null;
+  timeframe: ProgressTimeframe;
+  todayIso: string;
+}): MacroAdherenceSummary {
+  const {
+    nutritionLogs,
+    targetKcal,
+    targetProteinG,
+    latestBodyweightKg,
+    timeframe,
+    todayIso,
+  } = params;
+  const cacheKey = `${timeframe}|${todayIso}|${Math.round(targetKcal)}|${Math.round(targetProteinG)}|${latestBodyweightKg ?? 'none'}|${fingerprintNutritionLogs(nutritionLogs)}`;
+  const cached = memoGet(macroAdherenceMemo, cacheKey);
+  if (cached) return cached;
+
+  const startIso = getTimeframeStartIso(timeframe, todayIso);
+  const byDay = new Map<
+    string,
+    { kcal: number; protein: number; carbs: number; fat: number }
+  >();
+
+  for (const log of nutritionLogs) {
+    const dateIso = log.logged_date.slice(0, 10);
+    if (startIso && dateIso < startIso) continue;
+    if (dateIso > todayIso) continue;
+    const prev = byDay.get(dateIso) ?? { kcal: 0, protein: 0, carbs: 0, fat: 0 };
+    prev.kcal += Number(log.energy_kcal) || 0;
+    prev.protein += Number(log.protein_g) || 0;
+    prev.carbs += Number(log.carbs_g) || 0;
+    prev.fat += Number(log.fat_g) || 0;
+    byDay.set(dateIso, prev);
+  }
+
+  // Exclude trivial partial days (< 400 kcal) so averages reflect actual logged days
+  const fullDays = [...byDay.values()].filter((d) => d.kcal >= 400);
+  const loggedDays = fullDays.length;
+
+  if (loggedDays === 0) {
+    const empty: MacroAdherenceSummary = {
+      loggedDays: 0,
+      avgKcal: 0,
+      avgProteinG: 0,
+      avgCarbsG: 0,
+      avgFatG: 0,
+      proteinPerKgBw: null,
+      proteinHitRatePct: 0,
+      calorieHitRatePct: 0,
+      kcalDeltaVsTarget: 0,
+    };
+    return memoSet(macroAdherenceMemo, cacheKey, empty);
+  }
+
+  let sumKcal = 0;
+  let sumPro = 0;
+  let sumCarb = 0;
+  let sumFat = 0;
+  let proteinHitDays = 0;
+  let calorieHitDays = 0;
+
+  for (const d of fullDays) {
+    sumKcal += d.kcal;
+    sumPro += d.protein;
+    sumCarb += d.carbs;
+    sumFat += d.fat;
+    if (targetProteinG > 0 && d.protein >= targetProteinG * 0.9) {
+      proteinHitDays += 1;
+    }
+    if (
+      targetKcal > 0 &&
+      d.kcal >= targetKcal * 0.9 &&
+      d.kcal <= targetKcal * 1.1
+    ) {
+      calorieHitDays += 1;
+    }
+  }
+
+  const avgKcal = Math.round(sumKcal / loggedDays);
+  const avgProteinG = Math.round(sumPro / loggedDays);
+  const avgCarbsG = Math.round(sumCarb / loggedDays);
+  const avgFatG = Math.round(sumFat / loggedDays);
+  const proteinPerKgBw =
+    latestBodyweightKg && latestBodyweightKg > 0
+      ? Math.round((avgProteinG / latestBodyweightKg) * 100) / 100
+      : null;
+
+  const summary: MacroAdherenceSummary = {
+    loggedDays,
+    avgKcal,
+    avgProteinG,
+    avgCarbsG,
+    avgFatG,
+    proteinPerKgBw,
+    proteinHitRatePct: Math.round((proteinHitDays / loggedDays) * 100),
+    calorieHitRatePct: Math.round((calorieHitDays / loggedDays) * 100),
+    kcalDeltaVsTarget: Math.round(avgKcal - targetKcal),
+  };
+
+  return memoSet(macroAdherenceMemo, cacheKey, summary);
 }

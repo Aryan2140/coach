@@ -1,17 +1,22 @@
+export type ProgressChartTab = 'training' | 'body';
+
 export type ProgressChartId =
   | 'consistency'
   | 'bodyweight_tdee'
   | 'strength'
   | 'prs'
+  | 'overload_velocity'
   | 'hypertrophy_volume'
   | 'volume'
   | 'muscle_balance'
   | 'rep_zones'
+  | 'macro_adherence'
   | 'correlation'
   | 'cardio';
 
 export interface ProgressChartMeta {
   id: ProgressChartId;
+  tab: ProgressChartTab;
   label: string;
   description: string;
 }
@@ -19,51 +24,73 @@ export interface ProgressChartMeta {
 export const PROGRESS_CHARTS_META: Record<ProgressChartId, ProgressChartMeta> = {
   consistency: {
     id: 'consistency',
+    tab: 'training',
     label: '4-Week Consistency',
     description: '28-day workout, cardio & macro adherence grid',
   },
-  bodyweight_tdee: {
-    id: 'bodyweight_tdee',
-    label: 'Bodyweight & Adaptive TDEE',
-    description: '7-day smoothed scale trend & real maintenance calorie estimate',
-  },
   strength: {
     id: 'strength',
+    tab: 'training',
     label: 'Strength Progression',
     description: 'Searchable exercise e1RM & top working set trends',
   },
   prs: {
     id: 'prs',
+    tab: 'training',
     label: 'Personal Records',
     description: 'All-time e1RM & heaviest working sets with recent PR badges',
   },
+  overload_velocity: {
+    id: 'overload_velocity',
+    tab: 'training',
+    label: 'Overload & Fatigue Index',
+    description: 'Progressing vs stalling lifts to spot momentum or deload signals',
+  },
   hypertrophy_volume: {
     id: 'hypertrophy_volume',
+    tab: 'training',
     label: 'Volume Landmarks (MEV/MRV)',
     description: 'Weekly direct + fractional sets vs hypertrophy growth zones',
   },
   volume: {
     id: 'volume',
+    tab: 'training',
     label: 'Weekly Hard Sets',
     description: 'Working sets per muscle group this week',
   },
   muscle_balance: {
     id: 'muscle_balance',
+    tab: 'training',
     label: 'Limb Balance',
     description: 'Structural volume ratios for symmetry & injury prevention',
   },
   rep_zones: {
     id: 'rep_zones',
+    tab: 'training',
     label: 'Rep Ranges',
     description: 'Working set distribution across 1–5, 6–12, and 13+ rep ranges',
   },
+  bodyweight_tdee: {
+    id: 'bodyweight_tdee',
+    tab: 'body',
+    label: 'Bodyweight & Adaptive TDEE',
+    description: '7-day smoothed scale trend & real maintenance calorie estimate',
+  },
+  macro_adherence: {
+    id: 'macro_adherence',
+    tab: 'body',
+    label: 'Macro & Protein Adherence',
+    description: 'Average intake, protein g/kg bodyweight & daily target hit rate',
+  },
   correlation: {
     id: 'correlation',
+    tab: 'body',
     label: 'Nutrition vs Strength',
     description: 'Weekly energy or protein intake against strength index',
   },
   cardio: {
     id: 'cardio',
+    tab: 'body',
     label: 'Cardio Trends',
     description: 'Weekly cardio minutes, active energy & treadmill metrics',
   },
@@ -71,13 +98,15 @@ export const PROGRESS_CHARTS_META: Record<ProgressChartId, ProgressChartMeta> = 
 
 export const DEFAULT_PROGRESS_CHART_ORDER: ProgressChartId[] = [
   'consistency',
-  'bodyweight_tdee',
   'strength',
   'prs',
+  'overload_velocity',
   'hypertrophy_volume',
   'volume',
   'muscle_balance',
   'rep_zones',
+  'bodyweight_tdee',
+  'macro_adherence',
   'correlation',
   'cardio',
 ];
@@ -100,10 +129,12 @@ export function createDefaultProgressLayout(): ProgressLayoutPreferences {
       bodyweight_tdee: false,
       strength: false,
       prs: false,
+      overload_velocity: false,
       hypertrophy_volume: false,
       volume: false,
       muscle_balance: false,
       rep_zones: false,
+      macro_adherence: false,
       correlation: false,
       cardio: false,
     },
@@ -112,10 +143,12 @@ export function createDefaultProgressLayout(): ProgressLayoutPreferences {
       bodyweight_tdee: false,
       strength: false,
       prs: false,
+      overload_velocity: false,
       hypertrophy_volume: false,
       volume: false,
       muscle_balance: false,
       rep_zones: false,
+      macro_adherence: false,
       correlation: false,
       cardio: false,
     },
@@ -180,10 +213,12 @@ export function normalizeProgressLayout(
       bodyweight_tdee: Boolean(rawExpanded.bodyweight_tdee),
       strength: Boolean(rawExpanded.strength),
       prs: Boolean(rawExpanded.prs),
+      overload_velocity: Boolean(rawExpanded.overload_velocity),
       hypertrophy_volume: Boolean(rawExpanded.hypertrophy_volume),
       volume: Boolean(rawExpanded.volume),
       muscle_balance: Boolean(rawExpanded.muscle_balance),
       rep_zones: Boolean(rawExpanded.rep_zones),
+      macro_adherence: Boolean(rawExpanded.macro_adherence),
       correlation: Boolean(rawExpanded.correlation),
       cardio: Boolean(rawExpanded.cardio),
     },
@@ -192,10 +227,12 @@ export function normalizeProgressLayout(
       bodyweight_tdee: Boolean(rawHidden.bodyweight_tdee),
       strength: Boolean(rawHidden.strength),
       prs: Boolean(rawHidden.prs),
+      overload_velocity: Boolean(rawHidden.overload_velocity),
       hypertrophy_volume: Boolean(rawHidden.hypertrophy_volume),
       volume: Boolean(rawHidden.volume),
       muscle_balance: Boolean(rawHidden.muscle_balance),
       rep_zones: Boolean(rawHidden.rep_zones),
+      macro_adherence: Boolean(rawHidden.macro_adherence),
       correlation: Boolean(rawHidden.correlation),
       cardio: Boolean(rawHidden.cardio),
     },
