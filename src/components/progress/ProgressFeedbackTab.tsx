@@ -9,8 +9,8 @@ import {
   ChevronUp,
   Flame,
   Send,
-  Sparkles,
 } from 'lucide-react';
+import { CoachAiIcon } from '@/components/ui/CoachAiIcon';
 import {
   formatQuotaResetLocalTime,
   GEMINI_DAILY_LIMIT,
@@ -310,7 +310,7 @@ export function ProgressFeedbackTab({
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <Sparkles className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+            <CoachAiIcon className="w-4 h-4 text-accent shrink-0" />
             <h3 className="text-[14px] font-semibold text-ink truncate">
               Ask Coach
             </h3>

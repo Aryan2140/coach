@@ -10,10 +10,10 @@ import {
   RefreshCw,
   RotateCcw,
   Share2,
-  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
+import { CoachAiIcon } from '@/components/ui/CoachAiIcon';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { AllLoggedSetsModal } from '@/components/settings/AllLoggedSetsModal';
@@ -362,14 +362,14 @@ export function SplitsListSection({
                             </>
                           ) : hasCurrentPlan ? (
                             <>
-                              <Sparkles className="w-3 h-3" />
+                              <CoachAiIcon className="w-3 h-3" />
                               <span>
                                 Auto Plan{waveCount > 0 ? ` · ${waveCount}w` : ''}
                               </span>
                             </>
                           ) : (
                             <>
-                              <Sparkles className="w-3 h-3" />
+                              <CoachAiIcon className="w-3 h-3" />
                               <span>Plan Pending</span>
                             </>
                           )}
@@ -396,7 +396,7 @@ export function SplitsListSection({
                             {
                               id: 'replan',
                               label: isPlanning ? 'Planning…' : 'Refresh AI Plan',
-                              icon: <Sparkles className="w-4 h-4 text-accent" />,
+                              icon: <CoachAiIcon className="w-4 h-4 text-accent" />,
                               onSelect: () => void handlePlanSplit(s, true),
                             },
                           ]

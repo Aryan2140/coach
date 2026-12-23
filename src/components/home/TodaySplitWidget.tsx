@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { ArrowRight, Dumbbell, Plus, Sparkles, Upload } from 'lucide-react';
+import { ArrowRight, Dumbbell, Plus, Upload } from 'lucide-react';
+import { CoachAiIcon } from '@/components/ui/CoachAiIcon';
 import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
 import { accentColorVar } from '@/lib/accentColors';
 import type { DailyPriorityGoal } from '@/lib/progressionEngine';
@@ -114,7 +115,7 @@ export function TodaySplitWidget({
               className="rounded-xl bg-accent-tint/85 border border-accent/25 px-3 py-2.5 space-y-1"
             >
               <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-accent">
-                <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <CoachAiIcon className="w-3 h-3 shrink-0" />
                 <span>Coach Focus</span>
               </div>
               <p className="text-[13.5px] font-medium text-ink leading-snug text-pretty">
@@ -165,7 +166,7 @@ export function TodaySplitWidget({
             className="rounded-xl bg-accent-tint/70 border border-accent/25 px-3 py-2 space-y-0.5"
           >
             <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-accent">
-              <Sparkles className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <CoachAiIcon className="w-3 h-3 shrink-0" />
               <span>Coach Focus</span>
             </div>
             <p className="text-[13px] font-medium text-ink leading-snug text-pretty">

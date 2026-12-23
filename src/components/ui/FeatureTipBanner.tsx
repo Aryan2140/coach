@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useSyncExternalStore } from 'react';
-import { Sparkles } from 'lucide-react';
+import { CoachAiIcon } from '@/components/ui/CoachAiIcon';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import {
   COACH_TOUR_EVENT,
@@ -52,7 +52,7 @@ export function FeatureTipBanner({
     >
       <div className="space-y-1 min-w-0">
         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-accent">
-          <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <CoachAiIcon className="w-3.5 h-3.5 shrink-0" />
           <span>{tip.title}</span>
         </div>
         <p className="text-[12px] text-ink leading-snug">{tip.body}</p>

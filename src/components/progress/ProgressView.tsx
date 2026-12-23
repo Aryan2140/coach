@@ -15,12 +15,12 @@ import {
   Scale,
   Search,
   SlidersHorizontal,
-  Sparkles,
   TrendingUp,
   Trophy,
   Utensils,
   Zap,
 } from 'lucide-react';
+import { CoachAiIcon } from '@/components/ui/CoachAiIcon';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { AppShell } from '@/components/shell/AppShell';
@@ -72,7 +72,7 @@ const PROGRESS_SECTIONS: Array<{
 }> = [
   { id: 'training', label: 'Training', icon: Dumbbell },
   { id: 'body', label: 'Body & Fuel', icon: Scale },
-  { id: 'feedback', label: 'Feedback', icon: Sparkles },
+  { id: 'feedback', label: 'Feedback', icon: CoachAiIcon },
 ];
 
 function formatShortDate(iso: string): string {

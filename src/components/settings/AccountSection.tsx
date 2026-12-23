@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { LogOut, RotateCcw, Sparkles } from 'lucide-react';
+import { LogOut, RotateCcw } from 'lucide-react';
+import { CoachAiIcon } from '@/components/ui/CoachAiIcon';
 import { useAppData, useWorkoutSession } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { purgeAllAppDataCache } from '@/lib/appDataCache';
@@ -140,7 +141,7 @@ export function AccountSection() {
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
-            <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+            <CoachAiIcon className="w-3.5 h-3.5 text-accent shrink-0" />
             <span>AI Requests Available</span>
           </div>
           <span

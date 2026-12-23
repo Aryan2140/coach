@@ -8,11 +8,11 @@ import {
   ImagePlus,
   RotateCcw,
   ScanBarcode,
-  Sparkles,
   Trash2,
   Utensils,
   X,
 } from 'lucide-react';
+import { CoachAiIcon } from '@/components/ui/CoachAiIcon';
 import { BarcodeScannerOverlay } from '@/components/nutrition/BarcodeScannerOverlay';
 import { MacroInputsGrid } from '@/components/nutrition/MacroInputsGrid';
 import { useAppData } from '@/components/providers/AppDataProvider';
@@ -833,7 +833,7 @@ function QuickNutritionBody({
                   onClick={() => void handleEstimateMacros()}
                   className="h-9 rounded-lg bg-accent text-on-accent text-[12px] font-semibold inline-flex items-center justify-center gap-1 disabled:opacity-50"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <CoachAiIcon className="w-3.5 h-3.5" />
                   <span>{estimating ? 'Sending…' : 'Confirm'}</span>
                 </button>
               </div>
