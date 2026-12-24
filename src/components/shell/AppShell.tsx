@@ -88,6 +88,7 @@ export function AppShell({
 
       {/* Main Portrait-First Viewport */}
       <main
+        data-app-scroll-container="true"
         className={
           lockViewport
             ? 'flex-1 min-h-0 overflow-hidden mx-auto w-full max-w-5xl px-3.5 pt-2 pb-[calc(66px+env(safe-area-inset-bottom))]'

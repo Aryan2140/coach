@@ -324,9 +324,21 @@ function QuickNutritionBody({
     setEstimateBreakdown(Array.isArray(data.breakdown) ? data.breakdown : []);
     setMacroEstimated(true);
     setHasEstimate(true);
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    if (typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => {
+        const el = document.getElementById('estimate-macro-result');
+        el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
   };
 
   const handleEstimateMacros = async () => {
+    if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
     const trimmed = mealDescription.trim();
     const hasPhoto = Boolean(photoDraft);
     if (!trimmed && !hasPhoto) {
@@ -876,9 +888,9 @@ function QuickNutritionBody({
           </div>
 
           {hasEstimate && (
-            <div className="space-y-3 pt-2 border-t border-line">
+            <div id="estimate-macro-result" className="space-y-3 pt-2 border-t border-line">
               {estimateBreakdown.length > 0 && (
-                <div className="rounded-xl bg-control border border-line p-2.5 space-y-1.5 max-h-28 overflow-y-auto">
+                <div className="rounded-xl bg-control border border-line p-2.5 space-y-1.5 max-h-28 overflow-y-auto overscroll-y-contain">
                   {estimateBreakdown.map((b, idx) => (
                     <div
                       key={`${b.item}-${idx}`}

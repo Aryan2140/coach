@@ -1,11 +1,15 @@
 'use client';
 
-import React, { useEffect, useId, useRef } from 'react';
+import React, { useEffect, useId, useRef, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
+import { useModalScrollLock } from '@/lib/modalScrollLock';
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const emptySubscribe = () => () => {};
 
 export function ModalSheet({
   isOpen,
@@ -33,6 +37,13 @@ export function ModalSheet({
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const onCloseRef = useRef(onClose);
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  useModalScrollLock(isOpen);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -104,7 +115,9 @@ export function ModalSheet({
     };
   }, [isOpen]);
 
-  return (
+  if (!isClient) return null;
+
+  return createPortal(
     <AnimatePresence>
       {isOpen && (
         <motion.div
@@ -112,7 +125,7 @@ export function ModalSheet({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 z-[60] bg-[var(--bg-overlay)] backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4"
+          className="fixed inset-0 z-[60] bg-[var(--bg-overlay)] backdrop-blur-sm overscroll-none touch-none flex items-end sm:items-center justify-center p-2 sm:p-4"
         >
           <motion.div
             ref={dialogRef}
@@ -125,7 +138,7 @@ export function ModalSheet({
             exit={{ y: 36, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 360, damping: 30 }}
             onClick={(e) => e.stopPropagation()}
-            className={`w-full ${maxWidthClass} max-h-[88dvh] rounded-2xl ${surfaceClass} border border-line-strong flex flex-col overflow-hidden focus:outline-none`}
+            className={`w-full ${maxWidthClass} max-h-[88dvh] rounded-2xl ${surfaceClass} border border-line-strong flex flex-col overflow-hidden touch-auto focus:outline-none`}
           >
             <div className="px-4 py-2.5 border-b border-line bg-surface flex items-center justify-between gap-2 shrink-0">
               <div className="min-w-0">
@@ -149,10 +162,16 @@ export function ModalSheet({
               </button>
             </div>
 
-            <div className={bodyClassName}>{children}</div>
+            <div
+              style={{ WebkitOverflowScrolling: 'touch' }}
+              className={`min-h-0 overscroll-y-contain touch-pan-y ${bodyClassName}`}
+            >
+              {children}
+            </div>
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

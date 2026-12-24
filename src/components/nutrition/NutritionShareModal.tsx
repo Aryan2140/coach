@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Check,
@@ -13,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAppData } from '@/components/providers/AppDataProvider';
+import { useModalScrollLock } from '@/lib/modalScrollLock';
 import { importNutritionPayload } from '@/lib/nutritionMutations';
 import {
   NUTRITION_AI_PROMPT,
@@ -45,6 +47,8 @@ export function NutritionShareModal({
     upsertFoodItem,
     upsertMeal,
   } = useAppData();
+
+  useModalScrollLock(isOpen);
 
   const [tabOverride, setTabOverride] = useState<ShareTab | null>(null);
   const [exportScope, setExportScope] = useState<'all' | 'single'>(
@@ -143,14 +147,16 @@ export function NutritionShareModal({
     onClose();
   };
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <AnimatePresence>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={handleClose}
-        className="fixed inset-0 z-[60] bg-[var(--bg-overlay)] backdrop-blur-sm flex items-end sm:items-center justify-center p-2 sm:p-4"
+        className="fixed inset-0 z-[60] bg-[var(--bg-overlay)] backdrop-blur-sm overscroll-none touch-none flex items-end sm:items-center justify-center p-2 sm:p-4"
       >
         <motion.div
           initial={{ y: 32, opacity: 0 }}
@@ -158,7 +164,7 @@ export function NutritionShareModal({
           exit={{ y: 32, opacity: 0 }}
           transition={{ type: 'spring', stiffness: 360, damping: 30 }}
           onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-lg max-h-[88dvh] rounded-2xl bg-surface border border-line-strong flex flex-col overflow-hidden"
+          className="w-full max-w-lg max-h-[88dvh] rounded-2xl bg-surface border border-line-strong flex flex-col overflow-hidden touch-auto"
         >
           <div className="px-4 py-2.5 border-b border-line flex items-center justify-between gap-2 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
@@ -203,7 +209,10 @@ export function NutritionShareModal({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          <div
+            style={{ WebkitOverflowScrolling: 'touch' }}
+            className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain touch-pan-y p-4 space-y-3"
+          >
             {activeTab === 'export' && (
               <div className="space-y-3">
                 {singleMealId && (
@@ -451,6 +460,7 @@ export function NutritionShareModal({
           </div>
         </motion.div>
       </motion.div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

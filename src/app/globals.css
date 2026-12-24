@@ -898,6 +898,12 @@ body {
   -webkit-touch-callout: none;
 }
 
+html[data-modal-open="true"] [data-app-scroll-container="true"] {
+  overflow: hidden !important;
+  touch-action: none !important;
+  overscroll-behavior: none !important;
+}
+
 input,
 textarea,
 [contenteditable="true"],
