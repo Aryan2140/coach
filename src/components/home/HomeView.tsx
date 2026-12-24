@@ -31,6 +31,7 @@ import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { useQuickActions } from '@/components/providers/QuickActionProvider';
 import { SplitShareModal } from '@/components/settings/SplitShareModal';
 import { AppShell } from '@/components/shell/AppShell';
+import { SwitchSplitModal } from '@/components/workout/SwitchSplitModal';
 import {
   aggregateDailyNutrition,
   computeRemainingMacros,
@@ -101,6 +102,7 @@ export function HomeView() {
   const { undoState, showUndo, clearUndo } = useUndoToast(4000);
 
   const [shareMode, setShareMode] = useState<'import' | null>(null);
+  const [switchSplitOpen, setSwitchSplitOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [phaseQuickOpen, setPhaseQuickOpen] = useState(false);
   const [phaseSetupOpen, setPhaseSetupOpen] = useState(false);
@@ -455,10 +457,8 @@ export function HomeView() {
             isDeloadActive={isActiveDeloadPhase(activePhase, phaseTodayIso)}
             activeExerciseCount={activeSplitExercises.length}
             sessionMode={sessionMode}
-            onSelectSplitAndOpen={(splitId) => {
-              setActiveSplitOverrideId(splitId);
-            }}
             onSetSessionMode={setSessionMode}
+            onOpenSwitchSplit={() => setSwitchSplitOpen(true)}
             onOpenWorkout={() => handleOpenCoachWorkout(null)}
             onCreateSplit={openCreateSplit}
             onImportSplit={() => setShareMode('import')}
@@ -484,6 +484,20 @@ export function HomeView() {
       </div>
 
       <RemainingMacrosCard remaining={remaining} />
+
+      <SwitchSplitModal
+        isOpen={switchSplitOpen}
+        onClose={() => setSwitchSplitOpen(false)}
+        splits={splits}
+        splitExercises={splitExercises}
+        activeSplitId={selectedSplit?.id ?? null}
+        title={selectedSplit ? 'Change Split' : 'Start a Split'}
+        onSelectSplit={(splitId) => {
+          setActiveSplitOverrideId(splitId);
+        }}
+        onCreateSplit={openCreateSplit}
+        onImportSplit={() => setShareMode('import')}
+      />
 
       <SplitShareModal
         mode={shareMode}

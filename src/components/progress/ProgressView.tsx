@@ -11,6 +11,7 @@ import {
   Dumbbell,
   Flame,
   Gauge,
+  HeartPulse,
   Layers,
   Scale,
   Search,
@@ -71,7 +72,7 @@ const PROGRESS_SECTIONS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'training', label: 'Training', icon: Dumbbell },
-  { id: 'body', label: 'Body & Fuel', icon: Scale },
+  { id: 'body', label: 'Body & Fuel', icon: HeartPulse },
   { id: 'feedback', label: 'Feedback', icon: CoachAiIcon },
 ];
 

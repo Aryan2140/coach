@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { ArrowRight, Dumbbell, Plus, Upload } from 'lucide-react';
+import { ArrowLeftRight, ArrowRight, Dumbbell, Plus, Upload } from 'lucide-react';
 import { CoachAiIcon } from '@/components/ui/CoachAiIcon';
 import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
 import { accentColorVar } from '@/lib/accentColors';
@@ -14,8 +14,8 @@ export function TodaySplitWidget({
   dailyGoal,
   isDeloadActive = false,
   sessionMode,
-  onSelectSplitAndOpen,
   onSetSessionMode,
+  onOpenSwitchSplit,
   onOpenWorkout,
   onCreateSplit,
   onImportSplit,
@@ -26,8 +26,8 @@ export function TodaySplitWidget({
   isDeloadActive?: boolean;
   activeExerciseCount?: number;
   sessionMode: 'regular' | 'short';
-  onSelectSplitAndOpen: (splitId: string) => void;
   onSetSessionMode: (mode: 'regular' | 'short') => void;
+  onOpenSwitchSplit: () => void;
   onOpenWorkout: () => void;
   onCreateSplit: () => void;
   onImportSplit: () => void;
@@ -106,9 +106,20 @@ export function TodaySplitWidget({
       ) : selectedSplit ? (
         <>
           <div className="space-y-2.5">
-            <h2 className="text-[18px] font-semibold tracking-tight text-ink leading-tight truncate">
-              {selectedSplit.name}
-            </h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[18px] font-semibold tracking-tight text-ink leading-tight truncate min-w-0">
+                {selectedSplit.name}
+              </h2>
+              <button
+                type="button"
+                onClick={onOpenSwitchSplit}
+                aria-label="Change split"
+                className="h-7 px-2 rounded-lg text-[11px] font-medium text-muted hover:text-ink hover:bg-control inline-flex items-center gap-1 transition-colors shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <ArrowLeftRight className="w-3 h-3" aria-hidden="true" />
+                <span>Switch</span>
+              </button>
+            </div>
 
             <div
               data-testid="widget-priority-goal"
@@ -141,24 +152,15 @@ export function TodaySplitWidget({
             <span className="text-[16px] font-semibold text-ink">
               Rest day
             </span>
-            <select
-              aria-label="Start any split"
-              defaultValue=""
-              onChange={(e) => {
-                if (!e.target.value) return;
-                onSelectSplitAndOpen(e.target.value);
-              }}
-              className="h-9 px-3 rounded-xl bg-control border border-line text-[12.5px] font-medium text-ink hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            <button
+              type="button"
+              onClick={onOpenSwitchSplit}
+              aria-label="Choose a split"
+              className="h-7 px-2 rounded-lg text-[11px] font-medium text-muted hover:text-ink hover:bg-control inline-flex items-center gap-1 transition-colors shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <option value="" disabled>
-                Start split…
-              </option>
-              {splits.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+              <ArrowLeftRight className="w-3 h-3" aria-hidden="true" />
+              <span>Start split</span>
+            </button>
           </div>
 
           <div

@@ -7,7 +7,7 @@ import {
   ChevronUp,
   Flame,
   Plus,
-  Scale,
+  Weight,
   Trash2,
 } from 'lucide-react';
 import {
@@ -255,7 +255,7 @@ export function BodyweightTdeeCard({
         className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-control/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
       >
         <div className="flex items-center gap-2 min-w-0">
-          <Scale className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+          <Weight className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
           <h2 className="text-[14px] font-semibold text-ink truncate">
             Bodyweight &amp; Adaptive TDEE
           </h2>

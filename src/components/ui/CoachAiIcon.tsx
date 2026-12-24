@@ -18,15 +18,14 @@ export function CoachAiIcon({
       {...props}
     >
       {/* Top stopwatch crown & stem */}
-      <rect x="9.6" y="2.2" width="4.8" height="2.6" rx="1" />
-      <path d="M12 4.8V6.2" />
+      <rect x="9.4" y="2.1" width="5.2" height="2.7" rx="1" />
+      <path d="M12 4.8V6.4" />
       {/* Side angled pusher button */}
-      <path d="M17.4 7.7L18.9 6.2C19.3 5.8 19.9 5.8 20.3 6.2L20.8 6.7C21.2 7.1 21.2 7.7 20.8 8.1L19.3 9.6" />
-      {/* Outer & inner stopwatch rings */}
-      <circle cx="12" cy="14" r="7.8" />
-      <circle cx="12" cy="14" r="5.6" />
+      <path d="M17.4 8.3L18.8 6.9C19.2 6.5 19.8 6.5 20.2 6.9L20.7 7.4C21.1 7.8 21.1 8.4 20.7 8.8L19.3 10.2" />
+      {/* Single outer stopwatch ring */}
+      <circle cx="12" cy="14.2" r="7.8" />
       {/* Centered 4-point star */}
-      <path d="M12 10.6C12.35 12.65 13.35 13.65 15.4 14C13.35 14.35 12.35 15.35 12 17.4C11.65 15.35 10.65 14.35 8.6 14C10.65 13.65 11.65 12.65 12 10.6Z" />
+      <path d="M12 9.4C12.5 12.2 13.8 13.5 16.6 14.2C13.8 14.9 12.5 16.2 12 19C11.5 16.2 10.2 14.9 7.4 14.2C10.2 13.5 11.5 12.2 12 9.4Z" />
     </svg>
   );
 }

@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, Dumbbell, Layers, Plus, Settings, Share2 } from 'lucide-react';
+import { Dumbbell, Plus, Settings, Share2 } from 'lucide-react';
 import { AppShell } from '@/components/shell/AppShell';
 import { FeatureTipBanner } from '@/components/ui/FeatureTipBanner';
 import { ModalSheet } from '@/components/ui/ModalSheet';
@@ -11,7 +11,6 @@ import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
 import { useAppData, useWorkoutSession } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { useQuickActions } from '@/components/providers/QuickActionProvider';
-import { accentColorVar } from '@/lib/accentColors';
 import { isCardioFinisherActive } from '@/lib/cardio';
 import { selectBestInRangePreFill } from '@/lib/progressionQueries';
 import {
@@ -39,6 +38,7 @@ import { ExerciseSwitcherDrawer } from '@/components/workout/ExerciseSwitcherDra
 import { LoggedSetsDrawer, type LoggedExerciseGroup } from '@/components/workout/LoggedSetsDrawer';
 import { OfflineSyncBanner } from '@/components/workout/OfflineSyncBanner';
 import { SplitBuilderModal } from '@/components/workout/SplitBuilderModal';
+import { SwitchSplitModal } from '@/components/workout/SwitchSplitModal';
 import { WorkoutSessionComplete } from '@/components/workout/WorkoutSessionComplete';
 import { WorkoutSlideControls } from '@/components/workout/WorkoutSlideControls';
 import { SplitShareModal } from '@/components/settings/SplitShareModal';
@@ -1412,102 +1412,30 @@ export function WorkoutView() {
         onDeleteSets={handleDeleteSetsById}
       />
 
-      <ModalSheet
+      <SwitchSplitModal
         isOpen={splitSwitcherOpen}
         onClose={() => setSplitSwitcherOpen(false)}
-        title="Switch Split"
-        icon={<Layers className="w-4 h-4 text-accent shrink-0" />}
-        closeLabel="Close switch split"
-        bodyClassName="flex-1 overflow-y-auto p-4 space-y-2.5"
-      >
-        {splits.length === 0 ? (
-          <p className="text-[13px] text-muted text-center py-4">
-            No splits created yet.
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {splits.map((sp) => {
-              const isActive = activeSplit?.id === sp.id;
-              const exCount = splitExercises.filter(
-                (se) => se.split_id === sp.id && se.is_active
-              ).length;
-              return (
-                <button
-                  key={sp.id}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => {
-                    if (sp.id === activeSplit?.id) {
-                      setSwitchedExerciseId(null);
-                    } else {
-                      setManualSessionReset(false);
-                      setActiveWorkoutLogId(null);
-                      setLoggedSlots({});
-                      setSlotOverrides({});
-                      setActiveSplitOverrideId(sp.id);
-                      resetCursor();
-                    }
-                    setSplitSwitcherOpen(false);
-                  }}
-                  className={`w-full min-h-12 rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left transition-colors ${
-                    isActive
-                      ? 'bg-accent-tint border-accent/45'
-                      : 'bg-elevated border-line hover:border-line-strong'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      aria-hidden="true"
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: accentColorVar(sp.accent_color) }}
-                    />
-                    <span className="min-w-0">
-                      <span className="block text-[14px] font-semibold text-ink truncate">
-                        {sp.name}
-                      </span>
-                      <span className="block text-[11px] text-muted tabular-nums">
-                        {exCount} {exCount === 1 ? 'exercise' : 'exercises'}
-                      </span>
-                    </span>
-                  </span>
-                  {isActive && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent shrink-0">
-                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Active</span>
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <div className="grid grid-cols-2 gap-2 pt-2 border-t border-line">
-          <button
-            type="button"
-            onClick={() => {
-              setSplitSwitcherOpen(false);
-              setEditingSplit(null);
-              setBuilderOpen(true);
-            }}
-            className="h-11 rounded-xl bg-elevated border border-line-strong text-[12px] font-medium text-ink inline-flex items-center justify-center gap-1.5 hover:border-accent/45 transition-colors"
-          >
-            <Plus className="w-4 h-4 text-accent" />
-            <span>New Split</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSplitSwitcherOpen(false);
-              setShareMode('import');
-            }}
-            className="h-11 rounded-xl bg-elevated border border-line-strong text-[12px] font-medium text-accent inline-flex items-center justify-center gap-1.5 hover:border-accent/45 transition-colors"
-          >
-            <Share2 className="w-4 h-4" />
-            <span>Import JSON</span>
-          </button>
-        </div>
-      </ModalSheet>
+        splits={splits}
+        splitExercises={splitExercises}
+        activeSplitId={activeSplit?.id ?? null}
+        onSelectSplit={(splitId) => {
+          if (splitId === activeSplit?.id) {
+            setSwitchedExerciseId(null);
+          } else {
+            setManualSessionReset(false);
+            setActiveWorkoutLogId(null);
+            setLoggedSlots({});
+            setSlotOverrides({});
+            setActiveSplitOverrideId(splitId);
+            resetCursor();
+          }
+        }}
+        onCreateSplit={() => {
+          setEditingSplit(null);
+          setBuilderOpen(true);
+        }}
+        onImportSplit={() => setShareMode('import')}
+      />
 
       <ExerciseSwitcherDrawer
         isOpen={switchSheetOpen}

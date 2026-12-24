@@ -157,11 +157,11 @@ function AnimatedCardioIcon({
       transition={
         beating
           ? {
-              duration: 0.55,
+              duration: 0.78,
               times: [0, 0.25, 0.5, 0.78, 1],
               ease: 'easeInOut',
             }
-          : { duration: 0.18 }
+          : { duration: 0.22 }
       }
     >
       {/* Subtle Heart Outline */}
@@ -194,11 +194,11 @@ function AnimatedCardioIcon({
         transition={
           beating
             ? {
-                duration: 0.72,
+                duration: 1.0,
                 times: [0, 0.46, 0.47, 1],
                 ease: 'easeInOut',
               }
-            : { duration: 0.18 }
+            : { duration: 0.22 }
         }
       />
     </motion.svg>
@@ -234,7 +234,7 @@ function AnimatedProgressIcon({
             ? { pathLength: 1 }
             : { pathLength: active ? [0, 1] : 1 }
         }
-        transition={{ duration: 0.45, ease: 'easeOut' }}
+        transition={{ duration: 0.68, ease: 'easeOut' }}
       />
       <motion.circle
         cx="19.5"
@@ -247,7 +247,7 @@ function AnimatedProgressIcon({
             ? { scale: active ? 1 : 0 }
             : { scale: active ? [0, 1.35, 1] : 0 }
         }
-        transition={{ duration: 0.35, delay: active ? 0.28 : 0, ease: 'easeOut' }}
+        transition={{ duration: 0.5, delay: active ? 0.42 : 0, ease: 'easeOut' }}
       />
     </svg>
   );
@@ -274,7 +274,7 @@ function BarbellIcon({
               scale: active ? [0.94, 1.07, 0.99, 1] : 1,
             }
       }
-      transition={{ duration: 0.52, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.78, ease: [0.22, 1, 0.36, 1] }}
     >
       {/* Centre Handle Shaft */}
       <rect
@@ -296,13 +296,13 @@ function BarbellIcon({
         fill="currentColor"
         initial={false}
         animate={reducedMotion ? undefined : { x: active ? [-1.8, 0.35, 0] : 0 }}
-        transition={{ duration: 0.42, ease: 'easeOut' }}
+        transition={{ duration: 0.62, ease: 'easeOut' }}
       />
       {/* Left Outer Plates (slightly staggered clack) */}
       <motion.g
         initial={false}
         animate={reducedMotion ? undefined : { x: active ? [-2.7, 0.25, 0] : 0 }}
-        transition={{ duration: 0.46, delay: active ? 0.05 : 0, ease: 'easeOut' }}
+        transition={{ duration: 0.68, delay: active ? 0.08 : 0, ease: 'easeOut' }}
       >
         <rect
           x="2.3"
@@ -332,13 +332,13 @@ function BarbellIcon({
         fill="currentColor"
         initial={false}
         animate={reducedMotion ? undefined : { x: active ? [1.8, -0.35, 0] : 0 }}
-        transition={{ duration: 0.42, ease: 'easeOut' }}
+        transition={{ duration: 0.62, ease: 'easeOut' }}
       />
       {/* Right Outer Plates (slightly staggered clack) */}
       <motion.g
         initial={false}
         animate={reducedMotion ? undefined : { x: active ? [2.7, -0.25, 0] : 0 }}
-        transition={{ duration: 0.46, delay: active ? 0.05 : 0, ease: 'easeOut' }}
+        transition={{ duration: 0.68, delay: active ? 0.08 : 0, ease: 'easeOut' }}
       >
         <rect
           x="19.4"
