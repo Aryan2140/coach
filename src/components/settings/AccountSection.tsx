@@ -28,27 +28,34 @@ export function AccountSection() {
   const { userId } = useAppData();
   const { setLoggedSlots, setSlotOverrides, resetCursor } = useWorkoutSession();
 
-  const [displayName, setDisplayName] = useState(
-    profile?.display_name ?? profile?.username ?? ''
-  );
+  const resolvedProfileName = profile?.display_name ?? profile?.username ?? '';
+  const [displayNameDraft, setDisplayNameDraft] = useState<string | null>(null);
+  const displayName = displayNameDraft ?? resolvedProfileName;
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileSaved, setProfileSaved] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [aiQuota, setAiQuota] = useState<AiQuotaState | null>(null);
   const [loadingQuota, setLoadingQuota] = useState(true);
+  const [quotaError, setQuotaError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     const loadQuota = async () => {
       try {
         const res = await fetch('/api/ai/quota', { cache: 'no-store' });
-        if (!res.ok) return;
+        if (!res.ok) {
+          if (!cancelled) setQuotaError(true);
+          return;
+        }
         const data = (await res.json()) as AiQuotaState;
         if (!cancelled && typeof data.remaining === 'number') {
           setAiQuota(data);
+          setQuotaError(false);
+        } else if (!cancelled) {
+          setQuotaError(true);
         }
       } catch {
-        // non-fatal
+        if (!cancelled) setQuotaError(true);
       } finally {
         if (!cancelled) setLoadingQuota(false);
       }
@@ -61,12 +68,16 @@ export function AccountSection() {
 
   const handleSaveDisplayName = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!profile?.id) return;
+    const trimmed = displayName.trim();
+    if (!profile?.id || !trimmed) return;
     setSavingProfile(true);
     setProfileSaved(false);
     try {
-      const ok = await updateDisplayName(displayName);
-      if (ok) setProfileSaved(true);
+      const ok = await updateDisplayName(trimmed);
+      if (ok) {
+        setDisplayNameDraft(null);
+        setProfileSaved(true);
+      }
     } finally {
       setSavingProfile(false);
     }
@@ -90,9 +101,13 @@ export function AccountSection() {
   const quotaPct =
     quotaRemaining !== null
       ? Math.max(0, Math.min(100, Math.round((quotaRemaining / quotaLimit) * 100)))
-      : 100;
+      : 0;
   const isLowQuota =
     quotaRemaining !== null && quotaRemaining <= GEMINI_LOW_QUOTA_WARNING_THRESHOLD;
+  const canSaveDisplayName =
+    Boolean(profile?.id) &&
+    displayName.trim().length > 0 &&
+    displayName.trim() !== resolvedProfileName.trim();
 
   return (
     <section className="rounded-2xl bg-surface border border-line p-4 space-y-4">
@@ -120,13 +135,16 @@ export function AccountSection() {
               id="account-display-name"
               type="text"
               value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
+              onChange={(e) => {
+                setDisplayNameDraft(e.target.value);
+                setProfileSaved(false);
+              }}
               className="flex-1 min-h-12 bg-transparent text-[14px] text-ink focus:outline-none"
             />
             <button
               type="submit"
-              disabled={savingProfile}
-              className="px-4 h-12 rounded-xl bg-surface border border-line-strong text-[13px] font-medium text-ink"
+              disabled={savingProfile || !canSaveDisplayName}
+              className="px-4 h-12 rounded-xl bg-surface border border-line-strong text-[13px] font-medium text-ink disabled:opacity-50"
             >
               {savingProfile ? 'Saving…' : profileSaved ? 'Saved' : 'Update'}
             </button>
@@ -146,14 +164,18 @@ export function AccountSection() {
           </div>
           <span
             className={`text-[12.5px] font-semibold ${
-              isLowQuota ? 'text-danger' : 'text-accent'
+              quotaError
+                ? 'text-muted'
+                : isLowQuota
+                ? 'text-danger'
+                : 'text-accent'
             }`}
           >
             {loadingQuota
               ? 'Loading...'
               : quotaRemaining !== null
               ? `${quotaRemaining} / ${quotaLimit}`
-              : `${quotaLimit} / ${quotaLimit}`}
+              : `-- / ${quotaLimit}`}
           </span>
         </div>
 
@@ -167,7 +189,11 @@ export function AccountSection() {
         </div>
 
         <div className="flex items-center justify-between gap-2 text-[11px] text-muted">
-          <span>Shared across Coach AI, macro estimates, and split plans</span>
+          <span>
+            {quotaError
+              ? 'Quota unavailable right now'
+              : 'Shared across Coach AI, macro estimates, and split plans'}
+          </span>
           {aiQuota?.resetAt && (
             <span className="shrink-0 font-medium text-ink/80">
               Resets {formatQuotaResetLocalTime(aiQuota.resetAt)}

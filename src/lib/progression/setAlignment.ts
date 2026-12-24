@@ -1,6 +1,5 @@
 import type {
   AlignedSetSlot,
-  ExerciseProgressionConfig,
   ExerciseSessionHistory,
   LoggedSetInput,
 } from "./types";

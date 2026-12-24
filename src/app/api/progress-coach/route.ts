@@ -4,6 +4,7 @@ import {
   buildGeminiRateLimitHeaders,
   consumeGeminiDailyQuota,
   GEMINI_DAILY_LIMIT,
+  getGeminiDailyQuotaStatus,
 } from '@/lib/geminiRateLimit';
 import {
   FALLBACK_GEMINI_MODEL,
@@ -144,18 +145,21 @@ export async function POST(request: Request) {
       );
     }
 
-    const quota = await consumeGeminiDailyQuota(auth.supabase, GEMINI_DAILY_LIMIT);
-    const rateHeaders = buildGeminiRateLimitHeaders(quota);
-
-    if (!quota.allowed) {
+    const preCheck = await getGeminiDailyQuotaStatus(
+      auth.supabase,
+      auth.user.id,
+      GEMINI_DAILY_LIMIT
+    );
+    if (!preCheck.allowed) {
+      const rateHeaders = buildGeminiRateLimitHeaders(preCheck);
       return NextResponse.json(
         {
-          error: `Daily AI request limit reached (${quota.limit}/${quota.limit}). Resets at midnight UTC.`,
+          error: `Daily AI request limit reached (${preCheck.limit}/${preCheck.limit}). Resets at midnight UTC.`,
           quota: {
-            used: quota.used,
-            limit: quota.limit,
-            remaining: quota.remaining,
-            resetAt: quota.resetAt,
+            used: preCheck.used,
+            limit: preCheck.limit,
+            remaining: preCheck.remaining,
+            resetAt: preCheck.resetAt,
           },
         },
         {
@@ -166,6 +170,9 @@ export async function POST(request: Request) {
     }
 
     const result = await queryGeminiCoach(question, contextSummary, apiKey);
+
+    const quota = await consumeGeminiDailyQuota(auth.supabase, GEMINI_DAILY_LIMIT);
+    const rateHeaders = buildGeminiRateLimitHeaders(quota);
 
     return NextResponse.json(
       {

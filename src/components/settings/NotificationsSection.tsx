@@ -579,7 +579,7 @@ export function NotificationsSection() {
               <span className="text-[12px] text-ink">Mute during quiet hours</span>
               <ToggleSwitch
                 checked={prefs.rest_timer_respect_quiet_hours}
-                label="Mute rest timer during quiet hours"
+                label="Mute rest and cardio timers during quiet hours"
                 onChange={(next) =>
                   updatePrefs({ rest_timer_respect_quiet_hours: next }, true)
                 }

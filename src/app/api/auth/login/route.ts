@@ -5,10 +5,10 @@ import {
   validatePassword,
   validateUsername,
 } from '@/lib/auth-helpers';
+import { NO_STORE_HEADERS } from '@/lib/apiHelpers';
 import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
 
 const GENERIC_AUTH_ERROR = 'Invalid username or password.';
-import { NO_STORE_HEADERS } from '@/lib/apiHelpers';
 
 export async function POST(request: Request) {
   try {

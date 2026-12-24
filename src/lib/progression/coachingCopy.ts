@@ -7,7 +7,6 @@ import type {
   ExerciseSessionHistory,
   LoggedSetInput,
   NextSessionTarget,
-  SetProgressionTarget,
   SplitProgressionEvaluation,
 } from "./types";
 import { calculateNextSessionTarget } from "./exerciseTarget";

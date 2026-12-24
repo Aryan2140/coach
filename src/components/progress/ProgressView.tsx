@@ -2041,6 +2041,33 @@ export function ProgressView() {
         <div
           role="tablist"
           aria-label="Progress sections"
+          onKeyDown={(e) => {
+            if (
+              e.key !== 'ArrowRight' &&
+              e.key !== 'ArrowLeft' &&
+              e.key !== 'Home' &&
+              e.key !== 'End'
+            ) {
+              return;
+            }
+            e.preventDefault();
+            const ids = PROGRESS_SECTIONS.map((s) => s.id);
+            const idx = ids.indexOf(activeSection);
+            const nextIdx =
+              e.key === 'Home'
+                ? 0
+                : e.key === 'End'
+                ? ids.length - 1
+                : e.key === 'ArrowRight'
+                ? (idx + 1) % ids.length
+                : (idx - 1 + ids.length) % ids.length;
+            const nextId = ids[nextIdx];
+            setActiveSection(nextId);
+            const tabEl = e.currentTarget.querySelector<HTMLButtonElement>(
+              `#progress-tab-${nextId}`
+            );
+            tabEl?.focus();
+          }}
           className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-surface border border-line"
         >
           {PROGRESS_SECTIONS.map((sec) => {
@@ -2049,9 +2076,12 @@ export function ProgressView() {
             return (
               <button
                 key={sec.id}
+                id={`progress-tab-${sec.id}`}
                 type="button"
                 role="tab"
                 aria-selected={active}
+                aria-controls={`progress-panel-${sec.id}`}
+                tabIndex={active ? 0 : -1}
                 onClick={() => setActiveSection(sec.id)}
                 className={`h-10 px-2 rounded-xl text-[12px] inline-flex items-center justify-center gap-1.5 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   active
@@ -2066,6 +2096,12 @@ export function ProgressView() {
           })}
         </div>
 
+        <div
+          id={`progress-panel-${activeSection}`}
+          role="tabpanel"
+          aria-labelledby={`progress-tab-${activeSection}`}
+          className="space-y-3"
+        >
         {activeSection === 'feedback' ? (
           <ProgressFeedbackTab
             report={weeklyFeedbackReport}
@@ -2080,6 +2116,32 @@ export function ProgressView() {
             <div
               role="tablist"
               aria-label="Progress timeframe"
+              onKeyDown={(e) => {
+                if (
+                  e.key !== 'ArrowRight' &&
+                  e.key !== 'ArrowLeft' &&
+                  e.key !== 'Home' &&
+                  e.key !== 'End'
+                ) {
+                  return;
+                }
+                e.preventDefault();
+                const idx = TIMEFRAMES.indexOf(timeframe);
+                const nextIdx =
+                  e.key === 'Home'
+                    ? 0
+                    : e.key === 'End'
+                    ? TIMEFRAMES.length - 1
+                    : e.key === 'ArrowRight'
+                    ? (idx + 1) % TIMEFRAMES.length
+                    : (idx - 1 + TIMEFRAMES.length) % TIMEFRAMES.length;
+                const nextTf = TIMEFRAMES[nextIdx];
+                setTimeframe(nextTf);
+                const tabEl = e.currentTarget.querySelector<HTMLButtonElement>(
+                  `#progress-tf-${nextTf}`
+                );
+                tabEl?.focus();
+              }}
               className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-control border border-line"
             >
               {TIMEFRAMES.map((tf) => {
@@ -2087,9 +2149,12 @@ export function ProgressView() {
                 return (
                   <button
                     key={tf}
+                    id={`progress-tf-${tf}`}
                     type="button"
                     role="tab"
                     aria-selected={active}
+                    aria-controls={`progress-panel-${activeSection}`}
+                    tabIndex={active ? 0 : -1}
                     onClick={() => setTimeframe(tf)}
                     className={`h-9 rounded-[10px] text-[12px] tabular-nums transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                       active
@@ -2120,6 +2185,7 @@ export function ProgressView() {
             )}
           </>
         )}
+        </div>
       </div>
 
       <ExerciseLibraryModal

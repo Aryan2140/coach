@@ -8,7 +8,7 @@ import {
   useAppData,
   useWorkoutSession,
 } from '@/components/providers/AppDataProvider';
-import { readCardioTimerState } from '@/lib/cardio';
+import { CARDIO_TIMER_EVENT, readCardioTimerState } from '@/lib/cardio';
 
 type NavTabKind = 'home' | 'nutrition' | 'cardio' | 'progress';
 
@@ -375,8 +375,12 @@ export function BottomNav() {
       setCardioRunning(Boolean(state?.running));
     };
     sync();
-    const id = window.setInterval(sync, 1500);
-    return () => window.clearInterval(id);
+    window.addEventListener(CARDIO_TIMER_EVENT, sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener(CARDIO_TIMER_EVENT, sync);
+      window.removeEventListener('storage', sync);
+    };
   }, [userId, pathname]);
 
   const isActive = (href: string) => {

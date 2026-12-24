@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { NO_STORE_HEADERS } from '@/lib/apiHelpers';
 import { normalizeNotificationPreferences } from '@/lib/notifications';
 import {
   DEFAULT_DISPATCH_WINDOW_MINUTES,
@@ -31,8 +32,6 @@ import type {
 } from '@/types/database';
 
 export const maxDuration = 60;
-
-import { NO_STORE_HEADERS } from '@/lib/apiHelpers';
 
 function verifyCronSecret(request: Request): boolean {
   const expected = process.env.CRON_SECRET?.trim();

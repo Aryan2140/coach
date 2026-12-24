@@ -9,12 +9,16 @@ import type { PushPlatform } from '@/types/database';
 const VALID_PLATFORMS = new Set<PushPlatform>(['ios_pwa', 'android', 'desktop', 'web']);
 
 async function loadActiveDevices(supabase: SupabaseClient, userId: string) {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('push_subscriptions')
     .select('id, endpoint, platform, device_label, last_success_at, created_at')
     .eq('user_id', userId)
     .eq('is_active', true)
     .order('created_at', { ascending: false });
+  if (error) {
+    console.error('[notifications/subscribe] loadActiveDevices failed:', error.message);
+    return { devices: [], activeDeviceCount: null as number | null };
+  }
   const devices = data ?? [];
   return { devices, activeDeviceCount: devices.length };
 }
@@ -75,7 +79,11 @@ export async function POST(request: Request) {
     const { devices, activeDeviceCount } = await loadActiveDevices(supabase, user.id);
 
     return jsonNoStore(
-      { ok: true, subscription: data, activeDeviceCount, devices },
+      {
+        ok: true,
+        subscription: data,
+        ...(activeDeviceCount !== null ? { activeDeviceCount, devices } : {}),
+      },
       { status: 200 }
     );
   } catch (err) {
@@ -119,16 +127,28 @@ export async function DELETE(request: Request) {
 
     // Also prune any leftover inactive rows when cleaning up other/all devices
     if (validated.mode === 'others') {
-      await supabase
+      const { error: cleanupError } = await supabase
         .from('push_subscriptions')
         .delete()
         .eq('user_id', user.id)
         .eq('is_active', false);
+      if (cleanupError) {
+        console.error(
+          '[notifications/subscribe DELETE] inactive cleanup failed:',
+          cleanupError.message
+        );
+      }
     }
 
     const { devices, activeDeviceCount } = await loadActiveDevices(supabase, user.id);
 
-    return jsonNoStore({ ok: true, activeDeviceCount, devices }, { status: 200 });
+    return jsonNoStore(
+      {
+        ok: true,
+        ...(activeDeviceCount !== null ? { activeDeviceCount, devices } : {}),
+      },
+      { status: 200 }
+    );
   } catch (err) {
     console.error('[notifications/subscribe DELETE]', err);
     return jsonNoStore({ error: 'Failed to remove push subscription.' }, { status: 500 });

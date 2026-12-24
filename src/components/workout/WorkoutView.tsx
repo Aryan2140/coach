@@ -1294,8 +1294,11 @@ export function WorkoutView() {
           }}
         />
       ) : (
-        <div className="h-full flex flex-col justify-between gap-2 overflow-hidden">
-          <FeatureTipBanner tipId="workout" />
+        <div className="relative h-full flex flex-col justify-between gap-2 overflow-hidden">
+          <FeatureTipBanner
+            tipId="workout"
+            className="absolute inset-x-0 top-1 z-30 bg-surface/95 backdrop-blur-md shadow-lg"
+          />
           <OfflineSyncBanner
             deleteToast={deleteToast}
             pendingWorkoutSyncCount={pendingWorkoutSyncCount}

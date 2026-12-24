@@ -32,7 +32,11 @@ async function handleLookup(rawBarcode: string) {
         .eq('barcode', code)
         .maybeSingle();
 
-      if (error || !data) return null;
+      if (error) {
+        console.error('[barcode-lookup] readCache failed:', error.message);
+        return null;
+      }
+      if (!data) return null;
       return {
         barcode: String(data.barcode),
         product_name: String(data.product_name),
@@ -52,7 +56,7 @@ async function handleLookup(rawBarcode: string) {
       } satisfies BarcodeProductNutrition;
     },
     writeCache: async (product) => {
-      await db.from('barcode_products_cache').upsert(
+      const { error } = await db.from('barcode_products_cache').upsert(
         {
           barcode: product.barcode,
           product_name: product.product_name,
@@ -70,6 +74,9 @@ async function handleLookup(rawBarcode: string) {
         },
         { onConflict: 'barcode' }
       );
+      if (error) {
+        console.error('[barcode-lookup] writeCache failed:', error.message);
+      }
     },
     userAgent: process.env.OPEN_FOOD_FACTS_USER_AGENT || DEFAULT_OFF_USER_AGENT,
     usdaApiKey: process.env.USDA_FDC_API_KEY,

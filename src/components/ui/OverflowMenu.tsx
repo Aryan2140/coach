@@ -86,16 +86,55 @@ export function OverflowMenu({
   useEffect(() => {
     if (!open) return;
 
+    const rafId = window.requestAnimationFrame(() => {
+      const firstItem = menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]');
+      firstItem?.focus();
+    });
+
     const handlePointerDown = (e: PointerEvent) => {
       const target = e.target as Node;
       const inTrigger = containerRef.current?.contains(target);
       const inMenu = menuRef.current?.contains(target);
       if (!inTrigger && !inMenu) {
         setOpen(false);
+        buttonRef.current?.focus();
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setOpen(false);
+        buttonRef.current?.focus();
+        return;
+      }
+
+      if (
+        e.key === 'ArrowDown' ||
+        e.key === 'ArrowUp' ||
+        e.key === 'Home' ||
+        e.key === 'End'
+      ) {
+        const menuItems = Array.from(
+          menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []
+        );
+        if (menuItems.length === 0) return;
+        e.preventDefault();
+        const currentIdx = menuItems.indexOf(
+          document.activeElement as HTMLButtonElement
+        );
+        let nextIdx = 0;
+        if (e.key === 'Home') {
+          nextIdx = 0;
+        } else if (e.key === 'End') {
+          nextIdx = menuItems.length - 1;
+        } else if (e.key === 'ArrowDown') {
+          nextIdx = currentIdx < 0 ? 0 : (currentIdx + 1) % menuItems.length;
+        } else {
+          nextIdx =
+            currentIdx <= 0 ? menuItems.length - 1 : currentIdx - 1;
+        }
+        menuItems[nextIdx]?.focus();
+      }
     };
     const handleReposition = () => {
       updatePosition();
@@ -106,6 +145,7 @@ export function OverflowMenu({
     window.addEventListener('scroll', handleReposition, true);
     window.addEventListener('resize', handleReposition);
     return () => {
+      window.cancelAnimationFrame(rafId);
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('scroll', handleReposition, true);
@@ -152,11 +192,12 @@ export function OverflowMenu({
                 key={item.id}
                 type="button"
                 role="menuitem"
+                tabIndex={-1}
                 onClick={() => {
                   setOpen(false);
                   item.onSelect();
                 }}
-                className={`w-full min-h-12 px-3 rounded-lg text-left text-[13px] font-medium flex items-center gap-2.5 hover:bg-elevated transition-colors ${
+                className={`w-full min-h-12 px-3 rounded-lg text-left text-[13px] font-medium flex items-center gap-2.5 hover:bg-elevated focus-visible:outline-none focus-visible:bg-elevated focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent transition-colors ${
                   item.tone === 'danger'
                     ? 'text-danger'
                     : item.tone === 'accent'

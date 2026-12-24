@@ -277,6 +277,8 @@ export function formatDurationClock(totalSeconds: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+export const CARDIO_TIMER_EVENT = 'coach:cardio-timer-changed';
+
 export function getCardioTimerStorageKey(userId: string): string {
   return `coach_cardio_timer_${userId}`;
 }
@@ -304,6 +306,7 @@ export function writeCardioTimerState(
       getCardioTimerStorageKey(userId),
       JSON.stringify(state)
     );
+    window.dispatchEvent(new Event(CARDIO_TIMER_EVENT));
   } catch {
     // Ignore storage quota errors
   }
@@ -313,6 +316,7 @@ export function clearCardioTimerState(userId: string): void {
   if (typeof window === 'undefined' || !userId) return;
   try {
     window.localStorage.removeItem(getCardioTimerStorageKey(userId));
+    window.dispatchEvent(new Event(CARDIO_TIMER_EVENT));
   } catch {
     // Ignore
   }

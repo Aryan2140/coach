@@ -1,4 +1,3 @@
-import { formatMassString } from "../units";
 import type {
   AlignedSetSlot,
   CalculateTargetOptions,
@@ -13,8 +12,6 @@ import {
   computeEpleyE1RM,
   countStandaloneConsecutiveStalls,
   daysSinceTimestamp,
-  didSessionImprove,
-  didSessionRegressSignificantly,
   didSetImprove,
   getWorkingSetsRaw,
   hasMixedWeightsAcrossSlots,

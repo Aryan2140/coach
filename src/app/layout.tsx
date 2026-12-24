@@ -1,17 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import {
-  Barlow_Condensed,
-  Chakra_Petch,
-  IBM_Plex_Mono,
-  Inter,
-  JetBrains_Mono,
-  Lora,
-  Newsreader,
-  Outfit,
-  Plus_Jakarta_Sans,
-  Space_Grotesk,
-  Syne,
-} from 'next/font/google';
+import { Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 
 const interSans = Inter({
@@ -26,70 +14,9 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
-const spaceGrotesk = Space_Grotesk({
-  variable: '--font-space-grotesk',
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-const barlowCondensed = Barlow_Condensed({
-  variable: '--font-barlow-condensed',
-  weight: ['600', '700'],
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-const newsreaderSerif = Newsreader({
-  variable: '--font-newsreader',
-  weight: ['500', '600', '700'],
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
-  variable: '--font-plex-mono',
-  weight: ['400', '500', '600'],
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  variable: '--font-plus-jakarta',
-  weight: ['400', '500', '600', '700'],
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-const loraSerif = Lora({
-  variable: '--font-lora',
-  weight: ['500', '600', '700'],
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-const chakraPetch = Chakra_Petch({
-  variable: '--font-chakra-petch',
-  weight: ['600', '700'],
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-const outfitSans = Outfit({
-  variable: '--font-outfit',
-  weight: ['500', '600', '700'],
-  subsets: ['latin'],
-  display: 'swap',
-});
-
-const syneDisplay = Syne({
-  variable: '--font-syne',
-  weight: ['600', '700', '800'],
-  subsets: ['latin'],
-  display: 'swap',
-});
-
 import { InstallPromptModal } from '@/components/pwa/InstallPromptModal';
 import { ServiceWorkerRegistrar } from '@/components/pwa/ServiceWorkerRegistrar';
+import { ThemeFontLoader } from '@/components/shell/ThemeFontLoader';
 
 const IOS_SPLASH_VIEWPORTS = [
   { slug: 'iphone-16-pro-max', width: 440, height: 956, ratio: 3 },
@@ -157,12 +84,13 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${interSans.variable} ${jetbrainsMono.variable} ${spaceGrotesk.variable} ${barlowCondensed.variable} ${newsreaderSerif.variable} ${ibmPlexMono.variable} ${plusJakartaSans.variable} ${loraSerif.variable} ${chakraPetch.variable} ${outfitSans.variable} ${syneDisplay.variable} h-full antialiased`}
+      className={`${interSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-[100dvh] bg-canvas text-ink selection:bg-accent/20 selection:text-accent">
+        <ThemeFontLoader />
         <ServiceWorkerRegistrar />
         <InstallPromptModal />
         {children}

@@ -688,6 +688,33 @@ export function NutritionView() {
             <div
               role="tablist"
               aria-label="Nutrition sections"
+              onKeyDown={(e) => {
+                if (
+                  e.key !== 'ArrowRight' &&
+                  e.key !== 'ArrowLeft' &&
+                  e.key !== 'Home' &&
+                  e.key !== 'End'
+                ) {
+                  return;
+                }
+                e.preventDefault();
+                const ids = ['today', 'meals', 'ingredients'] as const;
+                const idx = ids.indexOf(subTab);
+                const nextIdx =
+                  e.key === 'Home'
+                    ? 0
+                    : e.key === 'End'
+                    ? ids.length - 1
+                    : e.key === 'ArrowRight'
+                    ? (idx + 1) % ids.length
+                    : (idx - 1 + ids.length) % ids.length;
+                const nextId = ids[nextIdx];
+                setSubTab(nextId);
+                const tabEl = e.currentTarget.querySelector<HTMLButtonElement>(
+                  `#nutrition-tab-${nextId}`
+                );
+                tabEl?.focus();
+              }}
               className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-control border border-line"
             >
               {(
@@ -702,9 +729,12 @@ export function NutritionView() {
                 return (
                   <button
                     key={t.id}
+                    id={`nutrition-tab-${t.id}`}
                     type="button"
                     role="tab"
                     aria-selected={active}
+                    aria-controls={`nutrition-panel-${t.id}`}
+                    tabIndex={active ? 0 : -1}
                     onClick={() => setSubTab(t.id)}
                     className={`h-10 rounded-[10px] text-[12px] flex items-center justify-center gap-1.5 transition-colors touch-manipulation tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                       active
@@ -719,6 +749,11 @@ export function NutritionView() {
               })}
             </div>
 
+            <div
+              id={`nutrition-panel-${subTab}`}
+              role="tabpanel"
+              aria-labelledby={`nutrition-tab-${subTab}`}
+            >
             {subTab === 'today' && (
               <DailyMealExecution
                 scheduledMeals={scheduledMeals}
@@ -771,6 +806,7 @@ export function NutritionView() {
                 onOpenImport={() => setShareState({ open: true, tab: 'import' })}
               />
             )}
+            </div>
           </>
         ) : (
           <OverallMacroQuickLogger

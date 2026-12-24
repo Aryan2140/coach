@@ -176,6 +176,32 @@ export function SettingsView() {
         <div
           role="tablist"
           aria-label="Settings sections"
+          onKeyDown={(e) => {
+            if (
+              e.key !== 'ArrowRight' &&
+              e.key !== 'ArrowLeft' &&
+              e.key !== 'Home' &&
+              e.key !== 'End'
+            ) {
+              return;
+            }
+            e.preventDefault();
+            const idx = tabs.findIndex((t) => t.id === activeTab);
+            const nextIdx =
+              e.key === 'Home'
+                ? 0
+                : e.key === 'End'
+                ? tabs.length - 1
+                : e.key === 'ArrowRight'
+                ? (idx + 1) % tabs.length
+                : (idx - 1 + tabs.length) % tabs.length;
+            const nextId = tabs[nextIdx].id;
+            setActiveTab(nextId);
+            const tabEl = e.currentTarget.querySelector<HTMLButtonElement>(
+              `#settings-tab-${nextId}`
+            );
+            tabEl?.focus();
+          }}
           className="flex sm:grid sm:grid-cols-7 gap-1 p-1 rounded-2xl bg-surface border border-line overflow-x-auto no-scrollbar"
         >
           {tabs.map((tab) => {
@@ -184,11 +210,14 @@ export function SettingsView() {
             return (
               <button
                 key={tab.id}
+                id={`settings-tab-${tab.id}`}
                 type="button"
                 role="tab"
                 aria-selected={active}
+                aria-controls={`settings-panel-${tab.id}`}
+                tabIndex={active ? 0 : -1}
                 onClick={() => setActiveTab(tab.id)}
-                className={`min-h-12 min-w-[64px] sm:min-w-0 shrink-0 sm:shrink rounded-xl text-[11px] sm:text-[12px] font-medium flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-colors px-2 sm:px-1 ${
+                className={`min-h-12 min-w-[64px] sm:min-w-0 shrink-0 sm:shrink rounded-xl text-[11px] sm:text-[12px] font-medium flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-colors px-2 sm:px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   active
                     ? 'bg-elevated border border-line-strong text-accent font-semibold'
                     : 'text-muted hover:text-ink'
@@ -207,29 +236,35 @@ export function SettingsView() {
           </p>
         )}
 
-        {activeTab === 'units' && <UnitPreferencesSection />}
-        {activeTab === 'themes' && <ThemePreferencesSection />}
-        {activeTab === 'nutrition' && <NutritionSettingsPanel />}
-        {activeTab === 'splits' && (
-          <SplitsListSection
-            splits={splits}
-            splitExercises={splitExercises}
-            onNewSplit={() => {
-              setEditingSplit(null);
-              setBuilderOpen(true);
-            }}
-            onEditSplit={(split) => {
-              setEditingSplit(split);
-              setBuilderOpen(true);
-            }}
-            onImportSplit={() => setShareState({ mode: 'import', split: null })}
-            onExportSplit={(split) => setShareState({ mode: 'export', split })}
-            onDeletedSplit={removeSplit}
-          />
-        )}
-        {activeTab === 'progress' && <ProgressPreferencesSection />}
-        {activeTab === 'notifications' && <NotificationsSection />}
-        {activeTab === 'account' && <AccountSection />}
+        <div
+          id={`settings-panel-${activeTab}`}
+          role="tabpanel"
+          aria-labelledby={`settings-tab-${activeTab}`}
+        >
+          {activeTab === 'units' && <UnitPreferencesSection />}
+          {activeTab === 'themes' && <ThemePreferencesSection />}
+          {activeTab === 'nutrition' && <NutritionSettingsPanel />}
+          {activeTab === 'splits' && (
+            <SplitsListSection
+              splits={splits}
+              splitExercises={splitExercises}
+              onNewSplit={() => {
+                setEditingSplit(null);
+                setBuilderOpen(true);
+              }}
+              onEditSplit={(split) => {
+                setEditingSplit(split);
+                setBuilderOpen(true);
+              }}
+              onImportSplit={() => setShareState({ mode: 'import', split: null })}
+              onExportSplit={(split) => setShareState({ mode: 'export', split })}
+              onDeletedSplit={removeSplit}
+            />
+          )}
+          {activeTab === 'progress' && <ProgressPreferencesSection />}
+          {activeTab === 'notifications' && <NotificationsSection />}
+          {activeTab === 'account' && <AccountSection />}
+        </div>
       </div>
 
       {builderOpen && (
