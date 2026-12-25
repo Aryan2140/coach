@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { sendNotification, setVapidDetails } from 'web-push';
+import { computePushTtlSeconds, sanitizePushTopic } from '@/lib/pushScheduler';
 import type {
   NotificationType,
   PushNotificationPayload,
@@ -153,11 +154,12 @@ export async function sendPushToUserSubscriptions(params: {
     requireInteraction: Boolean(payload.requireInteraction),
   });
 
+  const isTimerAlert =
+    notificationType === 'rest_timer' || notificationType === 'cardio_timer';
   const options = {
-    TTL: params.ttlSeconds ?? (notificationType === 'rest_timer' ? 120 : 3600),
-    urgency:
-      params.urgency ??
-      (notificationType === 'rest_timer' ? ('high' as const) : ('normal' as const)),
+    TTL: params.ttlSeconds ?? computePushTtlSeconds(notificationType),
+    urgency: params.urgency ?? (isTimerAlert ? ('high' as const) : ('normal' as const)),
+    topic: sanitizePushTopic(payload.tag, notificationType),
   };
 
   let delivered = 0;

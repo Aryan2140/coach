@@ -10,12 +10,14 @@ import {
 import {
   COMMON_HYDRATION_MESSAGES,
   FUNNY_HYDRATION_MESSAGES,
+  computePushTtlSeconds,
   evaluateDueNotificationsForUser,
   formatSplitReminderTitle,
   getZonedClockParts,
   isTimeWindowHit,
   isWithinQuietHours,
   pickHydrationMessage,
+  sanitizePushTopic,
 } from '../src/lib/pushScheduler.ts';
 
 function makeBaseInput(overrides = {}) {
@@ -564,7 +566,8 @@ test('hydration nudges respect active window, interval slots, optional target, q
   );
   assert.equal(due.length, 1);
   assert.equal(due[0].type, 'hydration');
-  assert.equal(due[0].eventKey, 'hydration:2026-12-18:s1');
+  assert.equal(due[0].eventKey, 'hydration:2026-12-18:m600');
+  assert.equal(due[0].ttlSeconds, 1800);
   assert.equal(due[0].payload.title, 'Hydration');
   assert.match(due[0].payload.body, / · 3L goal$/);
 
@@ -938,4 +941,70 @@ test('Supabase pg_cron notification dispatch migration schedules 5-minute Vault-
   const swSrc = fs.readFileSync(path.join(process.cwd(), 'public/sw.js'), 'utf8');
   assert.doesNotMatch(swSrc, /title: 'COACH'/);
   assert.doesNotMatch(swSrc, /Open COACH/i);
+});
+
+test('hydration TTL expires before next slot, Topic header is RFC 8030 safe, and editing start time does not double-fire', () => {
+  // 1. Hydration TTL is capped at <= 30m and <= half the interval so stale nudges expire on APNs/FCM
+  assert.equal(computePushTtlSeconds('hydration', 120), 1800);
+  assert.equal(computePushTtlSeconds('hydration', 60), 1800);
+  assert.equal(computePushTtlSeconds('hydration', 30), 900);
+  assert.equal(computePushTtlSeconds('meal_reminder'), 1800);
+  assert.equal(computePushTtlSeconds('rest_timer'), 120);
+  assert.equal(computePushTtlSeconds('cardio_timer'), 120);
+
+  // 2. Topic header is <= 32 URL-safe chars so APNs/FCM collapses undelivered duplicates
+  assert.equal(sanitizePushTopic('coach-hydration', 'hydration'), 'coach-hydration');
+  const longMealTopic = sanitizePushTopic(
+    'coach-meal-b2532a0f-8b98-419c-b75e-f55f71bae4da',
+    'meal_reminder'
+  );
+  assert.ok(longMealTopic.length <= 32);
+  assert.match(longMealTopic, /^[A-Za-z0-9_-]+$/);
+
+  // 3. Changing hydration_window_start from 10:00 to 08:00 at 12:05 IST produces the exact same eventKey (m720)
+  // so DB deduplication prevents an immediate duplicate reminder.
+  const noonZeroFiveIst = new Date('2026-12-25T06:35:00Z'); // 12:05 IST
+  const beforeEdit = evaluateDueNotificationsForUser(
+    makeBaseInput({
+      now: noonZeroFiveIst,
+      notificationPrefs: {
+        timezone: 'Asia/Kolkata',
+        hydration_enabled: true,
+        hydration_window_start: '10:00',
+        hydration_window_end: '22:00',
+        hydration_interval_minutes: 120,
+      },
+    })
+  );
+  const afterEdit = evaluateDueNotificationsForUser(
+    makeBaseInput({
+      now: noonZeroFiveIst,
+      notificationPrefs: {
+        timezone: 'Asia/Kolkata',
+        hydration_enabled: true,
+        hydration_window_start: '08:00',
+        hydration_window_end: '22:00',
+        hydration_interval_minutes: 120,
+      },
+    })
+  );
+  assert.equal(beforeEdit.length, 1);
+  assert.equal(afterEdit.length, 1);
+  assert.equal(beforeEdit[0].eventKey, 'hydration:2026-12-25:m720');
+  assert.equal(afterEdit[0].eventKey, beforeEdit[0].eventKey);
+
+  // 4. Server wires Topic header and failed scheduled_push_jobs status
+  const pushServerSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/lib/webPushServer.ts'),
+    'utf8'
+  );
+  assert.match(pushServerSrc, /topic:\s*sanitizePushTopic\(/);
+  assert.match(pushServerSrc, /notificationType === 'cardio_timer'/);
+
+  const dispatchSrc = fs.readFileSync(
+    path.join(process.cwd(), 'src/app/api/notifications/dispatch/route.ts'),
+    'utf8'
+  );
+  assert.match(dispatchSrc, /ttlSeconds:\s*candidate\.ttlSeconds/);
+  assert.match(dispatchSrc, /error:\s*'all_subscriptions_failed'/);
 });

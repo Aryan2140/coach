@@ -37,6 +37,48 @@ import type {
 
 export const DEFAULT_DISPATCH_WINDOW_MINUTES = 20;
 
+/**
+ * Computes an appropriate Web Push TTL (in seconds) per notification type so
+ * stale notifications expire on APNs/FCM instead of piling up when a device
+ * reconnects after being offline or in Focus mode.
+ */
+export function computePushTtlSeconds(
+  type: NotificationType,
+  hydrationIntervalMinutes?: number
+): number {
+  switch (type) {
+    case 'rest_timer':
+    case 'cardio_timer':
+      return 120;
+    case 'test':
+      return 300;
+    case 'hydration': {
+      const intervalMin = Math.max(30, Math.round(hydrationIntervalMinutes || 120));
+      // Expire well before the next hydration slot (at most 30 minutes)
+      return Math.max(300, Math.min(1800, Math.floor((intervalMin * 60) / 2)));
+    }
+    case 'meal_reminder':
+      return 1800;
+    default:
+      return 3600;
+  }
+}
+
+/**
+ * Formats an RFC 8030 Web Push `Topic` header (max 32 URL-safe chars) so
+ * APNs and FCM collapse/replace undelivered pushes of the same topic instead
+ * of delivering a burst of duplicates when a device wakes up.
+ */
+export function sanitizePushTopic(
+  tag: string | undefined,
+  fallbackType: NotificationType
+): string {
+  const raw = (tag && tag.trim()) || `coach-${fallbackType}`;
+  const cleaned = raw.replace(/[^A-Za-z0-9_-]/g, '');
+  if (!cleaned) return `coach-${fallbackType}`.slice(0, 32);
+  return cleaned.slice(0, 32);
+}
+
 export const COMMON_HYDRATION_MESSAGES: readonly string[] = [
   'Water break',
   'Time for water',
@@ -338,6 +380,7 @@ export interface DueNotificationCandidate {
   type: Exclude<NotificationType, 'rest_timer' | 'test'>;
   eventKey: string;
   payload: PushNotificationPayload;
+  ttlSeconds?: number;
 }
 
 export interface UserNotificationEvaluationInput {
@@ -662,11 +705,12 @@ export function evaluateDueNotificationsForUser(
           Math.min(windowMinutes, interval)
         )
       ) {
-        const eventKey = `hydration:${clock.dateIso}:s${slotIdx}`;
+        const eventKey = `hydration:${clock.dateIso}:m${slotMinutes}`;
         const body = pickHydrationMessage(eventKey, np.hydration_daily_target_ml);
         due.push({
           type: 'hydration',
           eventKey,
+          ttlSeconds: computePushTtlSeconds('hydration', interval),
           payload: {
             title: 'Hydration',
             body,

@@ -132,8 +132,20 @@ async function handleDispatch(request: Request) {
         urgency: 'high',
         ttlSeconds: 120,
       });
-      if (res.skippedDuplicate) skippedDuplicates += 1;
-      else if (res.delivered > 0) restJobsSent += 1;
+      if (res.skippedDuplicate) {
+        skippedDuplicates += 1;
+      } else if (res.delivered > 0) {
+        restJobsSent += 1;
+      } else if (res.totalSubscriptions > 0 && res.failed > 0) {
+        await admin
+          .from('scheduled_push_jobs')
+          .update({
+            status: 'failed',
+            error: 'all_subscriptions_failed',
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', claimed.id);
+      }
       removedExpired += res.removedExpired;
     } catch (err) {
       await admin
@@ -324,6 +336,7 @@ async function handleDispatch(request: Request) {
           notificationType: candidate.type,
           eventKey: candidate.eventKey,
           payload: candidate.payload,
+          ttlSeconds: candidate.ttlSeconds,
         });
         if (res.skippedDuplicate) skippedDuplicates += 1;
         else if (res.delivered > 0) scheduledSent += 1;
