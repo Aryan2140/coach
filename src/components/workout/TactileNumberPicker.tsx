@@ -19,8 +19,8 @@ function FourPointSparkle({ className }: { className?: string }) {
 }
 
 interface TactileNumberPickerProps {
-  mode: 'weight' | 'reps';
-  /** Base metric value: kg when mode === 'weight', integer reps when mode === 'reps' */
+  mode: 'weight' | 'plate' | 'reps';
+  /** Base metric value: kg when mode === 'weight', integer plate level when mode === 'plate', integer reps when mode === 'reps' */
   value: number;
   /** Step in base kg when mode === 'weight' */
   stepKg?: number;
@@ -41,6 +41,7 @@ export function TactileNumberPicker({
   const { preferences } = usePreferences();
 
   const isWeight = mode === 'weight';
+  const isPlate = mode === 'plate';
   const primaryUnit = preferences.primary_mass_unit;
 
   const displayStep = useMemo(() => {
@@ -60,7 +61,13 @@ export function TactileNumberPicker({
 
   const options = useMemo(() => {
     const list: number[] = [];
-    if (!isWeight) {
+    if (isPlate) {
+      for (let p = 0; p <= 40; p++) list.push(p);
+      if (!list.includes(currentDisplayVal)) {
+        list.push(currentDisplayVal);
+        list.sort((a, b) => a - b);
+      }
+    } else if (!isWeight) {
       for (let r = 0; r <= 40; r++) list.push(r);
     } else {
       const maxDisplay = primaryUnit === 'lbs' ? 660 : 300;
@@ -74,7 +81,7 @@ export function TactileNumberPicker({
       }
     }
     return list;
-  }, [currentDisplayVal, isWeight, primaryUnit]);
+  }, [currentDisplayVal, isPlate, isWeight, primaryUnit]);
 
   const commitDisplayVal = useCallback(
     (nextDisplay: number): number => {
@@ -171,7 +178,7 @@ export function TactileNumberPicker({
             isUpgraded ? 'font-semibold text-positive' : 'font-medium text-muted'
           }`}
         >
-          {isWeight ? `Weight (${primaryUnit})` : 'Reps'}
+          {isPlate ? 'Plate #' : isWeight ? `Weight (${primaryUnit})` : 'Reps'}
         </span>
         {headerRight}
       </div>
@@ -185,7 +192,7 @@ export function TactileNumberPicker({
           onPointerLeave={stopHold}
           onBlur={stopHold}
           onClick={() => handleStepClick(-1)}
-          aria-label={isWeight ? 'Decrease weight' : 'Decrease reps'}
+          aria-label={isPlate ? 'Decrease plate number' : isWeight ? 'Decrease weight' : 'Decrease reps'}
           className="w-12 h-12 min-w-12 min-h-12 landscape:h-11 rounded-xl bg-elevated border border-line-strong flex items-center justify-center text-ink active:scale-95 transition-transform shrink-0 select-none touch-manipulation"
         >
           <Minus className="w-5 h-5" />
@@ -227,12 +234,12 @@ export function TactileNumberPicker({
                 isUpgraded ? 'text-positive/85' : 'text-muted'
               }`}
             >
-              {isWeight ? primaryUnit : 'reps'}
+              {isPlate ? 'plate' : isWeight ? primaryUnit : 'reps'}
             </span>
           </div>
 
           <select
-            aria-label={isWeight ? 'Select weight' : 'Select reps'}
+            aria-label={isPlate ? 'Select plate number' : isWeight ? 'Select weight' : 'Select reps'}
             value={currentDisplayVal}
             onChange={(e) => {
               const nextVal = commitDisplayVal(Number(e.target.value));
@@ -242,7 +249,7 @@ export function TactileNumberPicker({
           >
             {options.map((opt) => (
               <option key={opt} value={opt}>
-                {isWeight ? `${opt} ${primaryUnit}` : `${opt} reps`}
+                {isPlate ? `Plate ${opt}` : isWeight ? `${opt} ${primaryUnit}` : `${opt} reps`}
               </option>
             ))}
           </select>
@@ -256,7 +263,7 @@ export function TactileNumberPicker({
           onPointerLeave={stopHold}
           onBlur={stopHold}
           onClick={() => handleStepClick(1)}
-          aria-label={isWeight ? 'Increase weight' : 'Increase reps'}
+          aria-label={isPlate ? 'Increase plate number' : isWeight ? 'Increase weight' : 'Increase reps'}
           className="w-12 h-12 min-w-12 min-h-12 landscape:h-11 rounded-xl bg-elevated border border-line-strong flex items-center justify-center text-ink active:scale-95 transition-transform shrink-0 select-none touch-manipulation"
         >
           <Plus className="w-5 h-5" />

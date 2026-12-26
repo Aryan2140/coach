@@ -1,5 +1,5 @@
 import type { ExerciseSessionHistory } from '@/lib/progressionEngine';
-import type { SetLog, WorkoutLog } from '@/types/database';
+import type { SetLog, WeightMode, WorkoutLog } from '@/types/database';
 
 export type SetLogWithSession = SetLog & {
   workout_logs?: Pick<WorkoutLog, 'id' | 'started_at'> | null;
@@ -28,10 +28,18 @@ export function groupSetLogsByExercise(
       sessionsMap.set(sessionId, session);
     }
 
+    const weightMode: WeightMode = row.weight_mode === 'plate' ? 'plate' : 'mass';
+    const plateLevel =
+      row.plate_level !== undefined && row.plate_level !== null
+        ? Number(row.plate_level)
+        : null;
+
     session.sets.push({
       setLogId: row.id,
       setNumber: row.set_number,
       weightKg: Number(row.weight_kg),
+      weightMode,
+      plateLevel,
       reps: row.reps,
       isEstimated: row.is_estimated,
       isWarmup: row.is_warmup,
@@ -49,6 +57,41 @@ export function groupSetLogsByExercise(
   return out;
 }
 
+/**
+ * Isolates a single weight-mode lane ('mass' vs 'plate') from an exercise's
+ * full session history so switching modes never mixes or overwrites history.
+ * For 'plate' mode, projects `plateLevel` into `weightKg` so the progression
+ * engine and pre-fill selectors operate cleanly on plate levels with step = 1.
+ */
+export function filterSessionsByWeightMode(
+  sessions: ExerciseSessionHistory[],
+  mode: WeightMode
+): ExerciseSessionHistory[] {
+  const out: ExerciseSessionHistory[] = [];
+  for (const sess of sessions) {
+    const filteredSets = sess.sets
+      .filter((s) => (s.weightMode === 'plate' ? 'plate' : 'mass') === mode)
+      .map((s) =>
+        mode === 'plate'
+          ? {
+              ...s,
+              weightKg:
+                s.plateLevel !== undefined && s.plateLevel !== null
+                  ? Number(s.plateLevel)
+                  : Number(s.weightKg) || 0,
+            }
+          : s
+      );
+    if (filteredSets.length > 0) {
+      out.push({
+        ...sess,
+        sets: filteredSets,
+      });
+    }
+  }
+  return out;
+}
+
 export interface ExercisePreFillResult {
   weightKg: number;
   reps: number;
@@ -57,20 +100,28 @@ export interface ExercisePreFillResult {
 
 /**
  * Selects the default pre-filled weight and reps when opening an exercise:
- * 1. Filters non-warmup, non-estimated historical sets within `[repMin, repMax]`.
- * 2. Picks the highest weight among those in-range sets, and the highest rep count
- *    achieved at that exact highest weight (within `[repMin, repMax]`).
+ * 1. Filters non-warmup, non-estimated historical sets within `[repMin, repMax]`
+ *    for the active weight mode (`mass` or `plate`).
+ * 2. Picks the highest weight/plate among those in-range sets, and the highest rep count
+ *    achieved at that exact highest load (within `[repMin, repMax]`).
  * 3. Falls back to the most recent non-estimated working set if none are in range.
- * 4. Falls back to `0` kg and `repMin` reps when no non-estimated logs exist.
+ * 4. Falls back to `0` (mass) or `1` (plate) and `repMin` reps when no non-estimated logs exist.
  */
 export function selectBestInRangePreFill(
   sessions: ExerciseSessionHistory[],
-  config: { repMin: number; repMax: number; weightStepKg?: number }
+  config: {
+    repMin: number;
+    repMax: number;
+    weightStepKg?: number;
+    weightMode?: WeightMode;
+  }
 ): ExercisePreFillResult {
   const repMin = Math.max(1, Math.round(config.repMin));
   const repMax = Math.max(repMin, Math.round(config.repMax));
+  const mode: WeightMode = config.weightMode === 'plate' ? 'plate' : 'mass';
 
-  const sortedSessions = [...sessions].sort(
+  const modeSessions = filterSessionsByWeightMode(sessions, mode);
+  const sortedSessions = [...modeSessions].sort(
     (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
   );
 
@@ -120,7 +171,7 @@ export function selectBestInRangePreFill(
   }
 
   return {
-    weightKg: 0,
+    weightKg: mode === 'plate' ? 1 : 0,
     reps: repMin,
     source: 'empty_default',
   };

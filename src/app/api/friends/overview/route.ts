@@ -228,6 +228,7 @@ export async function GET() {
         .select('user_id, weight_kg, reps, logged_at, is_warmup, exercises(id, name)')
         .in('user_id', prAllowedUserIds)
         .eq('is_warmup', false)
+        .neq('weight_mode', 'plate')
         .gte('logged_at', lookback180Iso)
         .order('logged_at', { ascending: false })
         .limit(3000),

@@ -20,6 +20,7 @@ import { SetupChecklistCard } from '@/components/home/SetupChecklistCard';
 import { TodaySplitWidget } from '@/components/home/TodaySplitWidget';
 import type { HomeWidgetId } from '@/lib/homeLayout';
 import { needsInitialMacroSetup } from '@/lib/tdeeCalculator';
+import { resolveExerciseWeightMode } from '@/lib/units';
 import {
   readCachedFriendsOverview,
   useFriendsOverview,

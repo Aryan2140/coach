@@ -117,7 +117,7 @@ export function DailyMealExecution({
               ...(!hasAnyMeals
                 ? [
                     {
-                      label: 'Import JSON',
+                      label: 'Import Meals',
                       variant: 'outline' as const,
                       icon: <Share2 className="w-3.5 h-3.5 text-muted" aria-hidden="true" />,
                       onClick: onImportJson,

@@ -75,11 +75,17 @@ import {
   toLocalIsoDate,
   type ExerciseListItem,
 } from '@/lib/workoutHelpers';
-import type { Exercise, SetLog, Split, SplitExercise } from '@/types/database';
+import {
+  normalizeExerciseWeightModes,
+  normalizeWeightMode,
+  resolveExerciseWeightMode,
+} from '@/lib/units';
+import type { Exercise, SetLog, Split, SplitExercise, WeightMode } from '@/types/database';
 
 export function WorkoutView() {
   const {
     preferences,
+    updatePreferences,
     sessionMode,
     setSessionMode,
     activeSplitOverrideId,
@@ -409,6 +415,7 @@ export function WorkoutView() {
           repMin: se.rep_min,
           repMax: se.rep_max,
           weightStepKg: Number(se.weight_step_kg) || defaultUnitStepKg,
+          weightMode: resolveExerciseWeightMode(se.exercise_id, preferences),
         },
         primaryMuscle: ex?.primary_muscle,
         secondaryMuscles: ex?.secondary_muscles,
@@ -437,9 +444,15 @@ export function WorkoutView() {
     historyByExercise,
     isDeloadActive,
     manualSessionReset,
+    preferences,
     sessionMode,
     todayIso,
   ]);
+
+  const currentWeightMode: WeightMode = resolveExerciseWeightMode(
+    currentExercise?.id,
+    preferences
+  );
 
   const currentTarget = useMemo(() => {
     if (!currentExercise) return null;
@@ -483,6 +496,7 @@ export function WorkoutView() {
           repMin: effectiveRepMin,
           repMax: effectiveRepMax,
           weightStepKg: effectiveWeightStepKg,
+          weightMode: currentWeightMode,
         },
         completedHistory,
         {
@@ -494,12 +508,16 @@ export function WorkoutView() {
     }
 
     return isDeloadActive
-      ? applyDeloadToExerciseTarget(baseTarget, effectiveWeightStepKg)
+      ? applyDeloadToExerciseTarget(
+          baseTarget,
+          currentWeightMode === 'plate' ? 1 : effectiveWeightStepKg
+        )
       : baseTarget;
   }, [
     activeWorkoutLogId,
     currentExercise,
     currentSplitExercise,
+    currentWeightMode,
     effectiveLoggedSlots,
     effectiveRepMax,
     effectiveRepMin,
@@ -532,6 +550,7 @@ export function WorkoutView() {
         repMin: effectiveRepMin,
         repMax: effectiveRepMax,
         weightStepKg: effectiveWeightStepKg,
+        weightMode: currentWeightMode,
       },
       adviceSetIdx,
       preferences
@@ -540,6 +559,7 @@ export function WorkoutView() {
     adviceSetIdx,
     currentExercise,
     currentTarget,
+    currentWeightMode,
     effectiveRepMax,
     effectiveRepMin,
     effectiveWeightStepKg,
@@ -570,9 +590,11 @@ export function WorkoutView() {
       repMin: effectiveRepMin,
       repMax: effectiveRepMax,
       weightStepKg: effectiveWeightStepKg,
+      weightMode: currentWeightMode,
     });
     if (
       result.source === 'empty_default' &&
+      currentWeightMode === 'mass' &&
       isSwitchedMode &&
       rememberedForSwitched &&
       typeof rememberedForSwitched.weightKg === 'number'
@@ -587,6 +609,7 @@ export function WorkoutView() {
   }, [
     activeWorkoutLogId,
     currentExercise,
+    currentWeightMode,
     effectiveRepMax,
     effectiveRepMin,
     effectiveWeightStepKg,
@@ -614,12 +637,19 @@ export function WorkoutView() {
       ? currentSetTarget.targetWeightKg
       : null;
 
-  // Per-set weight priority: manual override -> already logged -> this set's own target weight -> previous set today (for baseline / extra infinity sets) -> prefill
+  const currentRecordedMatchesMode =
+    currentRecorded &&
+    (currentRecorded.weightMode === 'plate' ? 'plate' : 'mass') === currentWeightMode;
+  const prevSetMatchesMode =
+    prevSetRecorded &&
+    (prevSetRecorded.weightMode === 'plate' ? 'plate' : 'mass') === currentWeightMode;
+
+  // Per-set weight priority: manual override -> already logged (matching mode) -> this set's own target weight -> previous set today (matching mode) -> prefill
   const weightKg =
     slotOverride?.weightKg ??
-    currentRecorded?.weightKg ??
+    (currentRecordedMatchesMode ? currentRecorded.weightKg : undefined) ??
     targetWeightForThisSet ??
-    prevSetRecorded?.weightKg ??
+    (prevSetMatchesMode ? prevSetRecorded.weightKg : undefined) ??
     preFill.weightKg;
   const reps =
     slotOverride?.reps ??
@@ -887,7 +917,10 @@ export function WorkoutView() {
     }
 
     const setId = currentRecorded?.setLogId ?? crypto.randomUUID();
+    const isPlateMode = currentWeightMode === 'plate';
     const cleanWeight = Number(weightKg.toFixed(3));
+    const loggedPlateLevel = isPlateMode ? Math.max(0, Math.round(weightKg)) : null;
+    const storedWeightKg = isPlateMode ? 0 : cleanWeight;
     const setNumber = safeSetIdx + 1;
 
     const optimisticSet: SetLog = {
@@ -897,7 +930,9 @@ export function WorkoutView() {
       exercise_id: currentExercise.id,
       split_exercise_id: isSwitchedMode ? null : currentSplitExercise!.id,
       set_number: setNumber,
-      weight_kg: cleanWeight,
+      weight_kg: storedWeightKg,
+      weight_mode: currentWeightMode,
+      plate_level: loggedPlateLevel,
       reps,
       rir: null,
       is_estimated: isEstimated,
@@ -907,7 +942,9 @@ export function WorkoutView() {
 
     const nextSlotRecord = {
       setLogId: setId,
-      weightKg: cleanWeight,
+      weightKg: isPlateMode ? (loggedPlateLevel ?? 0) : cleanWeight,
+      weightMode: currentWeightMode,
+      plateLevel: loggedPlateLevel,
       reps,
       isEstimated,
       loggedAt: nowIso,
@@ -934,7 +971,9 @@ export function WorkoutView() {
         exercise_id: currentExercise.id,
         split_exercise_id: isSwitchedMode ? null : currentSplitExercise!.id,
         set_number: setNumber,
-        weight_kg: cleanWeight,
+        weight_kg: storedWeightKg,
+        weight_mode: currentWeightMode,
+        plate_level: loggedPlateLevel,
         reps,
         is_estimated: isEstimated,
         is_warmup: false,
@@ -942,14 +981,14 @@ export function WorkoutView() {
       },
     });
 
-    // Check if this logged set is a new personal PR or beats a friend's recent 2-day PR
-    if (!isEstimated && cleanWeight > 0 && reps > 0) {
+    // Check if this logged set is a new personal PR or beats a friend's recent 2-day PR (mass mode only)
+    if (!isPlateMode && !isEstimated && cleanWeight > 0 && reps > 0) {
       const loggedE1rm = computeFriendE1RM(cleanWeight, reps);
       const pastSessions = historyByExercise[currentExercise.id] ?? [];
       let prevBestE1rm = 0;
       for (const sess of pastSessions) {
         for (const s of sess.sets) {
-          if (s.isWarmup) continue;
+          if (s.isWarmup || s.weightMode === 'plate') continue;
           const e = computeFriendE1RM(s.weightKg, s.reps);
           if (e > prevBestE1rm) prevBestE1rm = e;
         }
@@ -1394,6 +1433,27 @@ export function WorkoutView() {
               direction={direction}
               currentExercise={currentExercise}
               weightStepKg={effectiveWeightStepKg}
+              weightMode={currentWeightMode}
+              onToggleWeightMode={() => {
+                const globalMode = normalizeWeightMode(preferences.weight_mode);
+                const nextMode: WeightMode =
+                  currentWeightMode === 'plate' ? 'mass' : 'plate';
+                const nextOverrides = {
+                  ...normalizeExerciseWeightModes(preferences.exercise_weight_modes),
+                };
+                if (nextMode === globalMode) {
+                  delete nextOverrides[currentExercise.id];
+                } else {
+                  nextOverrides[currentExercise.id] = nextMode;
+                }
+                setSlotOverrides((prev) => {
+                  if (!prev[currentSlotKey]) return prev;
+                  const copy = { ...prev };
+                  delete copy[currentSlotKey];
+                  return copy;
+                });
+                void updatePreferences({ exercise_weight_modes: nextOverrides });
+              }}
               safeExerciseIdx={isSwitchedMode ? 0 : safeExerciseIdx}
               safeSetIdx={safeSetIdx}
               totalSetsForCurrent={totalSetsForCurrent}

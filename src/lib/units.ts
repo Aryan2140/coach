@@ -121,3 +121,55 @@ export function formatEnergyString(
     .map((p) => `${p.value} ${p.unit}`)
     .join(' · ');
 }
+
+export type WeightModeValue = 'mass' | 'plate';
+
+export function normalizeWeightMode(raw: unknown): WeightModeValue {
+  return raw === 'plate' ? 'plate' : 'mass';
+}
+
+export function normalizeExerciseWeightModes(
+  raw: unknown
+): Record<string, WeightModeValue> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, WeightModeValue> = {};
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    if (key && (val === 'mass' || val === 'plate')) {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+export function resolveExerciseWeightMode(
+  exerciseId: string | null | undefined,
+  prefs: {
+    weight_mode?: WeightModeValue | null;
+    exercise_weight_modes?: Record<string, WeightModeValue> | null;
+  }
+): WeightModeValue {
+  if (exerciseId && prefs.exercise_weight_modes) {
+    const override = prefs.exercise_weight_modes[exerciseId];
+    if (override === 'mass' || override === 'plate') {
+      return override;
+    }
+  }
+  return normalizeWeightMode(prefs.weight_mode);
+}
+
+export function isPlateSet(set: {
+  weightMode?: WeightModeValue | null;
+  weight_mode?: WeightModeValue | null;
+}): boolean {
+  return (set.weightMode ?? set.weight_mode) === 'plate';
+}
+
+export function formatPlateLevel(
+  level: number,
+  style: 'short' | 'long' = 'short'
+): string {
+  const safe = Number.isFinite(level) ? Math.max(0, level) : 0;
+  const formatted = Number.isInteger(safe) ? String(safe) : formatNumber(safe, 1);
+  return style === 'long' ? `Plate ${formatted}` : `#${formatted}`;
+}
+

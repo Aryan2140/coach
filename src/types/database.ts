@@ -75,6 +75,8 @@ export interface Profile {
   updated_at: string;
 }
 
+export type WeightMode = 'mass' | 'plate';
+
 export interface UserPreferences {
   user_id: string;
   theme?: ThemeId;
@@ -82,6 +84,8 @@ export interface UserPreferences {
   show_kg: boolean;
   show_lbs: boolean;
   primary_mass_unit: 'kg' | 'lbs';
+  weight_mode?: WeightMode;
+  exercise_weight_modes?: Record<string, WeightMode>;
   show_kcal: boolean;
   show_kj: boolean;
   primary_energy_unit: 'kcal' | 'kj';
@@ -258,6 +262,8 @@ export interface SetLog {
   split_exercise_id: string | null;
   set_number: number;
   weight_kg: number;
+  weight_mode?: WeightMode;
+  plate_level?: number | null;
   reps: number;
   rir: number | null;
   is_estimated: boolean;

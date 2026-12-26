@@ -567,7 +567,7 @@ export function NutritionView() {
                 : []),
               {
                 id: 'import',
-                label: 'Import JSON / AI',
+                label: 'Import / AI',
                 icon: <Share2 className="w-3.5 h-3.5 text-muted" />,
                 onSelect: () => setShareState({ open: true, tab: 'import' }),
               },

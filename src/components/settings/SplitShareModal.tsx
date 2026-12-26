@@ -280,7 +280,7 @@ export function SplitShareModal({
                         ) : (
                           <Copy className="w-4 h-4" />
                         )}
-                        <span>{copiedState === 'json' ? 'Copied' : 'Copy JSON'}</span>
+                        <span>{copiedState === 'json' ? 'Copied' : 'Copy Split'}</span>
                       </button>
                       <button
                         type="button"
@@ -288,7 +288,7 @@ export function SplitShareModal({
                         className="h-12 rounded-xl bg-elevated border border-line-strong text-ink text-[13px] font-medium inline-flex items-center justify-center gap-2"
                       >
                         <Download className="w-4 h-4 text-positive" />
-                        <span>Download .json</span>
+                        <span>Save File</span>
                       </button>
                     </div>
                   </>
@@ -326,7 +326,7 @@ export function SplitShareModal({
                       <FileJson className="w-4 h-4 text-positive" />
                     )}
                     <span>
-                      {copiedState === 'example' ? 'Example Copied' : 'Copy Example JSON'}
+                      {copiedState === 'example' ? 'Template Copied' : 'Copy Template'}
                     </span>
                   </button>
                 </div>
@@ -334,7 +334,7 @@ export function SplitShareModal({
                 <div className="flex items-center justify-between gap-2">
                   <label className="flex-1 h-12 rounded-xl bg-elevated border border-dashed border-line-strong text-[12px] font-medium text-muted hover:text-ink flex items-center justify-center gap-2 cursor-pointer">
                     <Upload className="w-4 h-4 text-accent" />
-                    <span>Upload .json File</span>
+                    <span>Upload File</span>
                     <input
                       type="file"
                       accept=".json,application/json"
@@ -356,13 +356,13 @@ export function SplitShareModal({
 
                 <textarea
                   rows={6}
-                  aria-label="Paste split JSON"
+                  aria-label="Paste split data"
                   value={rawInput}
                   onChange={(e) => {
                     setRawInput(e.target.value);
                     setImportError(null);
                   }}
-                  placeholder="Paste workout JSON (1 split or multiple splits)…"
+                  placeholder="Paste your split here (1 split or multiple splits)…"
                   className="w-full rounded-xl bg-elevated border border-line p-3 text-[11px] font-mono text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent/50"
                 />
 
@@ -445,7 +445,7 @@ export function SplitShareModal({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[12px] font-medium text-muted">
-                      Example Split JSON
+                      Example Template
                     </span>
                     <button
                       type="button"

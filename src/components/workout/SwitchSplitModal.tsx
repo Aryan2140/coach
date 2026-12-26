@@ -196,7 +196,7 @@ export function SwitchSplitModal({
               className="h-11 rounded-xl bg-elevated border border-line-strong text-[12px] font-medium text-accent inline-flex items-center justify-center gap-1.5 hover:border-accent/45 transition-colors touch-manipulation"
             >
               <Share2 className="w-4 h-4" aria-hidden="true" />
-              <span>Import JSON</span>
+              <span>Import Split</span>
             </button>
           )}
         </div>

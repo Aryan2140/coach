@@ -1,5 +1,5 @@
-import { formatMassString, type UnitPreferences } from "../units";
-import type { SplitProgressionPlan } from "../../types/database";
+import { formatMassString, formatPlateLevel, type UnitPreferences } from "../units";
+import type { SplitProgressionPlan, WeightMode } from "../../types/database";
 import type {
   CoachAdvicePart,
   DailyPriorityGoal,
@@ -11,6 +11,17 @@ import type {
 } from "./types";
 import { calculateNextSessionTarget } from "./exerciseTarget";
 import { evaluateSplitProgression } from "./splitEvaluator";
+
+function formatLoadForMode(
+  load: number,
+  weightMode: WeightMode | undefined,
+  unitPrefs: Pick<UnitPreferences, 'show_kg' | 'show_lbs' | 'primary_mass_unit'>
+): string {
+  if (weightMode === 'plate') {
+    return formatPlateLevel(load, 'long');
+  }
+  return formatMassString(load, unitPrefs, 1);
+}
 
 export function generateDailyPriorityGoal(
   scheduledItems: Array<{
@@ -72,10 +83,11 @@ export function generateDailyPriorityGoal(
     .sort((a, b) => a.target.repsRemainingToJump - b.target.repsRemainingToJump)[0];
 
   if (closeToJump && closeToJump.target.targetWeightKg !== null) {
-    const nextLoad = formatMassString(
-      closeToJump.target.targetWeightKg + closeToJump.config.weightStepKg,
-      unitPrefs,
-      1
+    const step = closeToJump.config.weightMode === 'plate' ? 1 : closeToJump.config.weightStepKg;
+    const nextLoad = formatLoadForMode(
+      closeToJump.target.targetWeightKg + step,
+      closeToJump.config.weightMode,
+      unitPrefs
     );
     const setNum = (closeToJump.target.targetedSetIndices[0] ?? 0) + 1;
     return {
@@ -99,7 +111,11 @@ export function generateDailyPriorityGoal(
     .sort((a, b) => b.target.stalledSessionsCount - a.target.stalledSessionsCount)[0];
 
   if (deloadOrStalled && deloadOrStalled.target.targetWeightKg !== null) {
-    const currentLoad = formatMassString(deloadOrStalled.target.targetWeightKg, unitPrefs, 1);
+    const currentLoad = formatLoadForMode(
+      deloadOrStalled.target.targetWeightKg,
+      deloadOrStalled.config.weightMode,
+      unitPrefs
+    );
     if (deloadOrStalled.target.action === 'deload') {
       return {
         headline: `Deload ${deloadOrStalled.config.exerciseName} to ${currentLoad} to reset fatigue.`,
@@ -125,7 +141,11 @@ export function generateDailyPriorityGoal(
     (t) => t.target.action === 'increase_weight' && t.target.targetWeightKg !== null
   );
   if (weightJump && weightJump.target.targetWeightKg !== null) {
-    const newLoad = formatMassString(weightJump.target.targetWeightKg, unitPrefs, 1);
+    const newLoad = formatLoadForMode(
+      weightJump.target.targetWeightKg,
+      weightJump.config.weightMode,
+      unitPrefs
+    );
     const setNum = (weightJump.target.targetedSetIndices[0] ?? 0) + 1;
     const isSingleSetJump =
       weightJump.target.targetedSetIndices.length === 1 &&
@@ -149,10 +169,10 @@ export function generateDailyPriorityGoal(
   if (activeRepPush && activeRepPush.target.targetWeightKg !== null) {
     const setIdx = activeRepPush.target.targetedSetIndices[0] ?? 0;
     const setTarget = activeRepPush.target.setTargets[setIdx];
-    const loadStr = formatMassString(
+    const loadStr = formatLoadForMode(
       setTarget?.targetWeightKg ?? activeRepPush.target.targetWeightKg,
-      unitPrefs,
-      1
+      activeRepPush.config.weightMode,
+      unitPrefs
     );
     const targetReps = setTarget?.targetReps ?? activeRepPush.target.targetRepsPerSet[setIdx] ?? activeRepPush.config.repMin;
     const extraCount = targetedEntries.length - 1;
@@ -174,7 +194,11 @@ export function generateDailyPriorityGoal(
       t.target.targetWeightKg !== null
   );
   if (needsCleanConfirm && needsCleanConfirm.target.targetWeightKg !== null) {
-    const loadStr = formatMassString(needsCleanConfirm.target.targetWeightKg, unitPrefs, 1);
+    const loadStr = formatLoadForMode(
+      needsCleanConfirm.target.targetWeightKg,
+      needsCleanConfirm.config.weightMode,
+      unitPrefs
+    );
     if (needsCleanConfirm.target.action === 'confirm_estimated') {
       return {
         headline: `Confirm ${needsCleanConfirm.config.exerciseName} at ${loadStr} today.`,
@@ -235,7 +259,7 @@ export function generateDailyPriorityGoal(
 
 export function buildCoachAdviceSentence(
   target: NextSessionTarget,
-  config: Pick<ExerciseProgressionConfig, 'repMin' | 'repMax' | 'weightStepKg'>,
+  config: Pick<ExerciseProgressionConfig, 'repMin' | 'repMax' | 'weightStepKg' | 'weightMode'>,
   setIndex: number,
   unitPrefs: Pick<UnitPreferences, 'show_kg' | 'show_lbs' | 'primary_mass_unit'>
 ): CoachAdvicePart[] {
@@ -249,7 +273,7 @@ export function buildCoachAdviceSentence(
   const setAction = setTarget?.action ?? target.action;
 
   const loadStr =
-    setWeight !== null ? formatMassString(setWeight, unitPrefs, 1) : null;
+    setWeight !== null ? formatLoadForMode(setWeight, config.weightMode, unitPrefs) : null;
 
   if (setAction === 'baseline' || loadStr === null) {
     return [

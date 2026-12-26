@@ -164,7 +164,7 @@ export function ExerciseSwitcherDrawer({
           className="h-12 rounded-xl bg-elevated border border-line-strong text-[12px] font-medium text-accent inline-flex items-center justify-center gap-1.5"
         >
           <Share2 className="w-4 h-4" />
-          <span>Import JSON</span>
+          <span>Import Split</span>
         </button>
       </div>
 

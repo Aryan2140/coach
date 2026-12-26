@@ -32,7 +32,8 @@ export function calculateNextSessionTarget(
   const targetSets = Math.max(1, Math.round(config.targetSets));
   const repMin = Math.max(1, Math.round(config.repMin));
   const repMax = Math.max(repMin, Math.round(config.repMax));
-  const stepKg = Math.max(0.25, Number(config.weightStepKg) || 2.5);
+  const isPlateMode = config.weightMode === 'plate';
+  const stepKg = isPlateMode ? 1 : Math.max(0.25, Number(config.weightStepKg) || 2.5);
   const isTargeted = options.isTargeted ?? true;
   const cooldownRemainingSessions = Math.max(
     0,
@@ -40,7 +41,31 @@ export function calculateNextSessionTarget(
   );
   const maxSetsToPush = Math.max(1, Math.min(targetSets, Math.round(options.maxSetsToPush ?? 1)));
 
-  const sortedWithWorking = [...sessions]
+  const projectSetForMode = <T extends { weightKg: number; weightMode?: 'mass' | 'plate'; plateLevel?: number | null }>(
+    sets: T[]
+  ): T[] =>
+    sets
+      .filter((s) => (s.weightMode === 'plate' ? 'plate' : 'mass') === (isPlateMode ? 'plate' : 'mass'))
+      .map((s) =>
+        isPlateMode
+          ? {
+              ...s,
+              weightKg:
+                s.plateLevel !== undefined && s.plateLevel !== null
+                  ? Number(s.plateLevel)
+                  : Number(s.weightKg) || 0,
+            }
+          : s
+      );
+
+  const modeSessions = sessions
+    .map((s) => ({
+      ...s,
+      sets: projectSetForMode(s.sets),
+    }))
+    .filter((s) => s.sets.length > 0);
+
+  const sortedWithWorking = [...modeSessions]
     .sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())
     .map((s) => ({
       ...s,
@@ -357,7 +382,11 @@ export function calculateNextSessionTarget(
     const setTargets: SetProgressionTarget[] = Array.from({ length: targetSets }, (_, idx) => {
       const prevW = prevWeightsPerSet[idx];
       const deloadW =
-        prevW !== null && prevW > 0 ? roundToStep(prevW * 0.9, stepKg) : prevW;
+        prevW !== null && prevW > 0
+          ? isPlateMode
+            ? Math.max(1, Math.round(prevW) - 1)
+            : roundToStep(prevW * 0.9, stepKg)
+          : prevW;
       return {
         setIndex: idx,
         targetWeightKg: deloadW,
@@ -367,7 +396,9 @@ export function calculateNextSessionTarget(
         hasPreviousSet: hasPrevForSlot[idx],
         action: 'deload',
         isTargetedSet: false,
-        reason: 'Deload 10% to clear accumulated fatigue.',
+        reason: isPlateMode
+          ? 'Drop 1 plate to clear accumulated fatigue.'
+          : 'Deload 10% to clear accumulated fatigue.',
       };
     });
 
@@ -549,7 +580,7 @@ export function calculateNextSessionTarget(
 
   // 8. TARGETED EXERCISE: Per-Set Focused Overload with Live Intra-Session Adaptation
   const todaySlots = options.todayLoggedSets
-    ? alignWorkingSetsToSlots(options.todayLoggedSets, targetSets)
+    ? alignWorkingSetsToSlots(projectSetForMode(options.todayLoggedSets), targetSets)
     : Array<AlignedSetSlot | null>(targetSets).fill(null);
 
   // Check how many sets logged TODAY already beat their own previous set baseline

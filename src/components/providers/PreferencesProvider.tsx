@@ -76,6 +76,8 @@ const FALLBACK_PREFERENCES: UserPreferences = {
   show_kg: true,
   show_lbs: false,
   primary_mass_unit: 'kg',
+  weight_mode: 'mass',
+  exercise_weight_modes: {},
   show_kcal: true,
   show_kj: false,
   primary_energy_unit: 'kcal',

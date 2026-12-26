@@ -59,6 +59,11 @@ function applySetLog(
     setLogId: s.id,
     setNumber: s.set_number,
     weightKg: Number(s.weight_kg),
+    weightMode: (s.weight_mode === 'plate' ? 'plate' : 'mass') as 'mass' | 'plate',
+    plateLevel:
+      s.plate_level !== undefined && s.plate_level !== null
+        ? Number(s.plate_level)
+        : null,
     reps: s.reps,
     isEstimated: s.is_estimated,
     isWarmup: s.is_warmup,
@@ -183,6 +188,8 @@ const AppDataContext = createContext<AppDataContextValue | null>(null);
 export interface LoggedSlotRecord {
   setLogId: string;
   weightKg: number;
+  weightMode?: 'mass' | 'plate';
+  plateLevel?: number | null;
   reps: number;
   isEstimated: boolean;
   loggedAt?: string;

@@ -1,9 +1,11 @@
-import type { ProgressionModelStyle, SplitProgressionPlan } from "../../types/database";
+import type { ProgressionModelStyle, SplitProgressionPlan, WeightMode } from "../../types/database";
 
 export interface LoggedSetInput {
   setLogId?: string;
   setNumber: number;
   weightKg: number;
+  weightMode?: WeightMode;
+  plateLevel?: number | null;
   reps: number;
   isEstimated: boolean;
   isWarmup?: boolean;
@@ -24,6 +26,7 @@ export interface ExerciseProgressionConfig {
   repMin: number;
   repMax: number;
   weightStepKg: number;
+  weightMode?: WeightMode;
 }
 
 export type ProgressionAction =

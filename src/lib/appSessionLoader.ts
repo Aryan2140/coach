@@ -69,6 +69,17 @@ export function normalizeUserPreferencesRow(
     show_kg: raw.show_kg ?? true,
     show_lbs: raw.show_lbs ?? false,
     primary_mass_unit: raw.primary_mass_unit ?? 'kg',
+    weight_mode: raw.weight_mode === 'plate' ? 'plate' : 'mass',
+    exercise_weight_modes:
+      raw.exercise_weight_modes &&
+      typeof raw.exercise_weight_modes === 'object' &&
+      !Array.isArray(raw.exercise_weight_modes)
+        ? Object.fromEntries(
+            Object.entries(raw.exercise_weight_modes).filter(
+              ([k, v]) => Boolean(k) && (v === 'mass' || v === 'plate')
+            )
+          )
+        : {},
     show_kcal: raw.show_kcal ?? true,
     show_kj: raw.show_kj ?? false,
     primary_energy_unit: raw.primary_energy_unit ?? 'kcal',

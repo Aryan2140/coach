@@ -3,6 +3,8 @@
 import React from 'react';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
+import { normalizeExerciseWeightModes, normalizeWeightMode } from '@/lib/units';
+import type { WeightMode } from '@/types/database';
 
 export function UnitPreferencesSection() {
   const { preferences, updatePreferences } = usePreferences();
@@ -20,6 +22,10 @@ export function UnitPreferencesSection() {
       : preferences.show_kj
       ? 'kj'
       : 'kcal';
+
+  const weightMode: WeightMode = normalizeWeightMode(preferences.weight_mode);
+  const exerciseOverrides = normalizeExerciseWeightModes(preferences.exercise_weight_modes);
+  const overrideCount = Object.keys(exerciseOverrides).length;
 
   const setMassMode = async (mode: 'kg' | 'lbs' | 'both') => {
     if (mode === 'kg') {
@@ -55,6 +61,74 @@ export function UnitPreferencesSection() {
           <span className="text-[12px] font-medium text-accent tabular-nums">
             1 kcal = 4.184 kJ
           </span>
+        </div>
+
+        {/* Weight Structure: Exact Weight vs Plate Number */}
+        <div className="rounded-xl bg-elevated border border-line p-3.5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-medium text-ink">Weight Structure</span>
+            <span className="text-[12px] font-semibold text-accent tabular-nums">
+              {weightMode === 'plate' ? 'Plate 1, 2, 3…' : preferences.primary_mass_unit}
+            </span>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Default weight structure"
+            className="relative grid grid-cols-2 p-1 rounded-xl bg-surface border border-line"
+          >
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-accent-tint border border-accent/45 transition-transform duration-200 ease-out motion-reduce:transition-none ${
+                weightMode === 'plate' ? 'translate-x-full' : 'translate-x-0'
+              }`}
+            />
+            <button
+              type="button"
+              data-testid="weight-mode-mass-btn"
+              aria-pressed={weightMode === 'mass'}
+              onClick={() => void updatePreferences({ weight_mode: 'mass' })}
+              className={`relative z-10 h-10 rounded-lg text-[12.5px] transition-colors ${
+                weightMode === 'mass'
+                  ? 'text-accent font-semibold'
+                  : 'text-muted font-medium hover:text-ink'
+              }`}
+            >
+              Exact Weight
+            </button>
+            <button
+              type="button"
+              data-testid="weight-mode-plate-btn"
+              aria-pressed={weightMode === 'plate'}
+              onClick={() => void updatePreferences({ weight_mode: 'plate' })}
+              className={`relative z-10 h-10 rounded-lg text-[12.5px] transition-colors ${
+                weightMode === 'plate'
+                  ? 'text-accent font-semibold'
+                  : 'text-muted font-medium hover:text-ink'
+              }`}
+            >
+              Plate # (1, 2, 3)
+            </button>
+          </div>
+
+          <p className="text-[11.5px] text-muted leading-snug">
+            Sets your default weight picker. You can switch any exercise individually during a workout and both histories stay saved.
+          </p>
+
+          {overrideCount > 0 && (
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-line">
+              <span className="text-[11.5px] text-muted tabular-nums">
+                {overrideCount} custom {overrideCount === 1 ? 'exercise' : 'exercises'} overridden
+              </span>
+              <button
+                type="button"
+                onClick={() => void updatePreferences({ exercise_weight_modes: {} })}
+                className="h-7 px-2.5 rounded-lg bg-surface border border-line text-[11.5px] font-medium text-accent hover:border-accent/45 transition-colors"
+              >
+                Reset
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Mass Units */}

@@ -9,8 +9,9 @@ import { usePreferences } from '@/components/providers/PreferencesProvider';
 import type { WorkoutPrChasePill } from '@/lib/friends';
 import type { CoachAdvicePart } from '@/lib/progressionEngine';
 import { formatRestClock } from '@/lib/restTimer';
+import { formatPlateLevel } from '@/lib/units';
 import { getExerciseGoalAccent } from '@/lib/workoutHelpers';
-import type { Exercise } from '@/types/database';
+import type { Exercise, WeightMode } from '@/types/database';
 
 const SLIDE_VARIANTS = {
   enter: (dir: number) => ({
@@ -33,6 +34,8 @@ interface ActiveSetCardProps {
   direction: number;
   currentExercise: Exercise | null;
   weightStepKg: number;
+  weightMode?: WeightMode;
+  onToggleWeightMode?: () => void;
   safeExerciseIdx: number;
   safeSetIdx: number;
   totalSetsForCurrent: number;
@@ -65,6 +68,8 @@ export function ActiveSetCard({
   direction,
   currentExercise,
   weightStepKg,
+  weightMode = 'mass',
+  onToggleWeightMode,
   safeExerciseIdx,
   safeSetIdx,
   totalSetsForCurrent,
@@ -306,12 +311,16 @@ export function ActiveSetCard({
                     Next Set {safeSetIdx + 1}/{setTotalDisplay}:
                   </span>
                   <span className="font-semibold text-ink">
-                    <UnitDisplay
-                      type="mass"
-                      value={weightKg}
-                      primaryClassName="font-semibold text-ink"
-                      secondaryClassName="hidden"
-                    />
+                    {weightMode === 'plate' ? (
+                      formatPlateLevel(weightKg, 'long')
+                    ) : (
+                      <UnitDisplay
+                        type="mass"
+                        value={weightKg}
+                        primaryClassName="font-semibold text-ink"
+                        secondaryClassName="hidden"
+                      />
+                    )}
                     {' x '}
                     {reps} reps
                   </span>
@@ -320,20 +329,41 @@ export function ActiveSetCard({
             ) : (
               <>
                 <TactileNumberPicker
-                  mode="weight"
+                  mode={weightMode === 'plate' ? 'plate' : 'weight'}
                   value={weightKg}
                   stepKg={Number(weightStepKg || 2.5)}
                   isUpgraded={isWeightUpgraded}
                   onChange={onWeightChange}
                   headerRight={
-                    preferences.show_kg && preferences.show_lbs ? (
-                      <UnitDisplay
-                        type="mass"
-                        value={weightKg}
-                        primaryClassName="hidden"
-                        secondaryClassName="text-[12px] font-medium text-muted tabular-nums"
-                      />
-                    ) : undefined
+                    <div className="flex items-center gap-2">
+                      {weightMode !== 'plate' &&
+                        preferences.show_kg &&
+                        preferences.show_lbs && (
+                          <UnitDisplay
+                            type="mass"
+                            value={weightKg}
+                            primaryClassName="hidden"
+                            secondaryClassName="text-[12px] font-medium text-muted tabular-nums"
+                          />
+                        )}
+                      {onToggleWeightMode && (
+                        <button
+                          type="button"
+                          data-testid="exercise-weight-mode-toggle"
+                          onClick={onToggleWeightMode}
+                          aria-label={
+                            weightMode === 'plate'
+                              ? `Switch ${currentExercise?.name ?? 'exercise'} to ${preferences.primary_mass_unit}`
+                              : `Switch ${currentExercise?.name ?? 'exercise'} to Plate numbers`
+                          }
+                          className="h-6 px-2 rounded-full bg-control border border-line hover:border-accent/45 text-[10.5px] font-semibold text-muted hover:text-ink transition-colors touch-manipulation"
+                        >
+                          {weightMode === 'plate'
+                            ? `Use ${preferences.primary_mass_unit}`
+                            : 'Use Plate #'}
+                        </button>
+                      )}
+                    </div>
                   }
                 />
 

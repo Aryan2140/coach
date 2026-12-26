@@ -151,6 +151,8 @@ export interface TodayHistorySessionLike {
     setLogId?: string;
     setNumber: number;
     weightKg: number;
+    weightMode?: 'mass' | 'plate';
+    plateLevel?: number | null;
     reps: number;
     isEstimated: boolean;
     isWarmup?: boolean;
@@ -190,6 +192,8 @@ export function hydrateTodaySplitLoggedSlots(
   {
     setLogId: string;
     weightKg: number;
+    weightMode?: 'mass' | 'plate';
+    plateLevel?: number | null;
     reps: number;
     isEstimated: boolean;
     loggedAt?: string;
@@ -200,6 +204,8 @@ export function hydrateTodaySplitLoggedSlots(
     {
       setLogId: string;
       weightKg: number;
+      weightMode?: 'mass' | 'plate';
+      plateLevel?: number | null;
       reps: number;
       isEstimated: boolean;
       loggedAt?: string;
@@ -219,9 +225,16 @@ export function hydrateTodaySplitLoggedSlots(
         const setIndex = Math.max(0, (Number(s.setNumber) || 1) - 1);
         const key = `${se.id}:${setIndex}`;
         if (!slots[key]) {
+          const mode = s.weightMode === 'plate' ? 'plate' : 'mass';
+          const plateVal =
+            s.plateLevel !== undefined && s.plateLevel !== null
+              ? Number(s.plateLevel)
+              : null;
           slots[key] = {
             setLogId: s.setLogId,
-            weightKg: Number(s.weightKg),
+            weightKg: mode === 'plate' ? (plateVal ?? Number(s.weightKg)) : Number(s.weightKg),
+            weightMode: mode,
+            plateLevel: plateVal,
             reps: s.reps,
             isEstimated: s.isEstimated,
             loggedAt: s.loggedAt ?? sess.startedAt,

@@ -51,7 +51,7 @@ export function SavedMealsTab({
             items={[
               {
                 id: 'import-export',
-                label: 'Import / Export JSON',
+                label: 'Import / Export',
                 icon: <Share2 className="w-3.5 h-3.5 text-positive" />,
                 onSelect: onOpenImport,
               },
@@ -81,7 +81,7 @@ export function SavedMealsTab({
               onClick: onNewMeal,
             },
             {
-              label: 'Import JSON',
+              label: 'Import Meals',
               variant: 'outline',
               icon: <Share2 className="w-3.5 h-3.5 text-positive" />,
               onClick: onOpenImport,
@@ -141,7 +141,7 @@ export function SavedMealsTab({
                       },
                       {
                         id: 'export',
-                        label: 'Export JSON',
+                        label: 'Export Meal',
                         icon: <Share2 className="w-3.5 h-3.5 text-positive" />,
                         onSelect: () => onExportMeal(meal.id),
                       },

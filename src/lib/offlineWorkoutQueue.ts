@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { SessionType } from '@/types/database';
+import type { SessionType, WeightMode } from '@/types/database';
 
 export type WorkoutSyncOp =
   | {
@@ -25,6 +25,8 @@ export type WorkoutSyncOp =
         split_exercise_id: string | null;
         set_number: number;
         weight_kg: number;
+        weight_mode?: WeightMode;
+        plate_level?: number | null;
         reps: number;
         is_estimated: boolean;
         is_warmup: boolean;
@@ -64,6 +66,8 @@ export interface PersistedActiveSession {
     {
       setLogId: string;
       weightKg: number;
+      weightMode?: WeightMode;
+      plateLevel?: number | null;
       reps: number;
       isEstimated: boolean;
       loggedAt?: string;

@@ -44,7 +44,7 @@ export function IngredientLibraryTab({
             items={[
               {
                 id: 'import-export',
-                label: 'Import / Export JSON',
+                label: 'Import / Export',
                 icon: <Share2 className="w-4 h-4 text-positive" />,
                 onSelect: onOpenImport,
               },
@@ -88,7 +88,7 @@ export function IngredientLibraryTab({
               onClick: onNewIngredient,
             },
             {
-              label: 'Import JSON',
+              label: 'Import Ingredients',
               variant: 'outline',
               icon: <Share2 className="w-4 h-4 text-positive" />,
               onClick: onOpenImport,
