@@ -2,10 +2,11 @@
 
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Info, ListChecks, Minus, Plus, Trash2 } from 'lucide-react';
+import { Flame, Info, ListChecks, Minus, Plus, Trash2, Trophy } from 'lucide-react';
 import { UnitDisplay } from '@/components/ui/UnitDisplay';
 import { TactileNumberPicker } from '@/components/workout/TactileNumberPicker';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
+import type { WorkoutPrChasePill } from '@/lib/friends';
 import type { CoachAdvicePart } from '@/lib/progressionEngine';
 import { formatRestClock } from '@/lib/restTimer';
 import { getExerciseGoalAccent } from '@/lib/workoutHelpers';
@@ -37,6 +38,8 @@ interface ActiveSetCardProps {
   totalSetsForCurrent: number;
   isInfinitySets?: boolean;
   adviceSentenceParts: CoachAdvicePart[];
+  friendPrChasePill?: WorkoutPrChasePill | null;
+  prBeatBanner?: string | null;
   loggedSlots: Record<string, { setLogId: string }>;
   currentRecordedSetId: string | null;
   weightKg: number;
@@ -67,6 +70,8 @@ export function ActiveSetCard({
   totalSetsForCurrent,
   isInfinitySets = false,
   adviceSentenceParts,
+  friendPrChasePill = null,
+  prBeatBanner = null,
   loggedSlots,
   currentRecordedSetId,
   weightKg,
@@ -202,6 +207,31 @@ export function ActiveSetCard({
                 </p>
               </div>
             )}
+
+            {prBeatBanner ? (
+              <div
+                role="status"
+                data-testid="workout-pr-beat-pill"
+                className="w-full rounded-xl bg-positive/14 border border-positive/40 px-3 py-1.5 flex items-center gap-2 text-positive"
+              >
+                <Trophy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <p className="text-[12px] font-semibold truncate">{prBeatBanner}</p>
+              </div>
+            ) : friendPrChasePill ? (
+              <div
+                data-testid="workout-friend-pr-pill"
+                className="w-full rounded-xl bg-accent-tint/85 border border-accent/35 px-3 py-1.5 flex items-center gap-2 text-accent"
+              >
+                {friendPrChasePill.isRevenge ? (
+                  <Trophy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Flame className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <p className="text-[12px] font-semibold text-ink truncate tabular-nums">
+                  {friendPrChasePill.message}
+                </p>
+              </div>
+            ) : null}
           </div>
 
           {/* Pickers Stack (switches to big rest countdown while resting between sets) */}

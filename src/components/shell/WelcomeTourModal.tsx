@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useSyncExternalStore } from 'react';
-import { Bell, Dumbbell, Flame, X } from 'lucide-react';
+import { Bell, Dumbbell, Flame, Users, X } from 'lucide-react';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import {
   COACH_TOUR_EVENT,
@@ -10,7 +10,7 @@ import {
   WELCOME_TOUR_SLIDES,
 } from '@/lib/onboardingTour';
 
-const SLIDE_ICONS = [Dumbbell, Flame, Bell];
+const SLIDE_ICONS = [Dumbbell, Flame, Users, Bell];
 
 function subscribeTour(callback: () => void): () => void {
   if (typeof window === 'undefined') return () => {};

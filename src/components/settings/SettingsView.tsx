@@ -3,10 +3,23 @@
 import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
-import { Bell, Check, Flame, Layers, Palette, Scale, TrendingUp, User } from 'lucide-react';
+import {
+  Bell,
+  Check,
+  Flame,
+  Home,
+  Layers,
+  Palette,
+  Scale,
+  TrendingUp,
+  User,
+  Users,
+} from 'lucide-react';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { AccountSection } from '@/components/settings/AccountSection';
+import { FriendsPreferencesSection } from '@/components/settings/FriendsPreferencesSection';
+import { HomePreferencesSection } from '@/components/settings/HomePreferencesSection';
 import { NotificationsSection } from '@/components/settings/NotificationsSection';
 import { ProgressPreferencesSection } from '@/components/settings/ProgressPreferencesSection';
 import { SplitsListSection } from '@/components/settings/SplitsListSection';
@@ -47,18 +60,22 @@ const SplitBuilderModal = dynamic(
 
 type SettingsTab =
   | 'notifications'
+  | 'home'
   | 'themes'
   | 'nutrition'
   | 'splits'
   | 'progress'
+  | 'friends'
   | 'units'
   | 'account';
 const VALID_SETTINGS_TABS = new Set<SettingsTab>([
   'notifications',
+  'home',
   'themes',
   'nutrition',
   'splits',
   'progress',
+  'friends',
   'units',
   'account',
 ]);
@@ -111,6 +128,12 @@ export function SettingsView() {
       icon: Bell,
     },
     {
+      id: 'home',
+      label: 'Home',
+      summary: 'Reorder or hide Home page widgets, or reset your Home layout to default.',
+      icon: Home,
+    },
+    {
       id: 'themes',
       label: 'Themes',
       summary: 'Pick your visual style and accent color.',
@@ -133,6 +156,12 @@ export function SettingsView() {
       label: 'Progress',
       summary: 'Arrange and toggle chart cards for the Training and Body & Fuel Progress tabs.',
       icon: TrendingUp,
+    },
+    {
+      id: 'friends',
+      label: 'Friends',
+      summary: 'Manage friends, privacy toggles, Home Friends widget, and 2-day Workout PR chase alerts.',
+      icon: Users,
     },
     {
       id: 'units',
@@ -202,7 +231,7 @@ export function SettingsView() {
             );
             tabEl?.focus();
           }}
-          className="flex sm:grid sm:grid-cols-7 gap-1 p-1 rounded-2xl bg-surface border border-line overflow-x-auto no-scrollbar"
+          className="flex lg:grid lg:grid-cols-9 gap-1 p-1 rounded-2xl bg-surface border border-line overflow-x-auto no-scrollbar"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -217,7 +246,7 @@ export function SettingsView() {
                 aria-controls={`settings-panel-${tab.id}`}
                 tabIndex={active ? 0 : -1}
                 onClick={() => setActiveTab(tab.id)}
-                className={`min-h-12 min-w-[64px] sm:min-w-0 shrink-0 sm:shrink rounded-xl text-[11px] sm:text-[12px] font-medium flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition-colors px-2 sm:px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`min-h-12 min-w-[64px] lg:min-w-0 shrink-0 lg:shrink rounded-xl text-[11px] lg:text-[12px] font-medium flex flex-col lg:flex-row items-center justify-center gap-0.5 lg:gap-1.5 transition-colors px-2 lg:px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   active
                     ? 'bg-elevated border border-line-strong text-accent font-semibold'
                     : 'text-muted hover:text-ink'
@@ -241,6 +270,7 @@ export function SettingsView() {
           role="tabpanel"
           aria-labelledby={`settings-tab-${activeTab}`}
         >
+          {activeTab === 'home' && <HomePreferencesSection />}
           {activeTab === 'units' && <UnitPreferencesSection />}
           {activeTab === 'themes' && <ThemePreferencesSection />}
           {activeTab === 'nutrition' && <NutritionSettingsPanel />}
@@ -262,6 +292,7 @@ export function SettingsView() {
             />
           )}
           {activeTab === 'progress' && <ProgressPreferencesSection />}
+          {activeTab === 'friends' && <FriendsPreferencesSection />}
           {activeTab === 'notifications' && <NotificationsSection />}
           {activeTab === 'account' && <AccountSection />}
         </div>

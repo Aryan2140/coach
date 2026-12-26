@@ -3,6 +3,7 @@ export type FeatureTipId =
   | 'nutrition'
   | 'cardio'
   | 'progress'
+  | 'friends'
   | 'alerts';
 
 export interface WelcomeTourSlide {
@@ -27,6 +28,11 @@ export const WELCOME_TOUR_SLIDES: WelcomeTourSlide[] = [
     id: 'nutrition',
     title: 'Adaptive Nutrition',
     body: 'Track daily macros or follow scheduled meal plans. Log weigh-ins under Progress to calculate your real maintenance calories with Adaptive TDEE.',
+  },
+  {
+    id: 'friends',
+    title: 'Friends & PR Rivalry',
+    body: 'Add training partners by @handle under Progress -> Friends to compare lifts, run weekly challenges, and see 2-day PR chase callouts while lifting. Customize privacy or Home layout anytime in Settings.',
   },
   {
     id: 'timers',
@@ -55,6 +61,11 @@ export const FEATURE_TIPS: Record<FeatureTipId, FeatureTipContent> = {
     id: 'progress',
     title: 'Custom Progress Cards',
     body: 'Tap Edit in the top right to hide or reorder cards. Log 4+ weigh-ins and 7+ full nutrition days in Bodyweight & Adaptive TDEE to estimate real maintenance.',
+  },
+  friends: {
+    id: 'friends',
+    title: 'Friends & PR Chase',
+    body: 'Search any lift to compare e1RM, 12-week progress, or strength-to-bodyweight ratio. When a friend hits a PR, you will see a chase pill in Workout for 2 days. Beat it to alert them back.',
   },
   alerts: {
     id: 'alerts',

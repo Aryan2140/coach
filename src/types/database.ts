@@ -410,6 +410,7 @@ export type NotificationType =
   | 'protein_checkin'
   | 'phase_review'
   | 'hydration'
+  | 'friend_pr_beat'
   | 'test';
 
 export type PhaseReviewCadence = 'weekly' | 'biweekly';
@@ -498,4 +499,70 @@ export interface ScheduledPushJob {
   created_at: string;
   updated_at: string;
 }
+
+export type FriendshipStatus = 'pending' | 'accepted' | 'blocked';
+export type FriendComparisonMode = 'e1rm' | 'progress_12w' | 'strength_ratio';
+export type FriendReactionEmoji = 'fire' | 'muscle' | 'bolt';
+export type FriendChallengeMetric = 'sessions' | 'cardio_minutes' | 'prs';
+
+export interface Friendship {
+  id: string;
+  requester_id: string;
+  addressee_id: string;
+  status: FriendshipStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FriendSettings {
+  user_id: string;
+  allow_friend_requests: boolean;
+  show_prs: boolean;
+  show_cardio: boolean;
+  show_bodyweight: boolean;
+  show_workout_completions: boolean;
+  home_friends_widget_enabled: boolean;
+  workout_pr_pills_enabled: boolean;
+  pr_beat_alerts_enabled: boolean;
+  allow_reactions: boolean;
+  default_comparison_mode: FriendComparisonMode;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface FriendPrEvent {
+  id: string;
+  user_id: string;
+  exercise_id: string | null;
+  exercise_name: string;
+  exercise_key: string;
+  weight_kg: number;
+  reps: number;
+  e1rm_kg: number;
+  beats_user_id: string | null;
+  beats_event_id: string | null;
+  previous_e1rm_kg: number | null;
+  created_at: string;
+}
+
+export interface FriendReaction {
+  id: string;
+  sender_id: string;
+  recipient_id: string;
+  target_type: 'pr_event' | 'workout_log' | 'challenge';
+  target_id: string;
+  emoji: FriendReactionEmoji;
+  created_at: string;
+}
+
+export interface FriendChallenge {
+  id: string;
+  creator_id: string;
+  opponent_id: string;
+  metric: FriendChallengeMetric;
+  week_start_iso: string;
+  status: 'active' | 'declined';
+  created_at: string;
+}
+
 

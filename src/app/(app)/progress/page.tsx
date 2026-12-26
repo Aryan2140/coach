@@ -1,5 +1,10 @@
+import { Suspense } from 'react';
 import { ProgressView } from '@/components/progress/ProgressView';
 
 export default function ProgressPage() {
-  return <ProgressView />;
+  return (
+    <Suspense fallback={null}>
+      <ProgressView />
+    </Suspense>
+  );
 }

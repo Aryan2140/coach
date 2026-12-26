@@ -1,0 +1,284 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  buildHomeFriendsCallout,
+  computeFriendE1RM,
+  createDefaultFriendSettings,
+  didSetBeatPrEvent,
+  getMondayWeekStartIso,
+  isWithinRecentPrWindow,
+  normalizeExerciseKey,
+  normalizeFriendSettings,
+  selectWorkoutPrChasePill,
+  sortExerciseComparisonRows,
+} from '../src/lib/friends.ts';
+import {
+  createDefaultHomeLayout,
+  DEFAULT_HOME_WIDGET_ORDER,
+  moveHomeWidget,
+  normalizeHomeLayout,
+} from '../src/lib/homeLayout.ts';
+import { FEATURE_TIPS, WELCOME_TOUR_SLIDES } from '../src/lib/onboardingTour.ts';
+
+const KG_ONLY = { show_kg: true, show_lbs: false, primary_mass_unit: 'kg' };
+
+test('friends: exercise key normalization, E1RM, and comparison sorting work across modes', () => {
+  assert.equal(normalizeExerciseKey('  Barbell Bench Press! '), 'barbell bench press');
+  assert.equal(computeFriendE1RM(100, 1), 100);
+  assert.equal(computeFriendE1RM(100, 6), 120);
+
+  const rows = [
+    {
+      userId: 'u1',
+      username: 'aryan',
+      displayName: 'Aryan',
+      isSelf: true,
+      bestWeightKg: 100,
+      bestReps: 5,
+      bestE1rmKg: 116.7,
+      progress12wPct: 8.5,
+      strengthRatio: 1.45,
+      lastLoggedAt: '2026-12-25T10:00:00Z',
+    },
+    {
+      userId: 'u2',
+      username: 'alex',
+      displayName: 'Alex',
+      isSelf: false,
+      bestWeightKg: 90,
+      bestReps: 6,
+      bestE1rmKg: 108,
+      progress12wPct: 14.2,
+      strengthRatio: 1.62,
+      lastLoggedAt: '2026-12-25T10:00:00Z',
+    },
+  ];
+
+  assert.equal(sortExerciseComparisonRows(rows, 'e1rm')[0].username, 'aryan');
+  assert.equal(sortExerciseComparisonRows(rows, 'progress_12w')[0].username, 'alex');
+  assert.equal(sortExerciseComparisonRows(rows, 'strength_ratio')[0].username, 'alex');
+});
+
+test('friends: 2-day Workout PR chase pill prioritizes revenge PRs, hides expired >48h PRs, and clears once beaten', () => {
+  const nowMs = new Date('2026-12-26T12:00:00Z').getTime();
+
+  assert.equal(isWithinRecentPrWindow('2026-12-25T12:00:00Z', nowMs), true);
+  assert.equal(isWithinRecentPrWindow('2026-12-23T11:00:00Z', nowMs), false);
+
+  const recentPrEvents = [
+    {
+      id: 'ev-old',
+      userId: 'u-old',
+      username: 'sam',
+      displayName: 'Sam',
+      isSelf: false,
+      exerciseName: 'Bench Press',
+      exerciseKey: 'bench press',
+      weightKg: 120,
+      reps: 5,
+      e1rmKg: 140,
+      beatsUserId: null,
+      beatsUsername: null,
+      previousE1rmKg: null,
+      createdAt: '2026-12-22T12:00:00Z', // > 48h old
+      isWithin48h: false,
+      reactions: { fire: 0, muscle: 0, bolt: 0 },
+      myReaction: null,
+      allowReactions: true,
+    },
+    {
+      id: 'ev-fresh',
+      userId: 'u-alex',
+      username: 'alex',
+      displayName: 'Alex',
+      isSelf: false,
+      exerciseName: 'Bench Press',
+      exerciseKey: 'bench press',
+      weightKg: 100,
+      reps: 6,
+      e1rmKg: 120,
+      beatsUserId: 'u-me',
+      beatsUsername: 'aryan',
+      previousE1rmKg: 116.7,
+      createdAt: '2026-12-25T14:00:00Z',
+      isWithin48h: true,
+      reactions: { fire: 1, muscle: 0, bolt: 0 },
+      myReaction: null,
+      allowReactions: true,
+    },
+  ];
+
+  const pill = selectWorkoutPrChasePill({
+    exerciseName: 'Bench Press',
+    currentUserId: 'u-me',
+    recentPrEvents,
+    unitPrefs: KG_ONLY,
+    nowMs,
+  });
+
+  assert.ok(pill);
+  assert.equal(pill.friendUsername, 'alex');
+  assert.equal(pill.isRevenge, true);
+  assert.match(pill.message, /@alex beat your PR/);
+  assert.doesNotMatch(pill.message, /\u2014/);
+
+  // Beating Alex's 100kg x 6 (120 e1RM) with 105kg x 6 (126 e1RM)
+  assert.equal(
+    didSetBeatPrEvent(105, 6, {
+      weightKg: pill.targetWeightKg,
+      reps: pill.targetReps,
+      e1rmKg: pill.targetE1rmKg,
+    }),
+    true
+  );
+  assert.equal(
+    didSetBeatPrEvent(95, 5, {
+      weightKg: pill.targetWeightKg,
+      reps: pill.targetReps,
+      e1rmKg: pill.targetE1rmKg,
+    }),
+    false
+  );
+
+  // Once the user logs a stronger PR after Alex's event, the chase pill clears
+  const cleared = selectWorkoutPrChasePill({
+    exerciseName: 'Bench Press',
+    currentUserId: 'u-me',
+    recentPrEvents: [
+      ...recentPrEvents,
+      {
+        ...recentPrEvents[1],
+        id: 'ev-me-win',
+        userId: 'u-me',
+        username: 'aryan',
+        displayName: 'Aryan',
+        isSelf: true,
+        weightKg: 105,
+        reps: 6,
+        e1rmKg: 126,
+        beatsUserId: 'u-alex',
+        beatsUsername: 'alex',
+        createdAt: '2026-12-26T10:00:00Z',
+      },
+    ],
+    unitPrefs: KG_ONLY,
+    nowMs,
+  });
+  assert.equal(cleared, null);
+});
+
+test('friends: Home callout prioritizes PR taken > fresh friend PR > workout completed ahead > challenge', () => {
+  const nowMs = new Date('2026-12-26T12:00:00Z').getTime();
+  const baseOverview = {
+    me: { id: 'u-me', username: 'aryan', displayName: 'Aryan' },
+    settings: createDefaultFriendSettings('u-me'),
+    friends: [
+      {
+        friendshipId: 'f1',
+        user: { id: 'u-alex', username: 'alex', displayName: 'Alex' },
+        sharesPrs: true,
+        sharesCardio: true,
+        sharesBodyweight: false,
+        sharesWorkouts: true,
+        allowReactions: true,
+      },
+    ],
+    incomingRequests: [],
+    outgoingRequests: [],
+    searchableExercises: [],
+    comparisonsByExerciseKey: {},
+    recentPrEvents: [],
+    todayFriendWorkouts: [
+      {
+        workoutLogId: 'wl-1',
+        userId: 'u-alex',
+        username: 'alex',
+        displayName: 'Alex',
+        splitName: 'Push Day',
+        startedAt: '2026-12-26T08:00:00Z',
+        setCount: 14,
+        reactions: { fire: 0, muscle: 0, bolt: 0 },
+        myReaction: null,
+        allowReactions: true,
+      },
+    ],
+    userWorkedOutToday: false,
+    challenges: [],
+  };
+
+  const paceCallout = buildHomeFriendsCallout({
+    overview: baseOverview,
+    unitPrefs: KG_ONLY,
+    nowMs,
+  });
+  assert.equal(paceCallout.kind, 'workout_ahead');
+  assert.match(paceCallout.headline, /@alex already finished Push Day/);
+
+  const prTakenCallout = buildHomeFriendsCallout({
+    overview: {
+      ...baseOverview,
+      recentPrEvents: [
+        {
+          id: 'ev-1',
+          userId: 'u-alex',
+          username: 'alex',
+          displayName: 'Alex',
+          isSelf: false,
+          exerciseName: 'Bench Press',
+          exerciseKey: 'bench press',
+          weightKg: 102.5,
+          reps: 5,
+          e1rmKg: 119.6,
+          beatsUserId: 'u-me',
+          beatsUsername: 'aryan',
+          previousE1rmKg: 116.7,
+          createdAt: '2026-12-26T09:00:00Z',
+          isWithin48h: true,
+          reactions: { fire: 0, muscle: 0, bolt: 0 },
+          myReaction: null,
+          allowReactions: true,
+        },
+      ],
+    },
+    unitPrefs: KG_ONLY,
+    nowMs,
+  });
+  assert.equal(prTakenCallout.kind, 'pr_taken');
+  assert.equal(prTakenCallout.badge, 'PR Taken');
+  assert.equal(prTakenCallout.ctaHref, '/workout');
+});
+
+test('friends: settings normalization, Monday week start, home layout restructure/reset, and tour copy have no em dashes', () => {
+  const settings = normalizeFriendSettings(
+    { show_bodyweight: true, default_comparison_mode: 'invalid' },
+    'u-1'
+  );
+  assert.equal(settings.show_bodyweight, true);
+  assert.equal(settings.default_comparison_mode, 'e1rm');
+  assert.equal(createDefaultFriendSettings('u-1').show_bodyweight, false);
+
+  // Sunday Dec 27, 2026 -> Monday Dec 21, 2026
+  assert.equal(getMondayWeekStartIso(new Date('2026-12-27T10:00:00Z')), '2026-12-21');
+  // Monday Dec 21, 2026 -> Monday Dec 21, 2026
+  assert.equal(getMondayWeekStartIso(new Date('2026-12-21T01:00:00Z')), '2026-12-21');
+
+  const defaultHome = createDefaultHomeLayout();
+  assert.deepEqual(defaultHome.order, DEFAULT_HOME_WIDGET_ORDER);
+  const moved = moveHomeWidget(defaultHome.order, 1, -1);
+  assert.equal(moved[0], 'friends');
+  const normalizedHome = normalizeHomeLayout({
+    order: ['macro_progress', 'unknown_id'],
+    hidden: { friends: true },
+  });
+  assert.equal(normalizedHome.order[0], 'macro_progress');
+  assert.equal(normalizedHome.order.length, DEFAULT_HOME_WIDGET_ORDER.length);
+  assert.equal(normalizedHome.hidden.friends, true);
+
+  assert.ok(WELCOME_TOUR_SLIDES.some((s) => s.id === 'friends'));
+  assert.ok(FEATURE_TIPS.friends);
+  for (const slide of WELCOME_TOUR_SLIDES) {
+    assert.doesNotMatch(slide.title, /\u2014/);
+    assert.doesNotMatch(slide.body, /\u2014/);
+  }
+  assert.doesNotMatch(FEATURE_TIPS.friends.body, /\u2014/);
+});

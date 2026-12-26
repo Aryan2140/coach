@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   Activity,
   BarChart3,
@@ -18,6 +19,7 @@ import {
   SlidersHorizontal,
   TrendingUp,
   Trophy,
+  Users,
   Utensils,
   Zap,
 } from 'lucide-react';
@@ -55,6 +57,7 @@ import {
 } from '@/lib/progressLayout';
 import { BodyweightTdeeCard } from '@/components/progress/BodyweightTdeeCard';
 import { ProgressFeedbackTab } from '@/components/progress/ProgressFeedbackTab';
+import { ProgressFriendsTab } from '@/components/progress/ProgressFriendsTab';
 import { getTodayIsoDate } from '@/lib/schedule';
 import { createClient } from '@/lib/supabase/client';
 import { kgToLbs } from '@/lib/units';
@@ -62,7 +65,14 @@ import { useNutritionPhase } from '@/lib/useNutritionPhase';
 import { buildWeeklyFeedbackReport } from '@/lib/weeklyFeedbackEngine';
 import type { BodyweightLog, CardioLog } from '@/types/database';
 
-type ProgressMenuSection = 'training' | 'body' | 'feedback';
+type ProgressMenuSection = 'training' | 'body' | 'feedback' | 'friends';
+
+const VALID_PROGRESS_SECTIONS = new Set<ProgressMenuSection>([
+  'training',
+  'body',
+  'feedback',
+  'friends',
+]);
 
 const TIMEFRAMES: ProgressTimeframe[] = ['4W', '12W', '6M', 'All'];
 
@@ -74,6 +84,7 @@ const PROGRESS_SECTIONS: Array<{
   { id: 'training', label: 'Training', icon: Dumbbell },
   { id: 'body', label: 'Body & Fuel', icon: HeartPulse },
   { id: 'feedback', label: 'Feedback', icon: CoachAiIcon },
+  { id: 'friends', label: 'Friends', icon: Users },
 ];
 
 function formatShortDate(iso: string): string {
@@ -83,6 +94,7 @@ function formatShortDate(iso: string): string {
 }
 
 export function ProgressView() {
+  const searchParams = useSearchParams();
   const {
     userId,
     exercises,
@@ -99,7 +111,17 @@ export function ProgressView() {
   const energyUnit = preferences.primary_energy_unit;
   const useImperial = massUnit === 'lbs';
 
-  const [activeSection, setActiveSection] = useState<ProgressMenuSection>('training');
+  const tabParam = searchParams.get('tab') as ProgressMenuSection | null;
+  const initialSection: ProgressMenuSection =
+    tabParam && VALID_PROGRESS_SECTIONS.has(tabParam) ? tabParam : 'training';
+  const [activeSection, setActiveSection] = useState<ProgressMenuSection>(initialSection);
+  const [lastTabParam, setLastTabParam] = useState<string | null>(tabParam);
+  if (tabParam !== lastTabParam) {
+    setLastTabParam(tabParam);
+    if (tabParam && VALID_PROGRESS_SECTIONS.has(tabParam)) {
+      setActiveSection(tabParam);
+    }
+  }
   const [timeframe, setTimeframe] = useState<ProgressTimeframe>('12W');
   const [correlationMetric, setCorrelationMetric] = useState<'energy' | 'protein'>('energy');
   const [exerciseSearchOpen, setExerciseSearchOpen] = useState(false);
@@ -2068,7 +2090,7 @@ export function ProgressView() {
             );
             tabEl?.focus();
           }}
-          className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-surface border border-line"
+          className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-surface border border-line"
         >
           {PROGRESS_SECTIONS.map((sec) => {
             const Icon = sec.icon;
@@ -2083,7 +2105,7 @@ export function ProgressView() {
                 aria-controls={`progress-panel-${sec.id}`}
                 tabIndex={active ? 0 : -1}
                 onClick={() => setActiveSection(sec.id)}
-                className={`h-10 px-2 rounded-xl text-[12px] inline-flex items-center justify-center gap-1.5 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`h-10 px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-[12px] inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   active
                     ? 'bg-elevated border border-accent/40 text-accent font-semibold'
                     : 'border border-transparent text-muted font-medium hover:text-ink'
@@ -2110,6 +2132,8 @@ export function ProgressView() {
               await updatePreferences({ daily_energy_target_kcal: kcal });
             }}
           />
+        ) : activeSection === 'friends' ? (
+          <ProgressFriendsTab />
         ) : (
           <>
             {/* Global Timeframe Selector */}

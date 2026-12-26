@@ -12,12 +12,20 @@ import {
   readCardioTimerState,
   type CardioTimerState,
 } from '@/lib/cardio';
+import { FriendsHomeWidget } from '@/components/home/FriendsHomeWidget';
 import { MacroProgressWidget } from '@/components/home/MacroProgressWidget';
 import { NextMealWidget } from '@/components/home/NextMealWidget';
 import { RemainingMacrosCard } from '@/components/home/RemainingMacrosCard';
 import { SetupChecklistCard } from '@/components/home/SetupChecklistCard';
 import { TodaySplitWidget } from '@/components/home/TodaySplitWidget';
+import {
+  HOME_LAYOUT_EVENT,
+  readHomeLayout,
+  type HomeLayoutPreferences,
+  type HomeWidgetId,
+} from '@/lib/homeLayout';
 import { needsInitialMacroSetup } from '@/lib/tdeeCalculator';
+import { useFriendsOverview } from '@/lib/useFriendsOverview';
 import {
   EndOfPhaseModal,
   PhaseQuickActionSheet,
@@ -107,6 +115,29 @@ export function HomeView() {
   const [phaseQuickOpen, setPhaseQuickOpen] = useState(false);
   const [phaseSetupOpen, setPhaseSetupOpen] = useState(false);
   const [endPhaseOpen, setEndPhaseOpen] = useState(false);
+
+  const [homeLayout, setHomeLayout] = useState<HomeLayoutPreferences>(() =>
+    readHomeLayout(userId)
+  );
+  const [homeLayoutUserId, setHomeLayoutUserId] = useState(userId);
+  if (userId !== homeLayoutUserId) {
+    setHomeLayoutUserId(userId);
+    setHomeLayout(readHomeLayout(userId));
+  }
+
+  useEffect(() => {
+    const syncLayout = () => setHomeLayout(readHomeLayout(userId));
+    window.addEventListener(HOME_LAYOUT_EVENT, syncLayout);
+    window.addEventListener('storage', syncLayout);
+    return () => {
+      window.removeEventListener(HOME_LAYOUT_EVENT, syncLayout);
+      window.removeEventListener('storage', syncLayout);
+    };
+  }, [userId]);
+
+  const { data: friendsOverview } = useFriendsOverview(
+    Boolean(userId) && !homeLayout.hidden.friends
+  );
 
   const {
     activePhase,
@@ -445,45 +476,88 @@ export function HomeView() {
       />
 
       <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-3">
-        <div
-          className={
-            preferences.nutrition_mode !== 'meal_plan' ? 'md:col-span-2' : ''
+        {homeLayout.order.map((widgetId: HomeWidgetId) => {
+          if (homeLayout.hidden[widgetId]) return null;
+
+          if (widgetId === 'today_split') {
+            return (
+              <div
+                key="today_split"
+                className={
+                  preferences.nutrition_mode !== 'meal_plan' ||
+                  homeLayout.hidden.next_meal
+                    ? 'md:col-span-2'
+                    : ''
+                }
+              >
+                <TodaySplitWidget
+                  splits={splits}
+                  selectedSplit={selectedSplit}
+                  dailyGoal={dailyGoal}
+                  isDeloadActive={isActiveDeloadPhase(activePhase, phaseTodayIso)}
+                  activeExerciseCount={activeSplitExercises.length}
+                  sessionMode={sessionMode}
+                  onSetSessionMode={setSessionMode}
+                  onOpenSwitchSplit={() => setSwitchSplitOpen(true)}
+                  onOpenWorkout={() => handleOpenCoachWorkout(null)}
+                  onCreateSplit={openCreateSplit}
+                  onImportSplit={() => setShareMode('import')}
+                />
+              </div>
+            );
           }
-        >
-          <TodaySplitWidget
-            splits={splits}
-            selectedSplit={selectedSplit}
-            dailyGoal={dailyGoal}
-            isDeloadActive={isActiveDeloadPhase(activePhase, phaseTodayIso)}
-            activeExerciseCount={activeSplitExercises.length}
-            sessionMode={sessionMode}
-            onSetSessionMode={setSessionMode}
-            onOpenSwitchSplit={() => setSwitchSplitOpen(true)}
-            onOpenWorkout={() => handleOpenCoachWorkout(null)}
-            onCreateSplit={openCreateSplit}
-            onImportSplit={() => setShareMode('import')}
-          />
-        </div>
 
-        {preferences.nutrition_mode === 'meal_plan' && (
-          <NextMealWidget
-            nextMeal={nextMeal}
-            hasScheduledMealsToday={scheduledMealsToday.length > 0}
-            undoState={undoState}
-            onCompleteMeal={handleCompleteNextMeal}
-            onUndoMeal={handleUndoMeal}
-          />
-        )}
+          if (widgetId === 'friends') {
+            if (
+              !friendsOverview ||
+              friendsOverview.settings.home_friends_widget_enabled === false
+            ) {
+              return null;
+            }
+            return (
+              <div key="friends" className="md:col-span-2">
+                <FriendsHomeWidget overview={friendsOverview} />
+              </div>
+            );
+          }
 
-        <MacroProgressWidget
-          totals={totals}
-          resolvedTargets={resolvedTargets}
-          customNutrients={preferences.custom_nutrients ?? []}
-          onOpenLogMacros={openLogMacros}
-        />
+          if (widgetId === 'next_meal') {
+            if (preferences.nutrition_mode !== 'meal_plan') return null;
+            return (
+              <NextMealWidget
+                key="next_meal"
+                nextMeal={nextMeal}
+                hasScheduledMealsToday={scheduledMealsToday.length > 0}
+                undoState={undoState}
+                onCompleteMeal={handleCompleteNextMeal}
+                onUndoMeal={handleUndoMeal}
+              />
+            );
+          }
+
+          if (widgetId === 'macro_progress') {
+            return (
+              <MacroProgressWidget
+                key="macro_progress"
+                totals={totals}
+                resolvedTargets={resolvedTargets}
+                customNutrients={preferences.custom_nutrients ?? []}
+                onOpenLogMacros={openLogMacros}
+              />
+            );
+          }
+
+          if (widgetId === 'remaining_macros') {
+            return (
+              <div key="remaining_macros" className="md:col-span-2">
+                <RemainingMacrosCard remaining={remaining} />
+              </div>
+            );
+          }
+
+          return null;
+        })}
       </div>
-
-      <RemainingMacrosCard remaining={remaining} />
 
       <SwitchSplitModal
         isOpen={switchSplitOpen}

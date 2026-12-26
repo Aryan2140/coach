@@ -7,7 +7,7 @@ import {
 } from '../src/lib/onboardingTour.ts';
 
 test('onboarding tour and contextual feature tips contain no em dashes and stay concise', () => {
-  assert.equal(WELCOME_TOUR_SLIDES.length, 3);
+  assert.equal(WELCOME_TOUR_SLIDES.length, 4);
   for (const slide of WELCOME_TOUR_SLIDES) {
     assert.ok(!slide.title.includes('—'), `Em dash found in slide title: ${slide.title}`);
     assert.ok(!slide.body.includes('—'), `Em dash found in slide body: ${slide.body}`);

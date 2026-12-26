@@ -55,6 +55,12 @@ import {
 } from '@/lib/nutritionCoach';
 import { getTodayIsoDate, isSplitScheduledOnDate } from '@/lib/schedule';
 import { lbsToKg } from '@/lib/units';
+import {
+  computeFriendE1RM,
+  didSetBeatPrEvent,
+  selectWorkoutPrChasePill,
+} from '@/lib/friends';
+import { emitFriendsUpdated, useFriendsOverview } from '@/lib/useFriendsOverview';
 import { useNutritionPhase } from '@/lib/useNutritionPhase';
 import {
   buildExerciseListItems,
@@ -118,11 +124,13 @@ export function WorkoutView() {
   } = useWorkoutSession();
   const { openLogUnscheduled } = useQuickActions();
   const { activePhase, todayIso: phaseTodayIso } = useNutritionPhase(userId);
+  const { data: friendsOverview } = useFriendsOverview(Boolean(userId));
   const isDeloadActive = isActiveDeloadPhase(activePhase, phaseTodayIso);
   const router = useRouter();
 
   const [direction, setDirection] = useState(1);
   const [deleteToast, setDeleteToast] = useState<string | null>(null);
+  const [prBeatBanner, setPrBeatBanner] = useState<string | null>(null);
   const [manualSessionReset, setManualSessionReset] = useState(false);
 
   const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
@@ -695,6 +703,28 @@ export function WorkoutView() {
     void cancelRestTimerPush();
   };
 
+  const friendPrChasePill = useMemo(() => {
+    if (!currentExercise || !userId || !friendsOverview) return null;
+    if (friendsOverview.settings.workout_pr_pills_enabled === false) return null;
+    return selectWorkoutPrChasePill({
+      exerciseName: currentExercise.name,
+      currentUserId: userId,
+      recentPrEvents: friendsOverview.recentPrEvents,
+      unitPrefs: {
+        show_kg: preferences.show_kg,
+        show_lbs: preferences.show_lbs,
+        primary_mass_unit: preferences.primary_mass_unit,
+      },
+    });
+  }, [
+    currentExercise,
+    userId,
+    friendsOverview,
+    preferences.show_kg,
+    preferences.show_lbs,
+    preferences.primary_mass_unit,
+  ]);
+
   const canGoBack = isSwitchedMode
     ? safeSetIdx > 0
     : safeExerciseIdx > 0 || safeSetIdx > 0;
@@ -909,6 +939,54 @@ export function WorkoutView() {
         logged_at: nowIso,
       },
     });
+
+    // Check if this logged set is a new personal PR or beats a friend's recent 2-day PR
+    if (!isEstimated && cleanWeight > 0 && reps > 0) {
+      const loggedE1rm = computeFriendE1RM(cleanWeight, reps);
+      const pastSessions = historyByExercise[currentExercise.id] ?? [];
+      let prevBestE1rm = 0;
+      for (const sess of pastSessions) {
+        for (const s of sess.sets) {
+          if (s.isWarmup) continue;
+          const e = computeFriendE1RM(s.weightKg, s.reps);
+          if (e > prevBestE1rm) prevBestE1rm = e;
+        }
+      }
+      const isPersonalPr = loggedE1rm > prevBestE1rm + 0.05;
+      const beatFriendPr = Boolean(
+        friendPrChasePill &&
+          didSetBeatPrEvent(cleanWeight, reps, {
+            weightKg: friendPrChasePill.targetWeightKg,
+            reps: friendPrChasePill.targetReps,
+            e1rmKg: friendPrChasePill.targetE1rmKg,
+          })
+      );
+
+      if (isPersonalPr || beatFriendPr) {
+        if (beatFriendPr && friendPrChasePill) {
+          setPrBeatBanner(
+            `Crown taken! You beat @${friendPrChasePill.friendUsername} on ${currentExercise.name}.`
+          );
+          window.setTimeout(() => setPrBeatBanner(null), 6000);
+        }
+        void fetch('/api/friends/pr-events', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            exerciseId: currentExercise.id,
+            exerciseName: currentExercise.name,
+            weightKg: cleanWeight,
+            reps,
+          }),
+        })
+          .then((res) => {
+            if (res.ok) emitFriendsUpdated();
+          })
+          .catch(() => {
+            // Non-fatal while offline
+          });
+      }
+    }
 
     setDirection(1);
 
@@ -1319,6 +1397,8 @@ export function WorkoutView() {
               totalSetsForCurrent={totalSetsForCurrent}
               isInfinitySets={isSwitchedMode}
               adviceSentenceParts={adviceSentenceParts}
+              friendPrChasePill={friendPrChasePill}
+              prBeatBanner={prBeatBanner}
               loggedSlots={effectiveLoggedSlots}
               currentRecordedSetId={currentRecorded?.setLogId ?? null}
               weightKg={weightKg}
