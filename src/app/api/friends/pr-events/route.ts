@@ -145,38 +145,52 @@ export async function POST(request: Request) {
 
     // If the user beat a friend's recent PR, optionally send a short playful push alert to that friend
     if (beatsUserId) {
-      const [myProfRes, friendProfRes, friendSettingsRes, friendNotifRes, friendUserPrefsRes] =
-        await Promise.all([
-          db
-            .from('profiles')
-            .select('username')
-            .eq('id', user.id)
-            .maybeSingle<Pick<Profile, 'username'>>(),
-          db
-            .from('profiles')
-            .select('username')
-            .eq('id', beatsUserId)
-            .maybeSingle<Pick<Profile, 'username'>>(),
-          db
-            .from('friend_settings')
-            .select('pr_beat_alerts_enabled')
-            .eq('user_id', beatsUserId)
-            .maybeSingle<Pick<FriendSettings, 'pr_beat_alerts_enabled'>>(),
-          db
-            .from('notification_preferences')
-            .select('enabled')
-            .eq('user_id', beatsUserId)
-            .maybeSingle<Pick<NotificationPreferences, 'enabled'>>(),
-          db
-            .from('user_preferences')
-            .select('show_kg, show_lbs, primary_mass_unit')
-            .eq('user_id', beatsUserId)
-            .maybeSingle<Pick<UserPreferences, 'show_kg' | 'show_lbs' | 'primary_mass_unit'>>(),
-        ]);
+      const [
+        myProfRes,
+        friendProfRes,
+        friendSettingsRes,
+        friendNotifRes,
+        friendUserPrefsRes,
+        friendMuteRes,
+      ] = await Promise.all([
+        db
+          .from('profiles')
+          .select('username')
+          .eq('id', user.id)
+          .maybeSingle<Pick<Profile, 'username'>>(),
+        db
+          .from('profiles')
+          .select('username')
+          .eq('id', beatsUserId)
+          .maybeSingle<Pick<Profile, 'username'>>(),
+        db
+          .from('friend_settings')
+          .select('pr_beat_alerts_enabled')
+          .eq('user_id', beatsUserId)
+          .maybeSingle<Pick<FriendSettings, 'pr_beat_alerts_enabled'>>(),
+        db
+          .from('notification_preferences')
+          .select('enabled')
+          .eq('user_id', beatsUserId)
+          .maybeSingle<Pick<NotificationPreferences, 'enabled'>>(),
+        db
+          .from('user_preferences')
+          .select('show_kg, show_lbs, primary_mass_unit')
+          .eq('user_id', beatsUserId)
+          .maybeSingle<Pick<UserPreferences, 'show_kg' | 'show_lbs' | 'primary_mass_unit'>>(),
+        db
+          .from('friend_mutes')
+          .select('muted_user_id')
+          .eq('user_id', beatsUserId)
+          .eq('muted_user_id', user.id)
+          .maybeSingle<{ muted_user_id: string }>(),
+      ]);
 
       beatenUsername = friendProfRes.data?.username ?? null;
       const myUsername = myProfRes.data?.username ?? 'A friend';
+      const isMutedByFriend = Boolean(friendMuteRes.data);
       const friendAllowsAlert =
+        !isMutedByFriend &&
         (friendSettingsRes.data?.pr_beat_alerts_enabled ?? true) &&
         Boolean(friendNotifRes.data?.enabled);
 

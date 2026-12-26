@@ -2059,7 +2059,7 @@ export function ProgressView() {
       <div className="space-y-3">
         <FeatureTipBanner tipId="progress" />
 
-        {/* Progress Sub-Menu Tabs: Training | Body & Fuel | Feedback */}
+        {/* Progress Sub-Menu Tabs: Training | Body & Fuel | Feedback | Friends */}
         <div
           role="tablist"
           aria-label="Progress sections"
@@ -2090,7 +2090,7 @@ export function ProgressView() {
             );
             tabEl?.focus();
           }}
-          className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-surface border border-line"
+          className="flex items-center gap-1 p-1 rounded-2xl bg-surface border border-line"
         >
           {PROGRESS_SECTIONS.map((sec) => {
             const Icon = sec.icon;
@@ -2103,16 +2103,28 @@ export function ProgressView() {
                 role="tab"
                 aria-selected={active}
                 aria-controls={`progress-panel-${sec.id}`}
+                aria-label={sec.label}
+                title={sec.label}
                 tabIndex={active ? 0 : -1}
                 onClick={() => setActiveSection(sec.id)}
-                className={`h-10 px-1.5 sm:px-2 rounded-xl text-[11px] sm:text-[12px] inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`h-10 rounded-xl inline-flex items-center justify-center overflow-hidden transition-[flex-grow,background-color,border-color,color,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   active
-                    ? 'bg-elevated border border-accent/40 text-accent font-semibold'
-                    : 'border border-transparent text-muted font-medium hover:text-ink'
+                    ? 'flex-[2.4] px-3 bg-elevated border border-accent/40 text-accent font-semibold'
+                    : 'flex-1 px-0 border border-transparent text-muted font-medium hover:text-ink'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">{sec.label}</span>
+                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span
+                  className={`grid transition-[grid-template-columns,opacity,margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                    active
+                      ? 'grid-cols-[1fr] opacity-100 ml-1.5'
+                      : 'grid-cols-[0fr] opacity-0 ml-0'
+                  }`}
+                >
+                  <span className="overflow-hidden whitespace-nowrap text-[12.5px] leading-none">
+                    {sec.label}
+                  </span>
+                </span>
               </button>
             );
           })}

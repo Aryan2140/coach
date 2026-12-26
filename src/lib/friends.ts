@@ -48,6 +48,7 @@ export function createDefaultFriendSettings(userId: string): FriendSettings {
     show_cardio: true,
     show_bodyweight: false,
     show_workout_completions: true,
+    show_splits: true,
     home_friends_widget_enabled: true,
     workout_pr_pills_enabled: true,
     pr_beat_alerts_enabled: true,
@@ -88,6 +89,8 @@ export function normalizeFriendSettings(
       typeof raw.show_workout_completions === 'boolean'
         ? raw.show_workout_completions
         : base.show_workout_completions,
+    show_splits:
+      typeof raw.show_splits === 'boolean' ? raw.show_splits : base.show_splits,
     home_friends_widget_enabled:
       typeof raw.home_friends_widget_enabled === 'boolean'
         ? raw.home_friends_widget_enabled
@@ -193,6 +196,31 @@ export interface FriendRequestView {
   createdAt: string;
 }
 
+export interface FriendRivalryScore {
+  myWins: number;
+  friendWins: number;
+}
+
+export interface FriendSharedSplitExercise {
+  exerciseName: string;
+  primaryMuscle: string;
+  targetSets: number;
+  repMin: number;
+  repMax: number;
+}
+
+export interface FriendSharedSplitSummary {
+  id: string;
+  name: string;
+  accentColor: string;
+  recurrenceType: string;
+  weekdays: number[];
+  intervalValue: number;
+  shortEnabled: boolean;
+  exerciseCount: number;
+  exercises: FriendSharedSplitExercise[];
+}
+
 export interface AcceptedFriendView {
   friendshipId: string;
   user: FriendPublicProfile;
@@ -200,13 +228,16 @@ export interface AcceptedFriendView {
   sharesCardio: boolean;
   sharesBodyweight: boolean;
   sharesWorkouts: boolean;
+  sharesSplits: boolean;
   allowReactions: boolean;
+  isMuted: boolean;
 }
 
 export interface FriendsOverviewPayload {
   me: FriendPublicProfile;
   settings: FriendSettings;
   friends: AcceptedFriendView[];
+  mutedFriendIds: string[];
   incomingRequests: FriendRequestView[];
   outgoingRequests: FriendRequestView[];
   searchableExercises: Array<{
@@ -215,10 +246,59 @@ export interface FriendsOverviewPayload {
     participantCount: number;
   }>;
   comparisonsByExerciseKey: Record<string, FriendExerciseStat[]>;
+  rivalryByExerciseAndFriend: Record<string, Record<string, FriendRivalryScore>>;
   recentPrEvents: FriendPrFeedItem[];
   todayFriendWorkouts: FriendTodayWorkoutItem[];
   userWorkedOutToday: boolean;
   challenges: FriendChallengeView[];
+}
+
+/**
+ * Aggregates head-to-head PR "Crown History" wins per (exerciseKey, friendId)
+ * from `friend_pr_events` where `beats_user_id` is set.
+ */
+export function computeCrownHistoryMap(
+  events: Array<{
+    user_id: string;
+    beats_user_id: string | null;
+    exercise_key: string;
+  }>,
+  currentUserId: string,
+  allowedFriendIds: ReadonlySet<string>
+): Record<string, Record<string, FriendRivalryScore>> {
+  const result: Record<string, Record<string, FriendRivalryScore>> = {};
+
+  for (const ev of events) {
+    if (!ev.beats_user_id || !ev.exercise_key) continue;
+
+    let friendId: string | null = null;
+    let isMyWin = false;
+
+    if (ev.user_id === currentUserId && allowedFriendIds.has(ev.beats_user_id)) {
+      friendId = ev.beats_user_id;
+      isMyWin = true;
+    } else if (ev.beats_user_id === currentUserId && allowedFriendIds.has(ev.user_id)) {
+      friendId = ev.user_id;
+      isMyWin = false;
+    }
+
+    if (!friendId) continue;
+
+    if (!result[ev.exercise_key]) {
+      result[ev.exercise_key] = {};
+    }
+    if (!result[ev.exercise_key][friendId]) {
+      result[ev.exercise_key][friendId] = { myWins: 0, friendWins: 0 };
+    }
+
+    if (isMyWin) {
+      result[ev.exercise_key][friendId].myWins += 1;
+    } else {
+      result[ev.exercise_key][friendId].friendWins += 1;
+    }
+  }
+
+  return result;
 }
 
 export function sortExerciseComparisonRows(
@@ -265,6 +345,7 @@ export interface WorkoutPrChasePill {
   targetReps: number;
   targetE1rmKg: number;
   isRevenge: boolean;
+  rivalryScore: FriendRivalryScore | null;
   message: string;
 }
 
@@ -280,17 +361,22 @@ export function selectWorkoutPrChasePill(params: {
   currentUserId: string;
   recentPrEvents: FriendPrFeedItem[];
   unitPrefs: Pick<UnitPreferences, 'show_kg' | 'show_lbs' | 'primary_mass_unit'>;
+  mutedFriendIds?: readonly string[];
+  rivalryByExerciseAndFriend?: Record<string, Record<string, FriendRivalryScore>>;
   nowMs?: number;
 }): WorkoutPrChasePill | null {
   const nowMs = params.nowMs ?? Date.now();
   const key = normalizeExerciseKey(params.exerciseName);
   if (!key) return null;
 
-  // Only consider accepted friends' PRs on the exact same exercise within 48 hours
+  const mutedSet = new Set(params.mutedFriendIds ?? []);
+
+  // Only consider non-muted accepted friends' PRs on the exact same exercise within 48 hours
   const matching = params.recentPrEvents.filter(
     (ev) =>
       !ev.isSelf &&
       ev.userId !== params.currentUserId &&
+      !mutedSet.has(ev.userId) &&
       ev.exerciseKey === key &&
       isWithinRecentPrWindow(ev.createdAt, nowMs, RECENT_PR_WINDOW_HOURS)
   );
@@ -326,6 +412,10 @@ export function selectWorkoutPrChasePill(params: {
   const setText = `${formatMassString(target.weightKg, params.unitPrefs, 1)} x ${target.reps}`;
   const whenText = formatRelativeHoursShort(target.createdAt, nowMs);
 
+  const rawRivalry = params.rivalryByExerciseAndFriend?.[key]?.[target.userId] ?? null;
+  const rivalryScore =
+    rawRivalry && rawRivalry.myWins + rawRivalry.friendWins > 0 ? rawRivalry : null;
+
   const message = isRevenge
     ? `@${target.username} beat your PR (${setText}) ${whenText}. Take it back.`
     : `@${target.username} hit a ${setText} PR ${whenText}. Your turn.`;
@@ -339,6 +429,7 @@ export function selectWorkoutPrChasePill(params: {
     targetReps: target.reps,
     targetE1rmKg: target.e1rmKg,
     isRevenge,
+    rivalryScore,
     message,
   };
 }
@@ -368,6 +459,7 @@ export function buildHomeFriendsCallout(params: {
   const { overview, unitPrefs } = params;
   const nowMs = params.nowMs ?? Date.now();
   const currentUserId = overview.me.id;
+  const mutedSet = new Set(overview.mutedFriendIds ?? []);
 
   if (overview.friends.length === 0) {
     return {
@@ -380,11 +472,12 @@ export function buildHomeFriendsCallout(params: {
     };
   }
 
-  // 1. A friend beat YOUR PR within 48h
+  // 1. A non-muted friend beat YOUR PR within 48h
   if (overview.settings.pr_beat_alerts_enabled) {
     const taken = overview.recentPrEvents.find(
       (ev) =>
         !ev.isSelf &&
+        !mutedSet.has(ev.userId) &&
         ev.beatsUserId === currentUserId &&
         isWithinRecentPrWindow(ev.createdAt, nowMs, RECENT_PR_WINDOW_HOURS)
     );
@@ -409,9 +502,12 @@ export function buildHomeFriendsCallout(params: {
     }
   }
 
-  // 2. A friend hit a fresh PR within 48h
+  // 2. A non-muted friend hit a fresh PR within 48h
   const freshFriendPr = overview.recentPrEvents.find(
-    (ev) => !ev.isSelf && isWithinRecentPrWindow(ev.createdAt, nowMs, RECENT_PR_WINDOW_HOURS)
+    (ev) =>
+      !ev.isSelf &&
+      !mutedSet.has(ev.userId) &&
+      isWithinRecentPrWindow(ev.createdAt, nowMs, RECENT_PR_WINDOW_HOURS)
   );
   if (freshFriendPr) {
     const setText = `${formatMassString(freshFriendPr.weightKg, unitPrefs, 1)} x ${freshFriendPr.reps}`;
@@ -433,9 +529,12 @@ export function buildHomeFriendsCallout(params: {
     };
   }
 
-  // 3. A friend completed a workout today before you
-  if (!overview.userWorkedOutToday && overview.todayFriendWorkouts.length > 0) {
-    const firstDone = overview.todayFriendWorkouts[0];
+  // 3. A non-muted friend completed a workout today before you
+  const unmutedTodayWorkouts = overview.todayFriendWorkouts.filter(
+    (w) => !mutedSet.has(w.userId)
+  );
+  if (!overview.userWorkedOutToday && unmutedTodayWorkouts.length > 0) {
+    const firstDone = unmutedTodayWorkouts[0];
     return {
       kind: 'workout_ahead',
       badge: 'Pace Check',
@@ -454,11 +553,12 @@ export function buildHomeFriendsCallout(params: {
     };
   }
 
-  // 4. You recently beat a friend's PR within 48h
+  // 4. You recently beat a non-muted friend's PR within 48h
   const myVictory = overview.recentPrEvents.find(
     (ev) =>
       ev.isSelf &&
       ev.beatsUsername &&
+      (!ev.beatsUserId || !mutedSet.has(ev.beatsUserId)) &&
       isWithinRecentPrWindow(ev.createdAt, nowMs, RECENT_PR_WINDOW_HOURS)
   );
   if (myVictory) {
@@ -472,9 +572,12 @@ export function buildHomeFriendsCallout(params: {
     };
   }
 
-  // 5. Active weekly challenge update
-  if (overview.challenges.length > 0) {
-    const ch = overview.challenges[0];
+  // 5. Active weekly challenge update (skip muted opponents)
+  const unmutedChallenges = overview.challenges.filter(
+    (ch) => !mutedSet.has(ch.opponent.id)
+  );
+  if (unmutedChallenges.length > 0) {
+    const ch = unmutedChallenges[0];
     const meta = CHALLENGE_METRIC_LABELS[ch.metric];
     const leadText =
       ch.myScore > ch.opponentScore

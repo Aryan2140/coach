@@ -227,9 +227,17 @@ export function ActiveSetCard({
                 ) : (
                   <Flame className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 )}
-                <p className="text-[12px] font-semibold text-ink truncate tabular-nums">
+                <p className="text-[12px] font-semibold text-ink truncate tabular-nums flex-1 min-w-0">
                   {friendPrChasePill.message}
                 </p>
+                {friendPrChasePill.rivalryScore && (
+                  <span
+                    data-testid="workout-rivalry-score"
+                    className="shrink-0 rounded-full bg-surface/80 border border-accent/30 px-2 py-0.5 text-[10px] font-bold text-accent tabular-nums"
+                  >
+                    You {friendPrChasePill.rivalryScore.myWins}-{friendPrChasePill.rivalryScore.friendWins}
+                  </span>
+                )}
               </div>
             ) : null}
           </div>

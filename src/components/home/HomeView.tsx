@@ -18,14 +18,10 @@ import { NextMealWidget } from '@/components/home/NextMealWidget';
 import { RemainingMacrosCard } from '@/components/home/RemainingMacrosCard';
 import { SetupChecklistCard } from '@/components/home/SetupChecklistCard';
 import { TodaySplitWidget } from '@/components/home/TodaySplitWidget';
-import {
-  HOME_LAYOUT_EVENT,
-  readHomeLayout,
-  type HomeLayoutPreferences,
-  type HomeWidgetId,
-} from '@/lib/homeLayout';
+import type { HomeWidgetId } from '@/lib/homeLayout';
 import { needsInitialMacroSetup } from '@/lib/tdeeCalculator';
 import { useFriendsOverview } from '@/lib/useFriendsOverview';
+import { useHomeLayout } from '@/lib/useHomeLayout';
 import {
   EndOfPhaseModal,
   PhaseQuickActionSheet,
@@ -116,24 +112,7 @@ export function HomeView() {
   const [phaseSetupOpen, setPhaseSetupOpen] = useState(false);
   const [endPhaseOpen, setEndPhaseOpen] = useState(false);
 
-  const [homeLayout, setHomeLayout] = useState<HomeLayoutPreferences>(() =>
-    readHomeLayout(userId)
-  );
-  const [homeLayoutUserId, setHomeLayoutUserId] = useState(userId);
-  if (userId !== homeLayoutUserId) {
-    setHomeLayoutUserId(userId);
-    setHomeLayout(readHomeLayout(userId));
-  }
-
-  useEffect(() => {
-    const syncLayout = () => setHomeLayout(readHomeLayout(userId));
-    window.addEventListener(HOME_LAYOUT_EVENT, syncLayout);
-    window.addEventListener('storage', syncLayout);
-    return () => {
-      window.removeEventListener(HOME_LAYOUT_EVENT, syncLayout);
-      window.removeEventListener('storage', syncLayout);
-    };
-  }, [userId]);
+  const homeLayout = useHomeLayout(userId);
 
   const { data: friendsOverview } = useFriendsOverview(
     Boolean(userId) && !homeLayout.hidden.friends

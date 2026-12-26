@@ -521,6 +521,7 @@ export interface FriendSettings {
   show_cardio: boolean;
   show_bodyweight: boolean;
   show_workout_completions: boolean;
+  show_splits: boolean;
   home_friends_widget_enabled: boolean;
   workout_pr_pills_enabled: boolean;
   pr_beat_alerts_enabled: boolean;

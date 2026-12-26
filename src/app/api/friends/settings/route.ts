@@ -8,6 +8,7 @@ const ALLOWED_BOOLEAN_KEYS = [
   'show_cardio',
   'show_bodyweight',
   'show_workout_completions',
+  'show_splits',
   'home_friends_widget_enabled',
   'workout_pr_pills_enabled',
   'pr_beat_alerts_enabled',

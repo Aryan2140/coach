@@ -1,5 +1,6 @@
 import { jsonNoStore, requireAuthUser } from '@/lib/apiHelpers';
 import {
+  computeCrownHistoryMap,
   computeFriendE1RM,
   getMondayWeekStartIso,
   isWithinRecentPrWindow,
@@ -78,8 +79,8 @@ export async function GET() {
     const { user, supabase } = auth;
     const db = createAdminClient() ?? supabase;
 
-    // 1. Load current user's profile, settings, and all friendship rows
-    const [myProfileRes, mySettingsRes, friendshipsRes] = await Promise.all([
+    // 1. Load current user's profile, settings, friendships, and private mute list
+    const [myProfileRes, mySettingsRes, friendshipsRes, mutesRes] = await Promise.all([
       db
         .from('profiles')
         .select('id, username, display_name')
@@ -95,6 +96,10 @@ export async function GET() {
         .select('*')
         .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`)
         .order('created_at', { ascending: false }),
+      db
+        .from('friend_mutes')
+        .select('muted_user_id')
+        .eq('user_id', user.id),
     ]);
 
     if (friendshipsRes.error) {
@@ -105,6 +110,9 @@ export async function GET() {
     const me = toPublicProfile(myProfileRes.data ?? undefined, user.id);
     const settings = normalizeFriendSettings(mySettingsRes.data, user.id);
     const friendships = (friendshipsRes.data as Friendship[] | null) ?? [];
+    const mutedSet = new Set<string>(
+      ((mutesRes.data as Array<{ muted_user_id: string }> | null) ?? []).map((r) => r.muted_user_id)
+    );
 
     const relatedUserIds = new Set<string>([user.id]);
     const acceptedFriendIds: string[] = [];
@@ -160,7 +168,9 @@ export async function GET() {
           sharesCardio: otherSettings.show_cardio,
           sharesBodyweight: otherSettings.show_bodyweight,
           sharesWorkouts: otherSettings.show_workout_completions,
+          sharesSplits: otherSettings.show_splits,
           allowReactions: otherSettings.allow_reactions,
+          isMuted: mutedSet.has(otherId),
         });
       } else if (f.status === 'pending') {
         if (f.addressee_id === user.id) {
@@ -207,6 +217,7 @@ export async function GET() {
       setsRes,
       bwRes,
       prEventsRes,
+      rivalryEventsRes,
       workoutsRes,
       cardioRes,
       challengesRes,
@@ -235,6 +246,18 @@ export async function GET() {
         .gte('created_at', lookback7dIso)
         .order('created_at', { ascending: false })
         .limit(80),
+      acceptedFriendIds.length > 0
+        ? db
+            .from('friend_pr_events')
+            .select('user_id, beats_user_id, exercise_key')
+            .not('beats_user_id', 'is', null)
+            .or(`user_id.eq.${user.id},beats_user_id.eq.${user.id}`)
+            .order('created_at', { ascending: false })
+            .limit(500)
+        : Promise.resolve({
+            data: [] as Array<Pick<FriendPrEvent, 'user_id' | 'beats_user_id' | 'exercise_key'>>,
+            error: null,
+          }),
       db
         .from('workout_logs')
         .select('id, user_id, started_at, splits(name)')
@@ -534,6 +557,16 @@ export async function GET() {
         };
       });
 
+    const rivalryAllowedFriendIds = new Set(prAllowedUserIds.filter((id) => id !== user.id));
+    const rivalryByExerciseAndFriend = computeCrownHistoryMap(
+      (rivalryEventsRes.data as Array<
+        Pick<FriendPrEvent, 'user_id' | 'beats_user_id' | 'exercise_key'>
+      > | null) ?? [],
+      user.id,
+      rivalryAllowedFriendIds
+    );
+    const mutedFriendIds = acceptedFriendIds.filter((id) => mutedSet.has(id));
+
     const payload: FriendsOverviewPayload = {
       me,
       settings,
@@ -546,6 +579,8 @@ export async function GET() {
       todayFriendWorkouts,
       userWorkedOutToday,
       challenges,
+      mutedFriendIds,
+      rivalryByExerciseAndFriend,
     };
 
     return jsonNoStore(payload, { status: 200 });

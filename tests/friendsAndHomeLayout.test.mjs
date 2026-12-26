@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildHomeFriendsCallout,
+  computeCrownHistoryMap,
   computeFriendE1RM,
   createDefaultFriendSettings,
   didSetBeatPrEvent,
@@ -180,7 +181,9 @@ test('friends: Home callout prioritizes PR taken > fresh friend PR > workout com
         sharesCardio: true,
         sharesBodyweight: false,
         sharesWorkouts: true,
+        sharesSplits: true,
         allowReactions: true,
+        isMuted: false,
       },
     ],
     incomingRequests: [],
@@ -204,6 +207,8 @@ test('friends: Home callout prioritizes PR taken > fresh friend PR > workout com
     ],
     userWorkedOutToday: false,
     challenges: [],
+    mutedFriendIds: [],
+    rivalryByExerciseAndFriend: {},
   };
 
   const paceCallout = buildHomeFriendsCallout({
@@ -248,14 +253,162 @@ test('friends: Home callout prioritizes PR taken > fresh friend PR > workout com
   assert.equal(prTakenCallout.ctaHref, '/workout');
 });
 
+test('friends: Crown History counter tracks head-to-head wins per exercise and ignores non-allowed friends', () => {
+  const rivalryMap = computeCrownHistoryMap(
+    [
+      { user_id: 'u-me', beats_user_id: 'u-alex', exercise_key: 'bench press' },
+      { user_id: 'u-alex', beats_user_id: 'u-me', exercise_key: 'bench press' },
+      { user_id: 'u-me', beats_user_id: 'u-alex', exercise_key: 'bench press' },
+      { user_id: 'u-me', beats_user_id: 'u-alex', exercise_key: 'squat' },
+      { user_id: 'u-stranger', beats_user_id: 'u-me', exercise_key: 'bench press' },
+      { user_id: 'u-alex', beats_user_id: null, exercise_key: 'bench press' },
+    ],
+    'u-me',
+    new Set(['u-alex'])
+  );
+
+  assert.deepEqual(rivalryMap['bench press']['u-alex'], { myWins: 2, friendWins: 1 });
+  assert.deepEqual(rivalryMap['squat']['u-alex'], { myWins: 1, friendWins: 0 });
+  assert.equal(rivalryMap['bench press']['u-stranger'], undefined);
+
+  const nowMs = new Date('2026-12-26T12:00:00Z').getTime();
+  const pill = selectWorkoutPrChasePill({
+    exerciseName: 'Bench Press',
+    currentUserId: 'u-me',
+    recentPrEvents: [
+      {
+        id: 'ev-alex',
+        userId: 'u-alex',
+        username: 'alex',
+        displayName: 'Alex',
+        isSelf: false,
+        exerciseName: 'Bench Press',
+        exerciseKey: 'bench press',
+        weightKg: 100,
+        reps: 5,
+        e1rmKg: 116.7,
+        beatsUserId: 'u-me',
+        beatsUsername: 'aryan',
+        previousE1rmKg: 115,
+        createdAt: '2026-12-26T10:00:00Z',
+        isWithin48h: true,
+        reactions: { fire: 0, muscle: 0, bolt: 0 },
+        myReaction: null,
+        allowReactions: true,
+      },
+    ],
+    rivalryByExerciseAndFriend: rivalryMap,
+    unitPrefs: KG_ONLY,
+    nowMs,
+  });
+
+  assert.ok(pill);
+  assert.deepEqual(pill.rivalryScore, { myWins: 2, friendWins: 1 });
+});
+
+test('friends: muting a friend suppresses their Workout PR chase pill and Home callouts cleanly', () => {
+  const nowMs = new Date('2026-12-26T12:00:00Z').getTime();
+  const prEvents = [
+    {
+      id: 'ev-alex-muted',
+      userId: 'u-alex',
+      username: 'alex',
+      displayName: 'Alex',
+      isSelf: false,
+      exerciseName: 'Bench Press',
+      exerciseKey: 'bench press',
+      weightKg: 110,
+      reps: 5,
+      e1rmKg: 128.3,
+      beatsUserId: 'u-me',
+      beatsUsername: 'aryan',
+      previousE1rmKg: 120,
+      createdAt: '2026-12-26T09:00:00Z',
+      isWithin48h: true,
+      reactions: { fire: 0, muscle: 0, bolt: 0 },
+      myReaction: null,
+      allowReactions: true,
+    },
+  ];
+
+  // Workout chase pill is suppressed for muted friend
+  const suppressedPill = selectWorkoutPrChasePill({
+    exerciseName: 'Bench Press',
+    currentUserId: 'u-me',
+    recentPrEvents: prEvents,
+    mutedFriendIds: ['u-alex'],
+    unitPrefs: KG_ONLY,
+    nowMs,
+  });
+  assert.equal(suppressedPill, null);
+
+  // Home callout suppresses muted friend across PR taken, workout ahead, and challenges
+  const mutedHome = buildHomeFriendsCallout({
+    overview: {
+      me: { id: 'u-me', username: 'aryan', displayName: 'Aryan' },
+      settings: createDefaultFriendSettings('u-me'),
+      friends: [
+        {
+          friendshipId: 'f1',
+          user: { id: 'u-alex', username: 'alex', displayName: 'Alex' },
+          sharesPrs: true,
+          sharesCardio: true,
+          sharesBodyweight: false,
+          sharesWorkouts: true,
+          sharesSplits: true,
+          allowReactions: true,
+          isMuted: true,
+        },
+      ],
+      incomingRequests: [],
+      outgoingRequests: [],
+      searchableExercises: [],
+      comparisonsByExerciseKey: {},
+      recentPrEvents: prEvents,
+      todayFriendWorkouts: [
+        {
+          workoutLogId: 'wl-1',
+          userId: 'u-alex',
+          username: 'alex',
+          displayName: 'Alex',
+          splitName: 'Push Day',
+          startedAt: '2026-12-26T08:00:00Z',
+          setCount: 12,
+          reactions: { fire: 0, muscle: 0, bolt: 0 },
+          myReaction: null,
+          allowReactions: true,
+        },
+      ],
+      userWorkedOutToday: false,
+      challenges: [
+        {
+          id: 'ch-1',
+          metric: 'sessions',
+          weekStartIso: '2026-12-21',
+          opponent: { id: 'u-alex', username: 'alex', displayName: 'Alex' },
+          myScore: 2,
+          opponentScore: 3,
+        },
+      ],
+      mutedFriendIds: ['u-alex'],
+      rivalryByExerciseAndFriend: {},
+    },
+    unitPrefs: KG_ONLY,
+    nowMs,
+  });
+  assert.equal(mutedHome.kind, 'quiet');
+});
+
 test('friends: settings normalization, Monday week start, home layout restructure/reset, and tour copy have no em dashes', () => {
   const settings = normalizeFriendSettings(
-    { show_bodyweight: true, default_comparison_mode: 'invalid' },
+    { show_bodyweight: true, show_splits: false, default_comparison_mode: 'invalid' },
     'u-1'
   );
   assert.equal(settings.show_bodyweight, true);
+  assert.equal(settings.show_splits, false);
   assert.equal(settings.default_comparison_mode, 'e1rm');
   assert.equal(createDefaultFriendSettings('u-1').show_bodyweight, false);
+  assert.equal(createDefaultFriendSettings('u-1').show_splits, true);
 
   // Sunday Dec 27, 2026 -> Monday Dec 21, 2026
   assert.equal(getMondayWeekStartIso(new Date('2026-12-27T10:00:00Z')), '2026-12-21');

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check, Copy, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { Bell, BellOff, Check, Copy, Trash2, UserPlus, Users, X } from 'lucide-react';
 import { useAppData } from '@/components/providers/AppDataProvider';
 import { copyTextSafe } from '@/lib/clipboard';
 import { readHomeLayout, writeHomeLayout } from '@/lib/homeLayout';
@@ -59,6 +59,7 @@ export function FriendsPreferencesSection() {
   const { data, loading, error, refresh, setData } = useFriendsOverview(true);
 
   const [savingKey, setSavingKey] = useState<string | null>(null);
+  const [mutingFriendId, setMutingFriendId] = useState<string | null>(null);
   const [handleInput, setHandleInput] = useState('');
   const [requestBusy, setRequestBusy] = useState(false);
   const [requestFeedback, setRequestFeedback] = useState<{
@@ -97,6 +98,36 @@ export function FriendsPreferencesSection() {
       }
     } finally {
       setSavingKey(null);
+    }
+  };
+
+  const handleToggleMute = async (friendId: string, nextMuted: boolean) => {
+    if (!data) return;
+    setMutingFriendId(friendId);
+    const nextMutedIds = nextMuted
+      ? Array.from(new Set([...data.mutedFriendIds, friendId]))
+      : data.mutedFriendIds.filter((id) => id !== friendId);
+    setData({
+      ...data,
+      mutedFriendIds: nextMutedIds,
+      friends: data.friends.map((f) =>
+        f.user.id === friendId ? { ...f, isMuted: nextMuted } : f
+      ),
+    });
+
+    try {
+      const res = await fetch('/api/friends/mute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ friendId, muted: nextMuted }),
+      });
+      if (res.ok) {
+        emitFriendsUpdated();
+      } else {
+        refresh();
+      }
+    } finally {
+      setMutingFriendId(null);
     }
   };
 
@@ -265,6 +296,13 @@ export function FriendsPreferencesSection() {
             onChange={(next) => void updateSetting('show_cardio', next)}
           />
           <ToggleRow
+            label="Share Splits (Allow One-Tap Copy)"
+            description="Let accepted friends browse your workout splits and copy them into their own routine."
+            checked={settings.show_splits}
+            disabled={savingKey === 'show_splits'}
+            onChange={(next) => void updateSetting('show_splits', next)}
+          />
+          <ToggleRow
             label="Share Bodyweight for Strength / BW Ratio"
             description="Off by default. Shares only your lift-to-bodyweight ratio (never your raw scale weight)."
             checked={settings.show_bodyweight}
@@ -423,44 +461,91 @@ export function FriendsPreferencesSection() {
         )}
 
         <div className="space-y-1.5 pt-2 border-t border-line">
-          <div className="text-[11px] font-semibold text-muted uppercase tracking-wider">
-            Connected Friends ({friends.length})
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[11px] font-semibold text-muted uppercase tracking-wider">
+              Connected Friends ({friends.length})
+            </div>
           </div>
+          {friends.length > 0 && (
+            <p className="text-[11px] text-muted">
+              Muting a friend privately snoozes their Home callouts, Workout PR pills, and PR alerts.
+            </p>
+          )}
           {friends.length === 0 ? (
             <p className="text-[12px] text-muted py-1">
               No friends connected yet.
             </p>
           ) : (
-            friends.map((f) => (
-              <div
-                key={f.friendshipId}
-                className="rounded-xl bg-elevated border border-line px-3 py-2 flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0">
-                  <div className="text-[13px] font-semibold text-ink truncate">
-                    {f.user.displayName}
+            friends.map((f) => {
+              const busyMute = mutingFriendId === f.user.id;
+              return (
+                <div
+                  key={f.friendshipId}
+                  className="rounded-xl bg-elevated border border-line px-3 py-2 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-[13px] font-semibold text-ink truncate">
+                        {f.user.displayName}
+                      </span>
+                      {f.isMuted && (
+                        <span className="rounded-full bg-control border border-line px-1.5 py-0.5 text-[10px] font-semibold text-muted shrink-0">
+                          Muted
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-muted truncate">
+                      @{f.user.username}
+                    </div>
                   </div>
-                  <div className="text-[11px] text-muted truncate">
-                    @{f.user.username}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={busyMute}
+                      aria-pressed={f.isMuted}
+                      aria-label={
+                        f.isMuted
+                          ? `Unmute @${f.user.username}`
+                          : `Mute @${f.user.username}`
+                      }
+                      onClick={() => void handleToggleMute(f.user.id, !f.isMuted)}
+                      className={`h-8 px-2.5 rounded-lg border text-[11.5px] font-medium inline-flex items-center gap-1 transition-colors disabled:opacity-50 ${
+                        f.isMuted
+                          ? 'bg-accent-tint border-accent/40 text-accent'
+                          : 'bg-surface border-line text-muted hover:text-ink'
+                      }`}
+                    >
+                      {f.isMuted ? (
+                        <>
+                          <BellOff className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Muted</span>
+                        </>
+                      ) : (
+                        <>
+                          <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Mute</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await fetch('/api/friends/request', {
+                          method: 'DELETE',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ friendshipId: f.friendshipId }),
+                        });
+                        emitFriendsUpdated();
+                      }}
+                      aria-label={`Remove @${f.user.username}`}
+                      className="w-8 h-8 rounded-lg bg-surface border border-line text-muted hover:text-danger flex items-center justify-center shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await fetch('/api/friends/request', {
-                      method: 'DELETE',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ friendshipId: f.friendshipId }),
-                    });
-                    emitFriendsUpdated();
-                  }}
-                  aria-label={`Remove @${f.user.username}`}
-                  className="w-8 h-8 rounded-lg bg-surface border border-line text-muted hover:text-danger flex items-center justify-center shrink-0"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </section>

@@ -221,6 +221,17 @@ export async function DELETE(request: Request) {
     const { error } = await db.from('friendships').delete().eq('id', row.id);
     if (error) return jsonNoStore({ error: 'Failed to remove friend.' }, { status: 500 });
 
+    // Clean up any per-friend mute records in either direction so stale mutes don't linger
+    const { error: muteCleanErr } = await db
+      .from('friend_mutes')
+      .delete()
+      .or(
+        `and(user_id.eq.${row.requester_id},muted_user_id.eq.${row.addressee_id}),and(user_id.eq.${row.addressee_id},muted_user_id.eq.${row.requester_id})`
+      );
+    if (muteCleanErr) {
+      console.warn('[api/friends/request DELETE] friend_mutes cleanup warning:', muteCleanErr.message);
+    }
+
     return jsonNoStore({ ok: true }, { status: 200 });
   } catch (err) {
     console.error('[api/friends/request DELETE]', err);

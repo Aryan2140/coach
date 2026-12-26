@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Flame, Trophy, Users } from 'lucide-react';
+import { ArrowRight, Users } from 'lucide-react';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import {
   buildHomeFriendsCallout,
@@ -39,11 +39,6 @@ export function FriendsHomeWidget({
   if (!overview || !callout) return null;
   if (overview.settings.home_friends_widget_enabled === false) return null;
 
-  const isUrgentRivalry =
-    callout.kind === 'pr_taken' ||
-    callout.kind === 'friend_pr' ||
-    callout.kind === 'workout_ahead';
-
   const handleReact = async (emoji: FriendReactionEmoji) => {
     const target = callout.reactTarget;
     if (!target) return;
@@ -74,20 +69,6 @@ export function FriendsHomeWidget({
         <div className="flex items-center gap-2 min-w-0">
           <Users className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
           <span className="text-[12px] font-medium text-muted">Friends</span>
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold border shrink-0 ${
-              isUrgentRivalry
-                ? 'bg-accent-tint border-accent/35 text-accent'
-                : 'bg-control border-line text-muted'
-            }`}
-          >
-            {callout.kind === 'pr_taken' || callout.kind === 'pr_won' ? (
-              <Trophy className="w-2.5 h-2.5" aria-hidden="true" />
-            ) : isUrgentRivalry ? (
-              <Flame className="w-2.5 h-2.5" aria-hidden="true" />
-            ) : null}
-            <span>{callout.badge}</span>
-          </span>
         </div>
 
         <Link

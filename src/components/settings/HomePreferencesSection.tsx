@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { Reorder, useDragControls } from 'framer-motion';
 import {
   ArrowDown,
@@ -14,13 +14,13 @@ import { useAppData } from '@/components/providers/AppDataProvider';
 import {
   HOME_WIDGETS_META,
   moveHomeWidget,
-  readHomeLayout,
   resetHomeLayout,
   writeHomeLayout,
   type HomeLayoutPreferences,
   type HomeWidgetId,
 } from '@/lib/homeLayout';
 import { emitFriendsUpdated } from '@/lib/useFriendsOverview';
+import { useHomeLayout } from '@/lib/useHomeLayout';
 
 function HomeWidgetReorderRow({
   widgetId,
@@ -112,13 +112,10 @@ function HomeWidgetReorderRow({
 
 export function HomePreferencesSection() {
   const { userId } = useAppData();
-  const [layout, setLayout] = useState<HomeLayoutPreferences>(() =>
-    readHomeLayout(userId)
-  );
+  const layout = useHomeLayout(userId);
 
   const commitLayout = (next: HomeLayoutPreferences) => {
-    const saved = writeHomeLayout(userId, next);
-    setLayout(saved);
+    writeHomeLayout(userId, next);
   };
 
   const handleToggleHidden = (widgetId: HomeWidgetId) => {
@@ -146,8 +143,7 @@ export function HomePreferencesSection() {
   };
 
   const handleReset = () => {
-    const defaults = resetHomeLayout(userId);
-    setLayout(defaults);
+    resetHomeLayout(userId);
     void fetch('/api/friends/settings', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },

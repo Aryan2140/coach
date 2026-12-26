@@ -710,6 +710,8 @@ export function WorkoutView() {
       exerciseName: currentExercise.name,
       currentUserId: userId,
       recentPrEvents: friendsOverview.recentPrEvents,
+      mutedFriendIds: friendsOverview.mutedFriendIds,
+      rivalryByExerciseAndFriend: friendsOverview.rivalryByExerciseAndFriend,
       unitPrefs: {
         show_kg: preferences.show_kg,
         show_lbs: preferences.show_lbs,
