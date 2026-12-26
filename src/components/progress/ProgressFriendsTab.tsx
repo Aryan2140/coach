@@ -66,8 +66,8 @@ function formatShortAge(iso: string): string {
 
 export function ProgressFriendsTab() {
   const { preferences } = usePreferences();
-  const { upsertSplit, addExercises } = useAppData();
-  const { data, loading, error, refresh } = useFriendsOverview(true);
+  const { userId, upsertSplit, addExercises } = useAppData();
+  const { data, loading, error, refresh } = useFriendsOverview(true, userId);
 
   const [exerciseQuery, setExerciseQuery] = useState('');
   const [selectedExerciseKey, setSelectedExerciseKey] = useState<string>('');

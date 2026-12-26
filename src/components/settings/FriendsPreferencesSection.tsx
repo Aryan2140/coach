@@ -56,7 +56,7 @@ const COMPARISON_OPTIONS: Array<{ id: FriendComparisonMode; label: string }> = [
 
 export function FriendsPreferencesSection() {
   const { userId } = useAppData();
-  const { data, loading, error, refresh, setData } = useFriendsOverview(true);
+  const { data, loading, error, refresh, setData } = useFriendsOverview(true, userId);
 
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [mutingFriendId, setMutingFriendId] = useState<string | null>(null);

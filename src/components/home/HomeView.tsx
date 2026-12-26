@@ -20,7 +20,10 @@ import { SetupChecklistCard } from '@/components/home/SetupChecklistCard';
 import { TodaySplitWidget } from '@/components/home/TodaySplitWidget';
 import type { HomeWidgetId } from '@/lib/homeLayout';
 import { needsInitialMacroSetup } from '@/lib/tdeeCalculator';
-import { useFriendsOverview } from '@/lib/useFriendsOverview';
+import {
+  readCachedFriendsOverview,
+  useFriendsOverview,
+} from '@/lib/useFriendsOverview';
 import { useHomeLayout } from '@/lib/useHomeLayout';
 import {
   EndOfPhaseModal,
@@ -113,9 +116,15 @@ export function HomeView() {
   const [endPhaseOpen, setEndPhaseOpen] = useState(false);
 
   const homeLayout = useHomeLayout(userId);
+  const cachedFriends = readCachedFriendsOverview(userId);
+  const friendsEnabledOnHome =
+    Boolean(userId) &&
+    !homeLayout.hidden.friends &&
+    cachedFriends?.settings.home_friends_widget_enabled !== false;
 
-  const { data: friendsOverview } = useFriendsOverview(
-    Boolean(userId) && !homeLayout.hidden.friends
+  const { data: friendsOverview, loading: friendsLoading } = useFriendsOverview(
+    friendsEnabledOnHome,
+    userId
   );
 
   const {
@@ -487,11 +496,28 @@ export function HomeView() {
           }
 
           if (widgetId === 'friends') {
-            if (
-              !friendsOverview ||
-              friendsOverview.settings.home_friends_widget_enabled === false
-            ) {
+            if (!friendsEnabledOnHome) {
               return null;
+            }
+            if (friendsOverview?.settings.home_friends_widget_enabled === false) {
+              return null;
+            }
+            if (!friendsOverview) {
+              if (!friendsLoading) return null;
+              return (
+                <div
+                  key="friends"
+                  data-testid="widget-friends-skeleton"
+                  className="md:col-span-2 rounded-2xl bg-surface border border-line p-4 space-y-2.5 animate-pulse"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="h-3.5 w-16 rounded bg-elevated" />
+                    <div className="h-7 w-16 rounded-lg bg-elevated" />
+                  </div>
+                  <div className="h-4 w-3/4 rounded bg-elevated" />
+                  <div className="h-3 w-1/2 rounded bg-elevated" />
+                </div>
+              );
             }
             return (
               <div key="friends" className="md:col-span-2">

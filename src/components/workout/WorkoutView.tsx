@@ -124,7 +124,7 @@ export function WorkoutView() {
   } = useWorkoutSession();
   const { openLogUnscheduled } = useQuickActions();
   const { activePhase, todayIso: phaseTodayIso } = useNutritionPhase(userId);
-  const { data: friendsOverview } = useFriendsOverview(Boolean(userId));
+  const { data: friendsOverview } = useFriendsOverview(Boolean(userId), userId);
   const isDeloadActive = isActiveDeloadPhase(activePhase, phaseTodayIso);
   const router = useRouter();
 
