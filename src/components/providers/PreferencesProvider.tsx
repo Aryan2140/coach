@@ -400,6 +400,10 @@ export function PreferencesProvider({
   );
 }
 
+export function useOptionalPreferences() {
+  return useContext(PreferencesContext);
+}
+
 export function usePreferences() {
   const ctx = useContext(PreferencesContext);
   if (!ctx) {

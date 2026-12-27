@@ -1,8 +1,17 @@
 'use client';
 
 import React from 'react';
-import { usePreferences } from '@/components/providers/PreferencesProvider';
+import { useOptionalPreferences } from '@/components/providers/PreferencesProvider';
 import { getEnergyParts, getMassParts } from '@/lib/units';
+
+const DEFAULT_UNIT_PREFERENCES = {
+  show_kg: true,
+  show_lbs: false,
+  primary_mass_unit: 'kg' as const,
+  show_kcal: true,
+  show_kj: false,
+  primary_energy_unit: 'kcal' as const,
+};
 
 interface UnitDisplayProps {
   type: 'mass' | 'energy';
@@ -26,7 +35,8 @@ export function UnitDisplay({
   secondaryClassName = 'text-muted font-medium tabular-nums text-[0.84em]',
   unitClassName = 'text-muted font-normal text-[0.82em] ml-0.5',
 }: UnitDisplayProps) {
-  const { preferences } = usePreferences();
+  const ctx = useOptionalPreferences();
+  const preferences = ctx?.preferences ?? DEFAULT_UNIT_PREFERENCES;
 
   const parts =
     type === 'mass'
