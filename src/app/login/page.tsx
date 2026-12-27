@@ -6,8 +6,8 @@ import { AuthScreenLayout } from '@/components/auth/AuthScreenLayout';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
-  title: 'Sign In | COACH',
-  description: 'Sign in to your COACH training and nutrition log.',
+  title: 'Create Account | COACH',
+  description: 'Create your COACH account to track workouts, progression, and macros.',
 };
 
 async function LoginRedirectGuard() {
@@ -18,7 +18,7 @@ async function LoginRedirectGuard() {
     redirect('/');
   }
 
-  return <AuthForm mode="login" />;
+  return <AuthForm mode="register" />;
 }
 
 function LoginFallback() {

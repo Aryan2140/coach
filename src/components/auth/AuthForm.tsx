@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Check, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
 import {
@@ -27,7 +26,17 @@ const NEUTRAL_RESET_CONFIRMATION =
 export function AuthForm({ mode = 'login' }: AuthFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const isRegister = mode === 'register';
+  const [activeMode, setActiveMode] = useState<'login' | 'register'>(() => {
+    if (
+      searchParams.get('forgot') === '1' ||
+      searchParams.get('error') === 'invalid_or_expired_link' ||
+      searchParams.get('mode') === 'login'
+    ) {
+      return 'login';
+    }
+    return mode;
+  });
+  const isRegister = activeMode === 'register';
 
   const urlError =
     !isRegister && searchParams.get('error') === 'invalid_or_expired_link'
@@ -555,16 +564,22 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
         </button>
       </form>
 
-      <footer className="mt-7 pt-6 border-t border-line flex items-center justify-between gap-4 text-[13px]">
-        <span className="text-muted">
+      <footer className="mt-7 pt-6 border-t border-line space-y-3">
+        <p className="text-center text-[13px] text-muted">
           {isRegister ? 'Already have an account?' : 'New to COACH?'}
-        </span>
-        <Link
-          href={isRegister ? '/login' : '/signup'}
-          className="font-semibold text-ink hover:text-accent transition-colors rounded-md px-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            setFieldErrors({});
+            setIsForgotMode(false);
+            setActiveMode(isRegister ? 'login' : 'register');
+          }}
+          className="w-full h-11 rounded-xl bg-accent-tint border border-accent/40 text-accent text-[14px] font-semibold tracking-[-0.01em] flex items-center justify-center hover:brightness-95 active:scale-[0.99] transition-[filter,transform] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
         >
-          {isRegister ? 'Sign in' : 'Create account'}
-        </Link>
+          {isRegister ? 'Log in' : 'Create account'}
+        </button>
       </footer>
     </div>
   );
