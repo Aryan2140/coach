@@ -2,9 +2,11 @@
 
 import React, { useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'next/navigation';
+import { Dumbbell, EyeOff, TrendingUp } from 'lucide-react';
 import { CoachLogo } from '@/components/brand/CoachLogo';
 import { AuthForm } from '@/components/auth/AuthForm';
 import { CoachAimDemo } from '@/components/auth/CoachAimDemo';
+import { SwipeMealDemo } from '@/components/auth/SwipeMealDemo';
 import { getThemeDefinition } from '@/lib/themes';
 import type { ThemeId } from '@/types/database';
 
@@ -12,25 +14,31 @@ interface AuthEntryProps {
   defaultMode?: 'login' | 'register';
 }
 
-const FEATURED_THEMES: Array<{ id: ThemeId; label: string }> = [
-  { id: 'stone', label: 'Stone & Slate' },
-  { id: 'carbon', label: 'Carbon' },
-  { id: 'editorial', label: 'Atelier' },
-  { id: 'matcha', label: 'Matcha Cozy' },
+const FEATURED_THEMES: Array<{ id: ThemeId; shortLabel: string; fullLabel: string }> = [
+  { id: 'stone', shortLabel: 'Stone', fullLabel: 'Stone & Slate' },
+  { id: 'carbon', shortLabel: 'Carbon', fullLabel: 'Carbon' },
+  { id: 'editorial', shortLabel: 'Atelier', fullLabel: 'Atelier' },
+  { id: 'matcha', shortLabel: 'Matcha', fullLabel: 'Matcha Cozy' },
 ];
 
 const PRINCIPLES = [
   {
     title: 'Coach Aim',
-    body: 'Simple double progression tells you the exact weight and reps to beat next set.',
+    body: 'Double progression tells you the exact weight and reps to beat next set.',
+    icon: TrendingUp,
+    iconBg: 'bg-accent-tint border-accent/25 text-accent',
   },
   {
     title: 'Zero distractions',
-    body: 'No social feeds, pop-ups, or crowded menus. Open the app, log the set, rest.',
+    body: 'No feeds, pop-ups, or crowded menus. Log the set and rest.',
+    icon: EyeOff,
+    iconBg: 'bg-tone-slate/15 border-tone-slate/25 text-tone-slate',
   },
   {
     title: 'Built for real gyms',
-    body: 'Offline-first logging, a fast rest timer, and clean macro tracking when you want it.',
+    body: 'Offline-first sets, fast rest timer, and simple macros when you want them.',
+    icon: Dumbbell,
+    iconBg: 'bg-tone-ochre/15 border-tone-ochre/25 text-tone-ochre',
   },
 ] as const;
 
@@ -109,60 +117,31 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
     setActiveMode((prev) => (prev === 'register' ? 'login' : 'register'));
   };
 
-  const themeSwitcher = (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Preview app theme">
-      {FEATURED_THEMES.map(({ id, label }) => {
-        const def = getThemeDefinition(id);
-        const isSelected = activeTheme === id;
+  const principlesSection = (
+    <div className="space-y-2.5">
+      {PRINCIPLES.map((item) => {
+        const Icon = item.icon;
         return (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={isSelected}
-            onClick={() => applyPreviewTheme(id)}
-            className={`h-9 pl-2 pr-3 rounded-full border text-[12px] font-medium inline-flex items-center gap-2 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-              isSelected
-                ? 'bg-surface border-accent text-ink'
-                : 'bg-transparent border-line text-muted hover:text-ink hover:border-line-strong'
-            }`}
+          <div
+            key={item.title}
+            className="flex items-start gap-3.5 rounded-2xl bg-surface border border-line px-4 py-3.5"
           >
-            <span
-              aria-hidden="true"
-              className="w-4 h-4 rounded-full border border-black/15 flex items-center justify-center shrink-0"
-              style={{ backgroundColor: def.preview.canvas }}
+            <div
+              className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${item.iconBg}`}
             >
-              <span
-                className="w-2 h-2 rounded-full"
-                style={{ backgroundColor: def.preview.accent }}
-              />
-            </span>
-            <span>{label}</span>
-          </button>
+              <Icon className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-[14px] font-semibold text-ink leading-snug">
+                {item.title}
+              </h3>
+              <p className="mt-0.5 text-[13px] leading-snug text-muted">
+                {item.body}
+              </p>
+            </div>
+          </div>
         );
       })}
-    </div>
-  );
-
-  const showcaseContent = (
-    <div className="space-y-8">
-      <div className="space-y-3">
-        <p className="text-[13px] font-semibold text-accent">Lift, Log, Leave</p>
-        <CoachAimDemo />
-      </div>
-
-      <dl className="divide-y divide-line border-t border-b border-line">
-        {PRINCIPLES.map((item) => (
-          <div key={item.title} className="py-4 space-y-1">
-            <dt className="text-[14px] font-semibold text-ink">{item.title}</dt>
-            <dd className="text-[13px] leading-relaxed text-muted">{item.body}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="space-y-2.5">
-        <p className="text-[12px] font-medium text-muted">Choose your look</p>
-        {themeSwitcher}
-      </div>
     </div>
   );
 
@@ -170,7 +149,7 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
     <div className="min-h-[100dvh] bg-canvas text-ink flex flex-col">
       {/* Persistent slim header: immediate Log in access with zero scrolling */}
       <header className="sticky top-0 z-20 bg-canvas/95 backdrop-blur-sm border-b border-line pt-[env(safe-area-inset-top)]">
-        <div className="max-w-[1080px] mx-auto px-5 sm:px-8 h-14 lg:h-16 flex items-center justify-between gap-4">
+        <div className="max-w-[1080px] mx-auto px-4 sm:px-8 h-14 lg:h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <CoachLogo size={30} />
             <span
@@ -191,11 +170,50 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-[1080px] mx-auto px-5 sm:px-8 py-6 sm:py-10 lg:py-14 pb-[max(env(safe-area-inset-bottom),2rem)]">
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,1.08fr)_minmax(380px,420px)] lg:gap-16 xl:gap-20 items-start">
-          {/* Brand headline + desktop showcase */}
-          <div className="space-y-8 min-w-0">
-            <div className="space-y-2.5 max-w-[540px]">
+      <main className="flex-1 w-full max-w-[1080px] mx-auto px-4 sm:px-8 pt-4 pb-[max(env(safe-area-inset-bottom),2rem)] sm:py-8 lg:py-10">
+        {/* 1. Theme choice at the very top, neat 4-column horizontal bar on vertical iPhone */}
+        <div
+          className="grid grid-cols-4 gap-1.5 sm:inline-flex sm:items-center sm:gap-2 mb-6 lg:mb-8"
+          role="group"
+          aria-label="Preview app theme"
+        >
+          {FEATURED_THEMES.map(({ id, shortLabel, fullLabel }) => {
+            const def = getThemeDefinition(id);
+            const isSelected = activeTheme === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-label={fullLabel}
+                aria-pressed={isSelected}
+                onClick={() => applyPreviewTheme(id)}
+                className={`h-9 px-2 sm:pl-2 sm:pr-3 rounded-full border text-[11px] sm:text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  isSelected
+                    ? 'bg-surface border-accent text-ink'
+                    : 'bg-surface/50 border-line text-muted hover:text-ink hover:border-line-strong'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5 rounded-full border border-black/15 flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: def.preview.canvas }}
+                >
+                  <span
+                    className="w-1.5 h-1.5 rounded-full"
+                    style={{ backgroundColor: def.preview.accent }}
+                  />
+                </span>
+                <span className="truncate sm:hidden">{shortLabel}</span>
+                <span className="hidden sm:inline">{fullLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid gap-7 lg:grid-cols-[minmax(0,1.08fr)_minmax(380px,420px)] lg:gap-16 xl:gap-20 items-start">
+          {/* 2-5. Heading, subheading, Lift Log Leave interactive, Swipe Meal interactive */}
+          <div className="space-y-6 min-w-0">
+            <div className="space-y-2 max-w-[540px]">
               <h1 className="font-display text-[28px] sm:text-[34px] lg:text-[40px] font-semibold leading-[1.1] tracking-[-0.03em] text-ink text-balance">
                 Built to guide your session, not slow it down.
               </h1>
@@ -204,10 +222,17 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
               </p>
             </div>
 
-            <div className="hidden lg:block">{showcaseContent}</div>
+            <div className="space-y-3">
+              <p className="text-[13px] font-semibold text-accent">Lift, Log, Leave</p>
+              <CoachAimDemo />
+            </div>
+
+            <SwipeMealDemo />
+
+            <div className="hidden lg:block pt-1">{principlesSection}</div>
           </div>
 
-          {/* Sign-up / Log-in form: immediately above the fold on mobile, right column on desktop */}
+          {/* 6. Create your account / Log in form */}
           <div className="w-full lg:sticky lg:top-24 lg:rounded-2xl lg:bg-surface lg:border lg:border-line lg:p-7">
             <AuthForm
               mode={activeMode}
@@ -217,8 +242,8 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
             />
           </div>
 
-          {/* Mobile below-the-fold showcase */}
-          <div className="pt-8 border-t border-line lg:hidden">{showcaseContent}</div>
+          {/* 7. Mobile Aim / Distractions / Gym info (tight spacing, no large gap) */}
+          <div className="lg:hidden">{principlesSection}</div>
         </div>
       </main>
     </div>
