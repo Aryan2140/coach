@@ -235,7 +235,9 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
               </div>
 
               <div className="space-y-3">
-                <p className="text-[13px] font-semibold text-accent">Lift, Log, Leave</p>
+                <h2 className="font-display text-[22px] sm:text-[26px] font-bold tracking-[-0.025em] leading-tight text-ink border-l-4 border-accent pl-3">
+                  Lift, Log, Leave
+                </h2>
                 <CoachAimDemo />
               </div>
 

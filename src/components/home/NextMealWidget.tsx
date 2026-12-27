@@ -24,12 +24,14 @@ export function NextMealWidget({
   undoState,
   onCompleteMeal,
   onUndoMeal,
+  showManageWhenDone = true,
 }: {
   nextMeal: ScheduledMealItem | null;
   hasScheduledMealsToday: boolean;
   undoState: UndoToastState | null;
   onCompleteMeal: (item: ScheduledMealItem) => void;
   onUndoMeal: () => void;
+  showManageWhenDone?: boolean;
 }) {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const dragX = useMotionValue(0);
@@ -64,6 +66,17 @@ export function NextMealWidget({
             <span className="text-[12px] text-muted tabular-nums">
               {formatTimeShort(nextMeal.schedule.scheduled_time)}
             </span>
+          ) : hasScheduledMealsToday ? (
+            showManageWhenDone ? (
+              <Link
+                href="/nutrition"
+                className="text-[12px] font-medium text-accent hover:underline transition-colors"
+              >
+                Meals
+              </Link>
+            ) : (
+              <span className="text-[12px] font-medium text-accent">Done</span>
+            )
           ) : (
             <Link
               href="/nutrition"
@@ -153,14 +166,26 @@ export function NextMealWidget({
           </motion.div>
         </div>
       ) : hasScheduledMealsToday ? (
-        <div className="flex items-center justify-between gap-2 pt-0.5">
-          <span className="text-[13px] text-muted">All meals logged today.</span>
-          <Link
-            href="/nutrition"
-            className="h-9 px-3 rounded-xl bg-control border border-line text-[12px] font-medium text-ink inline-flex items-center hover:border-line-strong transition-colors"
-          >
-            Manage
-          </Link>
+        <div className="rounded-xl bg-surface border border-line px-3.5 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              aria-hidden="true"
+              className="w-8 h-8 rounded-full bg-accent-tint border border-accent/35 text-accent flex items-center justify-center shrink-0"
+            >
+              <Check className="w-4 h-4 stroke-[2.5]" />
+            </span>
+            <span className="text-[14px] font-semibold text-ink truncate">
+              All daily meals logged
+            </span>
+          </div>
+          {showManageWhenDone && (
+            <Link
+              href="/nutrition"
+              className="h-9 px-3 rounded-xl bg-control border border-line text-[12px] font-medium text-ink inline-flex items-center hover:border-line-strong transition-colors shrink-0"
+            >
+              Manage
+            </Link>
+          )}
         </div>
       ) : (
         <div className="flex items-center justify-between gap-2 pt-0.5">
@@ -182,11 +207,11 @@ export function NextMealWidget({
             role="status"
             aria-live="polite"
             aria-atomic="true"
-            initial={{ y: '100%', opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: '100%', opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-            className="absolute inset-x-0 bottom-0 z-20 bg-surface border-t border-line-strong px-4 py-2 flex items-center justify-between gap-2"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            transition={{ duration: 0.18 }}
+            className="rounded-xl bg-surface border border-line-strong px-3.5 py-2 flex items-center justify-between gap-2"
           >
             <span className="text-[12px] font-medium text-ink truncate">
               Logged {undoState.mealName}
@@ -195,7 +220,7 @@ export function NextMealWidget({
               type="button"
               onClick={onUndoMeal}
               aria-label={`Undo ${undoState.mealName}`}
-              className="h-9 px-3 rounded-xl bg-control border border-line text-ink text-[12px] font-semibold inline-flex items-center gap-1.5 hover:border-line-strong transition-colors shrink-0"
+              className="h-8 px-3 rounded-lg bg-control border border-line text-ink text-[12px] font-semibold inline-flex items-center gap-1.5 hover:border-line-strong transition-colors shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Undo</span>

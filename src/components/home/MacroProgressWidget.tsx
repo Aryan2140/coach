@@ -13,11 +13,13 @@ export function MacroProgressWidget({
   resolvedTargets,
   customNutrients,
   onOpenLogMacros,
+  hideLogButton = false,
 }: {
   totals: MacroTotals;
   resolvedTargets: ResolvedMacroTargets;
   customNutrients: CustomNutrientDefinition[];
   onOpenLogMacros: () => void;
+  hideLogButton?: boolean;
 }) {
   const energyPct = computeMacroPercent(
     totals.energy_kcal,
@@ -52,15 +54,17 @@ export function MacroProgressWidget({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenLogMacros}
-          aria-label="Quick log macros"
-          className="h-9 px-3 rounded-xl bg-control border border-line text-ink text-[12px] font-semibold inline-flex items-center gap-1 hover:border-accent/45 transition-colors touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          <Plus className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-          <span>Log</span>
-        </button>
+        {!hideLogButton && (
+          <button
+            type="button"
+            onClick={onOpenLogMacros}
+            aria-label="Quick log macros"
+            className="h-9 px-3 rounded-xl bg-control border border-line text-ink text-[12px] font-semibold inline-flex items-center gap-1 hover:border-accent/45 transition-colors touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <Plus className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+            <span>Log</span>
+          </button>
+        )}
       </div>
 
       <div className="space-y-1.5">

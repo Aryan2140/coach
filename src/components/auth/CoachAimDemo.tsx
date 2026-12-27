@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
+import { CoachAiIcon } from '@/components/ui/CoachAiIcon';
 import { calculateNextSessionTarget } from '@/lib/progression/exerciseTarget';
 
 const DEMO_CONFIG = {
@@ -91,24 +92,32 @@ export function CoachAimDemo() {
         </div>
       </div>
 
-      <div className="px-4 py-3.5 flex items-baseline justify-between gap-4">
-        <div className="min-w-0">
-          <div className="text-[12px] font-medium text-muted">Coach Aim</div>
-          <div className="text-[12px] text-muted mt-0.5">
-            {isWeightJump
-              ? 'Top of range hit. Add load next session.'
-              : repsLeft === 1
-                ? '1 rep away from unlocking 34.5 kg.'
-                : `Build toward ${DEMO_CONFIG.repMax} reps before adding load.`}
-          </div>
-        </div>
+      <div className="p-3.5">
         <div
-          aria-live="polite"
-          className={`text-right text-[14px] font-semibold tabular-nums shrink-0 transition-colors ${
-            isWeightJump ? 'text-accent' : 'text-ink'
-          }`}
+          data-testid="landing-coach-focus"
+          className="rounded-xl bg-accent-tint/85 border border-accent/25 px-3 py-2.5 flex items-center justify-between gap-3"
         >
-          {nextWeight} kg × {nextReps}
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-accent">
+              <CoachAiIcon className="w-3 h-3 shrink-0" />
+              <span>Coach Focus</span>
+            </div>
+            <p className="text-[13.5px] font-medium text-ink leading-snug text-pretty">
+              {isWeightJump
+                ? 'Top of range hit. Add load next session.'
+                : repsLeft === 1
+                  ? '1 rep away from unlocking 34.5 kg.'
+                  : `Build toward ${DEMO_CONFIG.repMax} reps before adding load.`}
+            </p>
+          </div>
+          <div
+            aria-live="polite"
+            className={`text-right text-[14px] font-semibold tabular-nums shrink-0 transition-colors ${
+              isWeightJump ? 'text-accent' : 'text-ink'
+            }`}
+          >
+            {nextWeight} kg × {nextReps}
+          </div>
         </div>
       </div>
     </div>
