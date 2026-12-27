@@ -967,7 +967,7 @@ export function CardioView() {
                   setTimer((p) => ({ ...p, notes: e.target.value }))
                 }
                 placeholder="Zone 2 steady state…"
-                className="flex-1 max-w-[220px] h-9 rounded-lg border border-line bg-control px-3 text-right text-[13px] text-ink placeholder:text-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="w-[152px] h-9 rounded-lg border border-line bg-control px-3 text-right text-[13px] text-ink placeholder:text-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               />
             </div>
           </div>
