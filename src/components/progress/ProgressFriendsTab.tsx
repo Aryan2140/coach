@@ -1316,7 +1316,7 @@ export function ProgressFriendsTab() {
               type="text"
               value={handleInput}
               onChange={(e) => setHandleInput(e.target.value)}
-              placeholder="@alex"
+              placeholder="@coach"
               autoCapitalize="none"
               autoCorrect="off"
               className="flex-1 h-11 px-3 rounded-xl bg-control border border-line text-[14px] text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent"

@@ -338,7 +338,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
                 setFieldErrors((prev) => ({ ...prev, username: undefined }));
               }
             }}
-            placeholder="alex_lifts…"
+            placeholder="coach_lifts…"
             className={`w-full h-12 px-3.5 rounded-xl bg-surface border text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
               fieldErrors.username
                 ? 'border-danger focus-visible:ring-danger'
