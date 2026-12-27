@@ -154,7 +154,7 @@ export function ResetPasswordForm() {
                 }
               }}
               placeholder="At least 8 characters…"
-              className={`w-full h-12 pl-3.5 pr-12 rounded-xl bg-surface border text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
+              className={`w-full h-12 pl-3.5 pr-12 rounded-xl bg-canvas border text-[16px] sm:text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
                 fieldErrors.password
                   ? 'border-danger focus-visible:ring-danger'
                   : 'border-line hover:border-line-strong'
@@ -163,6 +163,7 @@ export function ResetPasswordForm() {
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
+              aria-pressed={showPassword}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-lg flex items-center justify-center text-muted hover:text-ink transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
@@ -231,7 +232,7 @@ export function ResetPasswordForm() {
               }
             }}
             placeholder="Re-enter your new password…"
-            className={`w-full h-12 px-3.5 rounded-xl bg-surface border text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
+            className={`w-full h-12 px-3.5 rounded-xl bg-canvas border text-[16px] sm:text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
               fieldErrors.confirmPassword
                 ? 'border-danger focus-visible:ring-danger'
                 : 'border-line hover:border-line-strong'

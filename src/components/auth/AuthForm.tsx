@@ -175,20 +175,20 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
   if (isForgotMode && !isRegister) {
     return (
       <div className="w-full">
-        <header className="mb-8">
-          <h1 className="font-display text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-ink text-balance">
+        <header className="mb-6">
+          <h1 className="font-display text-[26px] sm:text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-ink text-balance">
             Reset your password
           </h1>
-          <p className="mt-2 text-[14px] leading-relaxed text-muted text-pretty">
+          <p className="mt-1.5 text-[14px] leading-relaxed text-muted text-pretty">
             Enter the email address for your account and we&apos;ll send a recovery link.
           </p>
         </header>
 
         {resetSent ? (
-          <div className="space-y-5">
+          <div className="space-y-4">
             <div
               role="status"
-              className="rounded-2xl bg-surface border border-accent/35 p-4 flex items-start gap-3"
+              className="rounded-2xl bg-canvas border border-accent/35 p-4 flex items-start gap-3"
             >
               <div className="w-9 h-9 rounded-xl bg-accent-tint border border-accent/25 flex items-center justify-center text-accent shrink-0">
                 <Mail className="w-4 h-4" aria-hidden="true" />
@@ -211,14 +211,14 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
                 setResetEmailError(null);
                 setIsForgotMode(false);
               }}
-              className="w-full h-12 rounded-xl bg-surface border border-line hover:border-line-strong text-[14px] font-semibold text-ink inline-flex items-center justify-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="w-full h-12 rounded-xl bg-canvas border border-line hover:border-line-strong text-[14px] font-semibold text-ink inline-flex items-center justify-center gap-2 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               <span>Back to sign in</span>
             </button>
           </div>
         ) : (
-          <form onSubmit={handleResetRequest} noValidate className="space-y-5">
+          <form onSubmit={handleResetRequest} noValidate className="space-y-4">
             <div className="space-y-1.5">
               <label
                 htmlFor="auth-reset-email"
@@ -235,6 +235,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
                 autoCorrect="off"
                 spellCheck={false}
                 autoComplete="email"
+                enterKeyHint="send"
                 required
                 aria-invalid={Boolean(resetEmailError)}
                 aria-describedby={resetEmailError ? 'auth-reset-email-error' : undefined}
@@ -244,7 +245,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
                   if (resetEmailError) setResetEmailError(null);
                 }}
                 placeholder="you@example.com"
-                className={`w-full h-12 px-3.5 rounded-xl bg-surface border text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
+                className={`w-full h-12 px-3.5 rounded-xl bg-canvas border text-[16px] sm:text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
                   resetEmailError
                     ? 'border-danger focus-visible:ring-danger'
                     : 'border-line hover:border-line-strong'
@@ -264,7 +265,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
             <button
               type="submit"
               disabled={resetLoading}
-              className="w-full h-12 rounded-xl bg-accent text-on-accent text-[15px] font-semibold tracking-[-0.01em] flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.99] transition-[filter,transform,opacity] touch-manipulation disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+              className="w-full h-12 rounded-xl bg-accent text-on-accent text-[15px] font-semibold tracking-[-0.01em] flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.99] transition-[filter,transform,opacity] touch-manipulation disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
             >
               {resetLoading ? (
                 <>
@@ -282,7 +283,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
                 setResetEmailError(null);
                 setIsForgotMode(false);
               }}
-              className="w-full h-11 rounded-xl text-[13px] font-medium text-muted hover:text-ink inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="w-full h-11 rounded-xl text-[13px] font-medium text-muted hover:text-ink inline-flex items-center justify-center gap-1.5 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Back to sign in</span>
@@ -295,21 +296,21 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
 
   return (
     <div className="w-full">
-      <header className="mb-8">
-        <h1 className="font-display text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-ink text-balance">
+      <header className="mb-6">
+        <h1 className="font-display text-[26px] sm:text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-ink text-balance">
           {isRegister ? 'Create your account' : 'Sign in to COACH'}
         </h1>
-        <p className="mt-2 text-[14px] leading-relaxed text-muted text-pretty">
+        <p className="mt-1.5 text-[14px] leading-relaxed text-muted text-pretty">
           {isRegister
             ? 'Pick a handle and password to start logging training and macros.'
             : 'Enter your handle and password to open your training log.'}
         </p>
       </header>
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {/* Username */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2 min-h-[20px]">
             <label
               htmlFor="auth-username"
               className="block text-[13px] font-medium text-ink"
@@ -317,13 +318,19 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
               Username
             </label>
             {isRegister && username.length > 0 && (
-              <span
-                className={`text-[12px] tabular-nums transition-colors ${
-                  usernameLooksValid ? 'text-accent' : 'text-muted'
-                }`}
-              >
-                {usernameLooksValid ? 'Available format' : '3–32 letters, numbers, or _'}
-              </span>
+              usernameLooksValid ? (
+                <span
+                  translate="no"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent-tint border border-accent/25 text-[11px] font-medium text-accent max-w-[180px] truncate"
+                >
+                  <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span className="truncate">@{normalizedHandle}</span>
+                </span>
+              ) : (
+                <span className="text-[12px] tabular-nums text-muted">
+                  3–32 letters, numbers, or _
+                </span>
+              )
             )}
           </div>
           <input
@@ -335,6 +342,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
             autoCorrect="off"
             spellCheck={false}
             autoComplete="username"
+            enterKeyHint="next"
             required
             minLength={USERNAME_MIN_LENGTH}
             maxLength={USERNAME_MAX_LENGTH}
@@ -348,7 +356,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
               }
             }}
             placeholder="coach_lifts…"
-            className={`w-full h-12 px-3.5 rounded-xl bg-surface border text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
+            className={`w-full h-12 px-3.5 rounded-xl bg-canvas border text-[16px] sm:text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
               fieldErrors.username
                 ? 'border-danger focus-visible:ring-danger'
                 : 'border-line hover:border-line-strong'
@@ -383,7 +391,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
                   setResetEmailError(null);
                   setIsForgotMode(true);
                 }}
-                className="text-[12px] font-medium text-muted hover:text-accent transition-colors rounded px-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="text-[12px] font-medium text-muted hover:text-accent transition-colors rounded px-1 py-0.5 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 Forgot password?
               </button>
@@ -396,6 +404,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
               name="password"
               type={showPassword ? 'text' : 'password'}
               autoComplete={isRegister ? 'new-password' : 'current-password'}
+              enterKeyHint={isRegister ? 'next' : 'done'}
               required
               minLength={PASSWORD_MIN_LENGTH}
               maxLength={PASSWORD_MAX_LENGTH}
@@ -415,7 +424,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
                 }
               }}
               placeholder={isRegister ? 'At least 8 characters…' : 'Enter your password…'}
-              className={`w-full h-12 pl-3.5 pr-12 rounded-xl bg-surface border text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
+              className={`w-full h-12 pl-3.5 pr-12 rounded-xl bg-canvas border text-[16px] sm:text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
                 fieldErrors.password
                   ? 'border-danger focus-visible:ring-danger'
                   : 'border-line hover:border-line-strong'
@@ -424,6 +433,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
+              aria-pressed={showPassword}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 rounded-lg flex items-center justify-center text-muted hover:text-ink transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
@@ -448,7 +458,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
           {isRegister && (
             <ul
               id="auth-password-rules"
-              className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-[12px]"
+              className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-[12px]"
             >
               <li
                 className={`inline-flex items-center gap-1.5 transition-colors ${
@@ -503,6 +513,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
               name="confirmPassword"
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
+              enterKeyHint="done"
               required
               minLength={PASSWORD_MIN_LENGTH}
               maxLength={PASSWORD_MAX_LENGTH}
@@ -518,7 +529,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
                 }
               }}
               placeholder="Re-enter your password…"
-              className={`w-full h-12 px-3.5 rounded-xl bg-surface border text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
+              className={`w-full h-12 px-3.5 rounded-xl bg-canvas border text-[16px] sm:text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
                 fieldErrors.confirmPassword
                   ? 'border-danger focus-visible:ring-danger'
                   : 'border-line hover:border-line-strong'
@@ -551,7 +562,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
         <button
           type="submit"
           disabled={loading}
-          className="w-full h-12 rounded-xl bg-accent text-on-accent text-[15px] font-semibold tracking-[-0.01em] flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.99] transition-[filter,transform,opacity] touch-manipulation disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+          className="w-full h-12 rounded-xl bg-accent text-on-accent text-[15px] font-semibold tracking-[-0.01em] flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.99] transition-[filter,transform,opacity] touch-manipulation disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
         >
           {loading ? (
             <>
@@ -564,7 +575,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
         </button>
       </form>
 
-      <footer className="mt-7 pt-6 border-t border-line space-y-3">
+      <footer className="mt-6 pt-5 border-t border-line space-y-2.5">
         <p className="text-center text-[13px] text-muted">
           {isRegister ? 'Already have an account?' : 'New to COACH?'}
         </p>
@@ -576,7 +587,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
             setIsForgotMode(false);
             setActiveMode(isRegister ? 'login' : 'register');
           }}
-          className="w-full h-11 rounded-xl bg-accent-tint border border-accent/40 text-accent text-[14px] font-semibold tracking-[-0.01em] flex items-center justify-center hover:brightness-95 active:scale-[0.99] transition-[filter,transform] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+          className="w-full h-11 rounded-xl bg-accent-tint border border-accent/40 text-accent text-[14px] font-semibold tracking-[-0.01em] flex items-center justify-center hover:brightness-95 active:scale-[0.99] transition-[filter,transform] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
         >
           {isRegister ? 'Log in' : 'Create account'}
         </button>
