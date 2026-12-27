@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
+import { MacroProgressWidget } from '@/components/home/MacroProgressWidget';
 import { NextMealWidget } from '@/components/home/NextMealWidget';
-import type { ScheduledMealItem } from '@/lib/nutrition';
+import type { ResolvedMacroTargets, ScheduledMealItem } from '@/lib/nutrition';
+import type { MacroTotals } from '@/types/database';
 
 const DEMO_FOOD_BASE = {
   user_id: 'demo',
@@ -90,20 +92,59 @@ const DEMO_NEXT_MEAL: ScheduledMealItem = {
   isCompleted: false,
 };
 
+const BASE_MACRO_TOTALS: MacroTotals = {
+  energy_kcal: 920,
+  protein_g: 68,
+  carbs_g: 105,
+  fat_g: 24,
+  micros: {},
+};
+
+const DEMO_MACRO_TARGETS: ResolvedMacroTargets = {
+  profileId: null,
+  profileName: null,
+  profileColor: null,
+  isDateOverride: false,
+  energy_kcal: 2400,
+  protein_g: 185,
+  carbs_g: 250,
+  fat_g: 70,
+  custom_targets: {},
+};
+
 export function SwipeMealDemo() {
   const [logged, setLogged] = useState(false);
 
-  return (
-    <NextMealWidget
-      nextMeal={logged ? null : DEMO_NEXT_MEAL}
-      hasScheduledMealsToday
-      undoState={
-        logged
-          ? { logId: 'demo-log', mealName: DEMO_NEXT_MEAL.meal.name }
-          : null
+  const totals: MacroTotals = logged
+    ? {
+        energy_kcal: BASE_MACRO_TOTALS.energy_kcal + DEMO_NEXT_MEAL.totals.energy_kcal,
+        protein_g: BASE_MACRO_TOTALS.protein_g + DEMO_NEXT_MEAL.totals.protein_g,
+        carbs_g: BASE_MACRO_TOTALS.carbs_g + DEMO_NEXT_MEAL.totals.carbs_g,
+        fat_g: BASE_MACRO_TOTALS.fat_g + DEMO_NEXT_MEAL.totals.fat_g,
+        micros: {},
       }
-      onCompleteMeal={() => setLogged(true)}
-      onUndoMeal={() => setLogged(false)}
-    />
+    : BASE_MACRO_TOTALS;
+
+  return (
+    <div className="space-y-3">
+      <NextMealWidget
+        nextMeal={logged ? null : DEMO_NEXT_MEAL}
+        hasScheduledMealsToday
+        undoState={
+          logged
+            ? { logId: 'demo-log', mealName: DEMO_NEXT_MEAL.meal.name }
+            : null
+        }
+        onCompleteMeal={() => setLogged(true)}
+        onUndoMeal={() => setLogged(false)}
+      />
+
+      <MacroProgressWidget
+        totals={totals}
+        resolvedTargets={DEMO_MACRO_TARGETS}
+        customNutrients={[]}
+        onOpenLogMacros={() => setLogged((prev) => !prev)}
+      />
+    </div>
   );
 }

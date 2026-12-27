@@ -17,7 +17,7 @@ const DEMO_CONFIG = {
 const DEMO_WEIGHT_KG = 32;
 
 export function CoachAimDemo() {
-  const [reps, setReps] = useState(9);
+  const [reps, setReps] = useState(8);
 
   const target = useMemo(
     () =>

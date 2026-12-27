@@ -165,87 +165,100 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
             onClick={handleToggleMode}
             className="h-9 px-4 rounded-xl bg-accent-tint border border-accent/40 text-accent text-[13px] font-semibold whitespace-nowrap shrink-0 hover:brightness-95 active:scale-[0.98] transition-[filter,transform] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
           >
-            {isRegister ? 'Log in' : 'Create account'}
+            {isRegister ? 'Log in' : 'Sign up'}
           </button>
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-[1080px] mx-auto px-4 sm:px-8 pt-4 pb-[max(env(safe-area-inset-bottom),2rem)] sm:py-8 lg:py-10">
-        {/* 1. Theme choice at the very top, neat 4-column horizontal bar on vertical iPhone */}
-        <div
-          className="grid grid-cols-4 gap-1.5 sm:inline-flex sm:items-center sm:gap-2 mb-6 lg:mb-8"
-          role="group"
-          aria-label="Preview app theme"
-        >
-          {FEATURED_THEMES.map(({ id, shortLabel, fullLabel }) => {
-            const def = getThemeDefinition(id);
-            const isSelected = activeTheme === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-label={fullLabel}
-                aria-pressed={isSelected}
-                onClick={() => applyPreviewTheme(id)}
-                className={`h-9 px-2 sm:pl-2 sm:pr-3 rounded-full border text-[11px] sm:text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                  isSelected
-                    ? 'bg-surface border-accent text-ink'
-                    : 'bg-surface/50 border-line text-muted hover:text-ink hover:border-line-strong'
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className="w-3.5 h-3.5 rounded-full border border-black/15 flex items-center justify-center shrink-0"
-                  style={{ backgroundColor: def.preview.canvas }}
-                >
-                  <span
-                    className="w-1.5 h-1.5 rounded-full"
-                    style={{ backgroundColor: def.preview.accent }}
-                  />
-                </span>
-                <span className="truncate sm:hidden">{shortLabel}</span>
-                <span className="hidden sm:inline">{fullLabel}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="grid gap-7 lg:grid-cols-[minmax(0,1.08fr)_minmax(380px,420px)] lg:gap-16 xl:gap-20 items-start">
-          {/* 2-5. Heading, subheading, Lift Log Leave interactive, Swipe Meal interactive */}
-          <div className="space-y-6 min-w-0">
-            <div className="space-y-2 max-w-[540px]">
-              <h1 className="font-display text-[28px] sm:text-[34px] lg:text-[40px] font-semibold leading-[1.1] tracking-[-0.03em] text-ink text-balance">
-                Built to guide your session, not slow it down.
-              </h1>
-              <p className="text-[15px] lg:text-[16px] leading-relaxed text-muted text-pretty">
-                The no-nonsense gym partner. Simple progressive overload so you stay focused on the lift.
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              <p className="text-[13px] font-semibold text-accent">Lift, Log, Leave</p>
-              <CoachAimDemo />
-            </div>
-
-            <SwipeMealDemo />
-
-            <div className="hidden lg:block pt-1">{principlesSection}</div>
-          </div>
-
-          {/* 6. Create your account / Log in form */}
-          <div className="w-full lg:sticky lg:top-24 lg:rounded-2xl lg:bg-surface lg:border lg:border-line lg:p-7">
+      {!isRegister ? (
+        <main className="flex-1 flex items-center justify-center px-5 py-10 pb-[max(env(safe-area-inset-bottom),2.5rem)]">
+          <div className="w-full max-w-[400px] lg:rounded-2xl lg:bg-surface lg:border lg:border-line lg:p-7">
             <AuthForm
               mode={activeMode}
               onModeChange={setActiveMode}
-              headingAs="h2"
+              headingAs="h1"
               compactFooter
             />
           </div>
+        </main>
+      ) : (
+        <main className="flex-1 w-full max-w-[1080px] mx-auto px-4 sm:px-8 pt-4 pb-[max(env(safe-area-inset-bottom),2rem)] sm:py-8 lg:py-10">
+          {/* 1. Theme choice at the very top, neat 4-column horizontal bar on vertical iPhone */}
+          <div
+            className="grid grid-cols-4 gap-1.5 sm:inline-flex sm:items-center sm:gap-2 mb-6 lg:mb-8"
+            role="group"
+            aria-label="Preview app theme"
+          >
+            {FEATURED_THEMES.map(({ id, shortLabel, fullLabel }) => {
+              const def = getThemeDefinition(id);
+              const isSelected = activeTheme === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-label={fullLabel}
+                  aria-pressed={isSelected}
+                  onClick={() => applyPreviewTheme(id)}
+                  className={`h-9 px-2 sm:pl-2 sm:pr-3 rounded-full border text-[11px] sm:text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                    isSelected
+                      ? 'bg-surface border-accent text-ink'
+                      : 'bg-surface/50 border-line text-muted hover:text-ink hover:border-line-strong'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="w-3.5 h-3.5 rounded-full border border-black/15 flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: def.preview.canvas }}
+                  >
+                    <span
+                      className="w-1.5 h-1.5 rounded-full"
+                      style={{ backgroundColor: def.preview.accent }}
+                    />
+                  </span>
+                  <span className="truncate sm:hidden">{shortLabel}</span>
+                  <span className="hidden sm:inline">{fullLabel}</span>
+                </button>
+              );
+            })}
+          </div>
 
-          {/* 7. Mobile Aim / Distractions / Gym info (tight spacing, no large gap) */}
-          <div className="lg:hidden">{principlesSection}</div>
-        </div>
-      </main>
+          <div className="grid gap-7 lg:grid-cols-[minmax(0,1.08fr)_minmax(380px,420px)] lg:gap-16 xl:gap-20 items-start">
+            {/* 2-5. Heading, subheading, Lift Log Leave interactive, Swipe Meal + Macros interactive */}
+            <div className="space-y-6 min-w-0">
+              <div className="space-y-2 max-w-[540px]">
+                <h1 className="font-display text-[28px] sm:text-[34px] lg:text-[40px] font-semibold leading-[1.1] tracking-[-0.03em] text-ink text-balance">
+                  Built to guide your session, not slow it down.
+                </h1>
+                <p className="text-[15px] lg:text-[16px] leading-relaxed text-muted text-pretty">
+                  The no-nonsense gym partner. Simple progressive overload so you stay focused on the lift.
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                <p className="text-[13px] font-semibold text-accent">Lift, Log, Leave</p>
+                <CoachAimDemo />
+              </div>
+
+              <SwipeMealDemo />
+
+              <div className="hidden lg:block pt-1">{principlesSection}</div>
+            </div>
+
+            {/* 6. Create your account form */}
+            <div className="w-full lg:sticky lg:top-24 lg:rounded-2xl lg:bg-surface lg:border lg:border-line lg:p-7">
+              <AuthForm
+                mode={activeMode}
+                onModeChange={setActiveMode}
+                headingAs="h2"
+                compactFooter
+              />
+            </div>
+
+            {/* 7. Mobile Aim / Distractions / Gym info */}
+            <div className="lg:hidden">{principlesSection}</div>
+          </div>
+        </main>
+      )}
     </div>
   );
 }

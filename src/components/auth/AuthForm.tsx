@@ -311,11 +311,6 @@ export function AuthForm({
         <Heading className="font-display text-[22px] sm:text-[24px] font-semibold leading-[1.2] tracking-[-0.02em] text-ink text-balance">
           {isRegister ? 'Create your account' : 'Log in'}
         </Heading>
-        <p className="mt-1 text-[13px] sm:text-[14px] leading-relaxed text-muted text-pretty">
-          {isRegister
-            ? 'Pick a username and password to start logging.'
-            : 'Enter your username and password to open your log.'}
-        </p>
       </header>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -601,7 +596,7 @@ export function AuthForm({
             }}
             className="font-semibold text-accent hover:underline rounded px-1 py-0.5 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            {isRegister ? 'Log in' : 'Create account'}
+            {isRegister ? 'Log in' : 'Sign up'}
           </button>
         </footer>
       ) : (
@@ -619,7 +614,7 @@ export function AuthForm({
             }}
             className="w-full h-11 rounded-xl bg-accent-tint border border-accent/40 text-accent text-[14px] font-semibold tracking-[-0.01em] flex items-center justify-center hover:brightness-95 active:scale-[0.99] transition-[filter,transform] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           >
-            {isRegister ? 'Log in' : 'Create account'}
+            {isRegister ? 'Log in' : 'Sign up'}
           </button>
         </footer>
       )}
