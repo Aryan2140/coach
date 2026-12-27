@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   enqueueWorkoutOp,
   flushWorkoutQueue,
+  readDeadLetterQueue,
   readWorkoutQueue,
+  writeDeadLetterQueue,
   writeWorkoutQueue,
   type WorkoutSyncOp,
 } from '@/lib/offlineWorkoutQueue';
@@ -18,6 +20,7 @@ export function useOfflineWorkoutSync(params: {
 
   const [isOffline, setIsOffline] = useState(false);
   const [pendingWorkoutSyncCount, setPendingWorkoutSyncCount] = useState(0);
+  const [deadLetterCount, setDeadLetterCount] = useState(0);
   const [isSyncingWorkouts, setIsSyncingWorkouts] = useState(false);
   const [workoutSyncNote, setWorkoutSyncNote] = useState<string | null>(null);
 
@@ -39,6 +42,7 @@ export function useOfflineWorkoutSync(params: {
 
     const queue = readWorkoutQueue(userId);
     setPendingWorkoutSyncCount(queue.length);
+    setDeadLetterCount(readDeadLetterQueue(userId).length);
     if (queue.length === 0) {
       setWorkoutSyncNote(null);
       retryAttemptRef.current = 0;
@@ -56,6 +60,7 @@ export function useOfflineWorkoutSync(params: {
       const supabase = createClient();
       const res = await flushWorkoutQueue(supabase, userId);
       setPendingWorkoutSyncCount(res.remainingCount);
+      setDeadLetterCount(res.deadLetterCount ?? readDeadLetterQueue(userId).length);
       setIsOffline(res.offline);
       setWorkoutSyncNote(res.lastError);
 
@@ -102,6 +107,37 @@ export function useOfflineWorkoutSync(params: {
     [triggerWorkoutSync, userId]
   );
 
+  const retryDeadLetterOps = useCallback(async () => {
+    if (!userId || typeof window === 'undefined') return;
+    const deadLetters = readDeadLetterQueue(userId);
+    if (deadLetters.length === 0) {
+      setDeadLetterCount(0);
+      return;
+    }
+
+    const existing = readWorkoutQueue(userId);
+    let merged: WorkoutSyncOp[] = [];
+    for (const entry of deadLetters) {
+      merged = enqueueWorkoutOp(merged, entry.op);
+    }
+    for (const op of existing) {
+      merged = enqueueWorkoutOp(merged, op);
+    }
+
+    writeDeadLetterQueue(userId, []);
+    writeWorkoutQueue(userId, merged);
+    setDeadLetterCount(0);
+    setPendingWorkoutSyncCount(merged.length);
+    retryAttemptRef.current = 0;
+    await triggerWorkoutSync();
+  }, [triggerWorkoutSync, userId]);
+
+  const dismissDeadLetterOps = useCallback(() => {
+    if (!userId || typeof window === 'undefined') return;
+    writeDeadLetterQueue(userId, []);
+    setDeadLetterCount(0);
+  }, [userId]);
+
   useEffect(() => {
     if (!userId || typeof window === 'undefined') return;
 
@@ -109,6 +145,7 @@ export function useOfflineWorkoutSync(params: {
       await Promise.resolve();
       const online = typeof navigator === 'undefined' ? true : navigator.onLine;
       setIsOffline(!online);
+      setDeadLetterCount(readDeadLetterQueue(userId).length);
 
       const savedQueue = readWorkoutQueue(userId);
       if (savedQueue.length > 0) {
@@ -149,9 +186,12 @@ export function useOfflineWorkoutSync(params: {
   return {
     isOffline,
     pendingWorkoutSyncCount,
+    deadLetterCount,
     isSyncingWorkouts,
     workoutSyncNote,
     queueWorkoutSyncOp,
     triggerWorkoutSync,
+    retryDeadLetterOps,
+    dismissDeadLetterOps,
   };
 }

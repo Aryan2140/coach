@@ -4,6 +4,7 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
@@ -67,6 +68,20 @@ export function QuickActionProvider({
     setOpenNonce((n) => n + 1);
     setActiveSheet('create_split');
   }, []);
+
+  // Support PWA Home Screen shortcut `/nutrition?action=log` without requiring Suspense
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('action') !== 'log') return;
+    url.searchParams.delete('action');
+    const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
+    window.history.replaceState(window.history.state, '', cleanUrl);
+    const timer = window.setTimeout(() => {
+      openLogMacros();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [openLogMacros]);
 
   const value = useMemo(
     () => ({ openLogMacros, openLogUnscheduled, openCreateSplit }),

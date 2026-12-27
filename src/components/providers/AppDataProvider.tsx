@@ -156,7 +156,10 @@ interface AppDataContextValue extends AppDataSnapshot {
   removeSetLogs: (setLogIds: string[]) => void;
   queueWorkoutSyncOp: (op: WorkoutSyncOp) => void;
   triggerWorkoutSync: () => Promise<void>;
+  retryDeadLetterOps: () => Promise<void>;
+  dismissDeadLetterOps: () => void;
   pendingWorkoutSyncCount: number;
+  deadLetterCount: number;
   isSyncingWorkouts: boolean;
   isOffline: boolean;
   workoutSyncNote: string | null;
@@ -403,10 +406,13 @@ export function AppDataProvider({
   const {
     isOffline,
     pendingWorkoutSyncCount,
+    deadLetterCount,
     isSyncingWorkouts,
     workoutSyncNote,
     queueWorkoutSyncOp,
     triggerWorkoutSync,
+    retryDeadLetterOps,
+    dismissDeadLetterOps,
   } = useOfflineWorkoutSync({
     userId,
     onHydrateSavedQueue: handleHydrateSavedQueue,
@@ -780,7 +786,10 @@ export function AppDataProvider({
       removeSetLogs,
       queueWorkoutSyncOp,
       triggerWorkoutSync,
+      retryDeadLetterOps,
+      dismissDeadLetterOps,
       pendingWorkoutSyncCount,
+      deadLetterCount,
       isSyncingWorkouts,
       isOffline,
       workoutSyncNote,
@@ -818,7 +827,10 @@ export function AppDataProvider({
       removeSetLogs,
       queueWorkoutSyncOp,
       triggerWorkoutSync,
+      retryDeadLetterOps,
+      dismissDeadLetterOps,
       pendingWorkoutSyncCount,
+      deadLetterCount,
       isSyncingWorkouts,
       isOffline,
       workoutSyncNote,

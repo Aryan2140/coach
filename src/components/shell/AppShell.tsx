@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
+import { OfflineStatusBanner } from '@/components/shell/OfflineStatusBanner';
 import { WelcomeTourModal } from '@/components/shell/WelcomeTourModal';
 
 export function AppShell({
@@ -85,6 +86,8 @@ export function AppShell({
           </div>
         </div>
       </header>
+
+      <OfflineStatusBanner />
 
       {/* Main Portrait-First Viewport */}
       <main
