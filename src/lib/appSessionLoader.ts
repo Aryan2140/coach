@@ -216,8 +216,8 @@ export async function fetchAppSession(
       .order('logged_at', { ascending: false }),
   ]);
 
-  let splits = (splitsRes.data as Split[]) ?? [];
-  let splitExercises = (splitExercisesRes.data as SplitExercise[]) ?? [];
+  const splits = (splitsRes.data as Split[]) ?? [];
+  const splitExercises = (splitExercisesRes.data as SplitExercise[]) ?? [];
   const fetchedExercises: Exercise[] = (exercisesRes.data as Exercise[]) ?? [];
   if (includeAllExercises && !cachedStaticExercises && fetchedExercises.length > 0) {
     writeStaticExercisesCache(fetchedExercises);
@@ -225,45 +225,10 @@ export async function fetchAppSession(
   let exercises: Exercise[] = cachedStaticExercises
     ? [...cachedStaticExercises, ...fetchedExercises]
     : fetchedExercises;
-  let foodItems = (foodRes.data as FoodItem[]) ?? [];
-  let meals = (mealsRes.data as Meal[]) ?? [];
-  let mealIngredients = (mealIngRes.data as MealIngredient[]) ?? [];
-  let mealSchedules = (mealSchedRes.data as MealSchedule[]) ?? [];
-
-  if (splits.length === 0 && !preferences?.default_splits_dismissed) {
-    try {
-      const { seedDefaultSplitsForUser } = await import('./defaultPrograms');
-      const seeded = await seedDefaultSplitsForUser(supabase, userId, [], exercises);
-      if (seeded.splits.length > 0) {
-        splits = seeded.splits;
-        splitExercises = seeded.splitExercises;
-        if (seeded.createdExercises.length > 0) {
-          exercises = [...exercises, ...seeded.createdExercises];
-        }
-      }
-    } catch {
-      // Non-fatal auto-seed fallback
-    }
-  }
-
-  if (
-    foodItems.length === 0 &&
-    meals.length === 0 &&
-    !preferences?.default_nutrition_dismissed
-  ) {
-    try {
-      const { seedDefaultNutritionForUser } = await import('./defaultPrograms');
-      const seededNut = await seedDefaultNutritionForUser(supabase, userId, [], []);
-      if (seededNut.createdFoodItems.length > 0 || seededNut.importedMeals.length > 0) {
-        foodItems = seededNut.createdFoodItems;
-        meals = seededNut.importedMeals.map((m) => m.meal);
-        mealIngredients = seededNut.importedMeals.flatMap((m) => m.ingredients);
-        mealSchedules = seededNut.importedMeals.map((m) => m.schedule);
-      }
-    } catch {
-      // Non-fatal auto-seed fallback
-    }
-  }
+  const foodItems = (foodRes.data as FoodItem[]) ?? [];
+  const meals = (mealsRes.data as Meal[]) ?? [];
+  const mealIngredients = (mealIngRes.data as MealIngredient[]) ?? [];
+  const mealSchedules = (mealSchedRes.data as MealSchedule[]) ?? [];
 
   if (!includeAllExercises) {
     const activeExerciseIds = Array.from(
