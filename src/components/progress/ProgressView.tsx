@@ -2121,7 +2121,7 @@ export function ProgressView() {
                       : 'grid-cols-[0fr] opacity-0 ml-0'
                   }`}
                 >
-                  <span className="overflow-hidden whitespace-nowrap text-[12.5px] leading-none">
+                  <span className="overflow-hidden whitespace-nowrap text-[12.5px] leading-[1.4] py-0.5">
                     {sec.label}
                   </span>
                 </span>

@@ -2,7 +2,7 @@ import { jsonNoStore, requireAuthUser } from '@/lib/apiHelpers';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { FriendReaction, FriendReactionEmoji, FriendSettings } from '@/types/database';
 
-const VALID_TARGET_TYPES = new Set(['pr_event', 'workout_log', 'challenge']);
+const VALID_TARGET_TYPES = new Set(['pr_event', 'workout_log', 'challenge', 'nutrition_log']);
 const VALID_EMOJIS = new Set<FriendReactionEmoji>(['fire', 'muscle', 'bolt']);
 
 export async function POST(request: Request) {

@@ -6,6 +6,7 @@ import { useAppData } from '@/components/providers/AppDataProvider';
 import { copyTextSafe } from '@/lib/clipboard';
 import { readHomeLayout, writeHomeLayout } from '@/lib/homeLayout';
 import { emitFriendsUpdated, useFriendsOverview } from '@/lib/useFriendsOverview';
+import { useHomeLayout } from '@/lib/useHomeLayout';
 import type { FriendComparisonMode, FriendSettings } from '@/types/database';
 
 function ToggleRow({
@@ -16,7 +17,7 @@ function ToggleRow({
   onChange,
 }: {
   label: string;
-  description: string;
+  description?: string;
   checked: boolean;
   disabled?: boolean;
   onChange: (next: boolean) => void;
@@ -25,7 +26,9 @@ function ToggleRow({
     <div className="flex items-center justify-between gap-3 py-2.5">
       <div className="min-w-0">
         <div className="text-[13px] font-medium text-ink">{label}</div>
-        <div className="text-[11px] text-muted">{description}</div>
+        {description ? (
+          <div className="text-[11px] text-muted">{description}</div>
+        ) : null}
       </div>
       <button
         type="button"
@@ -56,6 +59,7 @@ const COMPARISON_OPTIONS: Array<{ id: FriendComparisonMode; label: string }> = [
 
 export function FriendsPreferencesSection() {
   const { userId } = useAppData();
+  const homeLayout = useHomeLayout(userId);
   const { data, loading, error, refresh, setData } = useFriendsOverview(true, userId);
 
   const [savingKey, setSavingKey] = useState<string | null>(null);
@@ -191,6 +195,8 @@ export function FriendsPreferencesSection() {
   }
 
   const settings = data!.settings;
+  const homeFriendsVisible =
+    settings.home_friends_widget_enabled && !homeLayout.hidden.friends;
   const myUsername = data!.me.username;
   const friends = data!.friends;
   const incoming = data!.incomingRequests;
@@ -206,28 +212,48 @@ export function FriendsPreferencesSection() {
         <div className="divide-y divide-line">
           <ToggleRow
             label="Show Friends Widget on Home"
-            description="Display a compact competitive card on Home when friends finish workouts or hit PRs."
-            checked={settings.home_friends_widget_enabled}
+            checked={homeFriendsVisible}
             disabled={savingKey === 'home_friends_widget_enabled'}
             onChange={(next) => void updateSetting('home_friends_widget_enabled', next)}
           />
+          {homeFriendsVisible && (
+            <div
+              data-testid="home-food-sharing-settings"
+              className="pl-3 ml-1 border-l-2 border-line divide-y divide-line"
+            >
+              <ToggleRow
+                label="View Friends' Meals"
+                description="See friends' logged meals on Home."
+                checked={settings.view_friend_food_logs}
+                disabled={savingKey === 'view_friend_food_logs'}
+                onChange={(next) => void updateSetting('view_friend_food_logs', next)}
+              />
+              <ToggleRow
+                label="Share Logged Meals"
+                description="Show meals you log on friends' Home."
+                checked={settings.share_food_logs}
+                disabled={savingKey === 'share_food_logs'}
+                onChange={(next) => void updateSetting('share_food_logs', next)}
+              />
+            </div>
+          )}
           <ToggleRow
-            label="Workout 2-Day PR Chase Pills"
-            description="Show a playful callout pill in Workout if a friend hit a PR on the same lift within 2 days."
+            label="Workout PR Chase Pills"
+            description="2-day friend PR callouts in Workout."
             checked={settings.workout_pr_pills_enabled}
             disabled={savingKey === 'workout_pr_pills_enabled'}
             onChange={(next) => void updateSetting('workout_pr_pills_enabled', next)}
           />
           <ToggleRow
             label="PR Taken Alerts"
-            description="Highlight on Home, Workout, and optional push alerts when a friend beats your recent PR."
+            description="Alerts when a friend beats your PR."
             checked={settings.pr_beat_alerts_enabled}
             disabled={savingKey === 'pr_beat_alerts_enabled'}
             onChange={(next) => void updateSetting('pr_beat_alerts_enabled', next)}
           />
           <ToggleRow
             label="Allow Silent Reactions"
-            description="Let friends send 1-tap fire, muscle, or bolt nudges on your PRs and workouts."
+            description="1-tap emoji nudges on activity."
             checked={settings.allow_reactions}
             disabled={savingKey === 'allow_reactions'}
             onChange={(next) => void updateSetting('allow_reactions', next)}
@@ -269,42 +295,45 @@ export function FriendsPreferencesSection() {
         <div className="divide-y divide-line">
           <ToggleRow
             label="Allow Friend Requests"
-            description="Let others send you a request using your @handle."
             checked={settings.allow_friend_requests}
             disabled={savingKey === 'allow_friend_requests'}
             onChange={(next) => void updateSetting('allow_friend_requests', next)}
           />
           <ToggleRow
-            label="Share Exercise PRs & Comparisons"
-            description="Include your top lifts and 12-week progress in friends' exercise search."
+            label="Share Exercise PRs"
             checked={settings.show_prs}
             disabled={savingKey === 'show_prs'}
             onChange={(next) => void updateSetting('show_prs', next)}
           />
           <ToggleRow
             label="Share Workout Completions"
-            description="Let friends know when you finished a workout today and count sessions in challenges."
             checked={settings.show_workout_completions}
             disabled={savingKey === 'show_workout_completions'}
             onChange={(next) => void updateSetting('show_workout_completions', next)}
           />
           <ToggleRow
             label="Share Cardio Minutes"
-            description="Count your weekly cardio minutes in head-to-head challenges."
             checked={settings.show_cardio}
             disabled={savingKey === 'show_cardio'}
             onChange={(next) => void updateSetting('show_cardio', next)}
           />
           <ToggleRow
-            label="Share Splits (Allow One-Tap Copy)"
-            description="Let accepted friends browse your workout splits and copy them into their own routine."
+            label="Share Splits"
+            description="Friends can copy your splits."
             checked={settings.show_splits}
             disabled={savingKey === 'show_splits'}
             onChange={(next) => void updateSetting('show_splits', next)}
           />
           <ToggleRow
-            label="Share Bodyweight for Strength / BW Ratio"
-            description="Off by default. Shares only your lift-to-bodyweight ratio (never your raw scale weight)."
+            label="Share Diet"
+            description="Friends can copy your meals."
+            checked={settings.show_diet}
+            disabled={savingKey === 'show_diet'}
+            onChange={(next) => void updateSetting('show_diet', next)}
+          />
+          <ToggleRow
+            label="Share Bodyweight Ratio"
+            description="Strength/BW ratio only, never scale weight."
             checked={settings.show_bodyweight}
             disabled={savingKey === 'show_bodyweight'}
             onChange={(next) => void updateSetting('show_bodyweight', next)}
@@ -468,7 +497,7 @@ export function FriendsPreferencesSection() {
           </div>
           {friends.length > 0 && (
             <p className="text-[11px] text-muted">
-              Muting a friend privately snoozes their Home callouts, Workout PR pills, and PR alerts.
+              Muting hides a friend&apos;s callouts and alerts.
             </p>
           )}
           {friends.length === 0 ? (

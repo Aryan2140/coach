@@ -1,9 +1,11 @@
-import { formatMassString, type UnitPreferences } from './units';
+import { formatEnergyString, formatMassString, type UnitPreferences } from './units';
 import type {
   FriendChallengeMetric,
   FriendComparisonMode,
   FriendReactionEmoji,
   FriendSettings,
+  Meal,
+  MealSchedule,
 } from '../types/database';
 
 export const RECENT_PR_WINDOW_HOURS = 48;
@@ -49,6 +51,9 @@ export function createDefaultFriendSettings(userId: string): FriendSettings {
     show_bodyweight: false,
     show_workout_completions: true,
     show_splits: true,
+    show_diet: false,
+    share_food_logs: false,
+    view_friend_food_logs: false,
     home_friends_widget_enabled: true,
     workout_pr_pills_enabled: true,
     pr_beat_alerts_enabled: true,
@@ -91,6 +96,13 @@ export function normalizeFriendSettings(
         : base.show_workout_completions,
     show_splits:
       typeof raw.show_splits === 'boolean' ? raw.show_splits : base.show_splits,
+    show_diet: typeof raw.show_diet === 'boolean' ? raw.show_diet : base.show_diet,
+    share_food_logs:
+      typeof raw.share_food_logs === 'boolean' ? raw.share_food_logs : base.share_food_logs,
+    view_friend_food_logs:
+      typeof raw.view_friend_food_logs === 'boolean'
+        ? raw.view_friend_food_logs
+        : base.view_friend_food_logs,
     home_friends_widget_enabled:
       typeof raw.home_friends_widget_enabled === 'boolean'
         ? raw.home_friends_widget_enabled
@@ -221,6 +233,50 @@ export interface FriendSharedSplitSummary {
   exercises: FriendSharedSplitExercise[];
 }
 
+export interface FriendTodayMealLogItem {
+  id: string;
+  userId: string;
+  username: string;
+  displayName: string;
+  label: string;
+  energyKcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  loggedAt: string;
+  reactions: Record<FriendReactionEmoji, number>;
+  myReaction: FriendReactionEmoji | null;
+  allowReactions: boolean;
+}
+
+export interface FriendSharedMealIngredient {
+  foodItemId: string;
+  name: string;
+  brand: string | null;
+  quantity: number;
+  servingSize: number;
+  servingUnit: string;
+  energyKcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+}
+
+export interface FriendSharedMealSummary {
+  id: string;
+  name: string;
+  mealSlot: Meal['meal_slot'];
+  notes: string | null;
+  energyKcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+  scheduledTime: string | null;
+  recurrenceType: MealSchedule['recurrence_type'];
+  ingredientCount: number;
+  ingredients: FriendSharedMealIngredient[];
+}
+
 export interface AcceptedFriendView {
   friendshipId: string;
   user: FriendPublicProfile;
@@ -229,6 +285,8 @@ export interface AcceptedFriendView {
   sharesBodyweight: boolean;
   sharesWorkouts: boolean;
   sharesSplits: boolean;
+  sharesDiet: boolean;
+  sharesFoodLogs: boolean;
   allowReactions: boolean;
   isMuted: boolean;
 }
@@ -249,6 +307,7 @@ export interface FriendsOverviewPayload {
   rivalryByExerciseAndFriend: Record<string, Record<string, FriendRivalryScore>>;
   recentPrEvents: FriendPrFeedItem[];
   todayFriendWorkouts: FriendTodayWorkoutItem[];
+  todayFriendMeals: FriendTodayMealLogItem[];
   userWorkedOutToday: boolean;
   challenges: FriendChallengeView[];
 }
@@ -434,15 +493,40 @@ export function selectWorkoutPrChasePill(params: {
   };
 }
 
+export function formatFriendMealMacrosLine(
+  meal: Pick<FriendTodayMealLogItem, 'energyKcal' | 'proteinG' | 'carbsG' | 'fatG'>,
+  energyPrefs?: Partial<Pick<UnitPreferences, 'show_kcal' | 'show_kj' | 'primary_energy_unit'>>
+): string {
+  const resolved = {
+    show_kcal: energyPrefs?.show_kcal ?? true,
+    show_kj: energyPrefs?.show_kj ?? false,
+    primary_energy_unit: energyPrefs?.primary_energy_unit ?? 'kcal',
+  };
+  return `${formatEnergyString(meal.energyKcal, resolved, 0)} · ${Math.round(meal.proteinG)}g P · ${Math.round(meal.carbsG)}g C · ${Math.round(meal.fatG)}g F`;
+}
+
+export function getVisibleFriendMeals(
+  overview: Pick<FriendsOverviewPayload, 'settings' | 'mutedFriendIds' | 'todayFriendMeals'>
+): FriendTodayMealLogItem[] {
+  if (
+    !overview.settings.home_friends_widget_enabled ||
+    !overview.settings.view_friend_food_logs
+  ) {
+    return [];
+  }
+  const mutedSet = new Set(overview.mutedFriendIds ?? []);
+  return (overview.todayFriendMeals ?? []).filter((m) => !mutedSet.has(m.userId));
+}
+
 export interface HomeFriendsCallout {
-  kind: 'pr_taken' | 'pr_won' | 'friend_pr' | 'workout_ahead' | 'challenge' | 'quiet';
+  kind: 'pr_taken' | 'pr_won' | 'friend_pr' | 'workout_ahead' | 'challenge' | 'friend_meal' | 'quiet';
   badge: string;
   headline: string;
   subline: string;
   ctaLabel: string;
   ctaHref: string;
   reactTarget?: {
-    targetType: 'pr_event' | 'workout_log';
+    targetType: 'pr_event' | 'workout_log' | 'nutrition_log';
     targetId: string;
     recipientId: string;
     allowReactions: boolean;
@@ -453,7 +537,8 @@ export interface HomeFriendsCallout {
 
 export function buildHomeFriendsCallout(params: {
   overview: FriendsOverviewPayload;
-  unitPrefs: Pick<UnitPreferences, 'show_kg' | 'show_lbs' | 'primary_mass_unit'>;
+  unitPrefs: Pick<UnitPreferences, 'show_kg' | 'show_lbs' | 'primary_mass_unit'> &
+    Partial<Pick<UnitPreferences, 'show_kcal' | 'show_kj' | 'primary_energy_unit'>>;
   nowMs?: number;
 }): HomeFriendsCallout {
   const { overview, unitPrefs } = params;
@@ -595,7 +680,30 @@ export function buildHomeFriendsCallout(params: {
     };
   }
 
-  // 6. Quiet fallback
+  // 6. Optional logged friend meal when user opted into viewing friends' meals
+  const visibleMeals = getVisibleFriendMeals(overview);
+  if (visibleMeals.length > 0) {
+    const latestMeal = visibleMeals[0];
+    const mealFriend = overview.friends.find((f) => f.user.id === latestMeal.userId);
+    return {
+      kind: 'friend_meal',
+      badge: 'Meal Logged',
+      headline: `@${latestMeal.username} ate ${latestMeal.label}`,
+      subline: formatFriendMealMacrosLine(latestMeal, unitPrefs),
+      ctaLabel: mealFriend?.sharesDiet ? 'Copy Diet' : 'Friends Tab',
+      ctaHref: '/progress?tab=friends',
+      reactTarget: {
+        targetType: 'nutrition_log',
+        targetId: latestMeal.id,
+        recipientId: latestMeal.userId,
+        allowReactions: latestMeal.allowReactions && overview.settings.allow_reactions,
+        myReaction: latestMeal.myReaction,
+        reactions: latestMeal.reactions,
+      },
+    };
+  }
+
+  // 7. Quiet fallback
   return {
     kind: 'quiet',
     badge: 'Squad',

@@ -17,6 +17,7 @@ import {
   Trophy,
   UserPlus,
   Users,
+  UtensilsCrossed,
   X,
 } from 'lucide-react';
 import { useAppData } from '@/components/providers/AppDataProvider';
@@ -26,17 +27,24 @@ import { ModalSheet } from '@/components/ui/ModalSheet';
 import { copyTextSafe } from '@/lib/clipboard';
 import {
   CHALLENGE_METRIC_LABELS,
+  formatFriendMealMacrosLine,
   REACTION_EMOJI_DISPLAY,
   sortExerciseComparisonRows,
+  type FriendSharedMealSummary,
   type FriendSharedSplitSummary,
 } from '@/lib/friends';
-import { formatMassString } from '@/lib/units';
+import { formatTimeShort, MEAL_SLOT_LABELS } from '@/lib/nutrition';
+import { formatEnergyString, formatMassString } from '@/lib/units';
 import { emitFriendsUpdated, useFriendsOverview } from '@/lib/useFriendsOverview';
 import type {
   Exercise,
+  FoodItem,
   FriendChallengeMetric,
   FriendComparisonMode,
   FriendReactionEmoji,
+  Meal,
+  MealIngredient,
+  MealSchedule,
   Split,
   SplitExercise,
 } from '@/types/database';
@@ -66,7 +74,7 @@ function formatShortAge(iso: string): string {
 
 export function ProgressFriendsTab() {
   const { preferences } = usePreferences();
-  const { userId, upsertSplit, addExercises } = useAppData();
+  const { userId, upsertSplit, addExercises, addNutritionBatch } = useAppData();
   const { data, loading, error, refresh } = useFriendsOverview(true, userId);
 
   const [exerciseQuery, setExerciseQuery] = useState('');
@@ -106,6 +114,21 @@ export function ProgressFriendsTab() {
   } | null>(null);
   const splitReqIdRef = useRef(0);
 
+  // Copy Friend's Diet browser
+  const [selectedDietFriendId, setSelectedDietFriendId] = useState<string | null>(null);
+  const [friendMeals, setFriendMeals] = useState<FriendSharedMealSummary[]>([]);
+  const [friendMealsAllowed, setFriendMealsAllowed] = useState(true);
+  const [friendMealsLoading, setFriendMealsLoading] = useState(false);
+  const [friendMealsError, setFriendMealsError] = useState<string | null>(null);
+  const [expandedMealId, setExpandedMealId] = useState<string | null>(null);
+  const [cloningMealId, setCloningMealId] = useState<string | null>(null);
+  const [copiedMealIds, setCopiedMealIds] = useState<Record<string, boolean>>({});
+  const [dietCloneFeedback, setDietCloneFeedback] = useState<{
+    tone: 'ok' | 'err';
+    text: string;
+  } | null>(null);
+  const dietReqIdRef = useRef(0);
+
   const [reactingId, setReactingId] = useState<string | null>(null);
 
   const comparisonMode: FriendComparisonMode =
@@ -116,8 +139,18 @@ export function ProgressFriendsTab() {
       show_kg: preferences.show_kg,
       show_lbs: preferences.show_lbs,
       primary_mass_unit: preferences.primary_mass_unit,
+      show_kcal: preferences.show_kcal,
+      show_kj: preferences.show_kj,
+      primary_energy_unit: preferences.primary_energy_unit,
     }),
-    [preferences.show_kg, preferences.show_lbs, preferences.primary_mass_unit]
+    [
+      preferences.show_kg,
+      preferences.show_lbs,
+      preferences.primary_mass_unit,
+      preferences.show_kcal,
+      preferences.show_kj,
+      preferences.primary_energy_unit,
+    ]
   );
 
   const searchableExercises = useMemo(
@@ -346,6 +379,123 @@ export function ProgressFriendsTab() {
       });
     } finally {
       setCloningSplitId(null);
+    }
+  };
+
+  const handleSelectDietFriend = async (friendId: string) => {
+    if (selectedDietFriendId === friendId) {
+      setSelectedDietFriendId(null);
+      setFriendMeals([]);
+      setFriendMealsError(null);
+      setDietCloneFeedback(null);
+      return;
+    }
+
+    setSelectedDietFriendId(friendId);
+    setExpandedMealId(null);
+    setDietCloneFeedback(null);
+    setFriendMealsError(null);
+    setCopiedMealIds((prev) => (prev.all ? { ...prev, all: false } : prev));
+
+    const target = data?.friends.find((f) => f.user.id === friendId);
+    if (target && !target.sharesDiet) {
+      setFriendMeals([]);
+      setFriendMealsAllowed(false);
+      setFriendMealsLoading(false);
+      return;
+    }
+
+    const reqId = ++dietReqIdRef.current;
+    setFriendMealsAllowed(true);
+    setFriendMealsLoading(true);
+    try {
+      const res = await fetch(`/api/friends/diet?friendId=${encodeURIComponent(friendId)}`, {
+        cache: 'no-store',
+      });
+      const json = (await res.json().catch(() => null)) as {
+        allowed?: boolean;
+        meals?: FriendSharedMealSummary[];
+        error?: string;
+      } | null;
+      if (reqId !== dietReqIdRef.current) return;
+      if (!res.ok) {
+        setFriendMeals([]);
+        setFriendMealsError(json?.error || 'Could not load diet.');
+        return;
+      }
+      setFriendMealsAllowed(json?.allowed !== false);
+      setFriendMeals(Array.isArray(json?.meals) ? json.meals : []);
+    } catch {
+      if (reqId !== dietReqIdRef.current) return;
+      setFriendMeals([]);
+      setFriendMealsError('Network error loading diet.');
+    } finally {
+      if (reqId === dietReqIdRef.current) {
+        setFriendMealsLoading(false);
+      }
+    }
+  };
+
+  const handleCloneDiet = async (
+    friendId: string,
+    opts: { mealId?: string; copyAll?: boolean }
+  ) => {
+    const busyKey = opts.copyAll ? 'all' : (opts.mealId ?? '');
+    setCloningMealId(busyKey);
+    setDietCloneFeedback(null);
+    try {
+      const res = await fetch('/api/friends/diet/clone', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ friendId, ...opts }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        createdFoods?: FoodItem[];
+        importedMeals?: Array<{
+          meal: Meal;
+          ingredients: MealIngredient[];
+          schedule: MealSchedule;
+        }>;
+        error?: string;
+      } | null;
+      if (!res.ok || !Array.isArray(json?.importedMeals) || json.importedMeals.length === 0) {
+        setDietCloneFeedback({
+          tone: 'err',
+          text: json?.error || 'Could not copy meals.',
+        });
+        return;
+      }
+      const createdFoods = Array.isArray(json.createdFoods) ? json.createdFoods : [];
+      addNutritionBatch(createdFoods, json.importedMeals);
+
+      if (opts.copyAll) {
+        setCopiedMealIds((prev) => {
+          const next: Record<string, boolean> = { ...prev, all: true };
+          for (const m of friendMeals) {
+            next[m.id] = true;
+          }
+          return next;
+        });
+        setDietCloneFeedback({
+          tone: 'ok',
+          text: `Copied ${json.importedMeals.length} ${json.importedMeals.length === 1 ? 'meal' : 'meals'} and ${createdFoods.length} new ${createdFoods.length === 1 ? 'ingredient' : 'ingredients'}.`,
+        });
+      } else if (opts.mealId) {
+        const mealName = json.importedMeals[0].meal.name;
+        setCopiedMealIds((prev) => ({ ...prev, [opts.mealId!]: true }));
+        setDietCloneFeedback({
+          tone: 'ok',
+          text: `Added "${mealName}" to your meals.`,
+        });
+      }
+    } catch {
+      setDietCloneFeedback({
+        tone: 'err',
+        text: 'Network error copying meals.',
+      });
+    } finally {
+      setCloningMealId(null);
     }
   };
 
@@ -844,6 +994,189 @@ export function ProgressFriendsTab() {
                   }`}
                 >
                   {cloneFeedback.text}
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 3b. Copy Friend's Diet */}
+      {friends.length > 0 && (
+        <section
+          data-testid="copy-friend-diet-section"
+          className="rounded-2xl bg-surface border border-line p-4 space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <UtensilsCrossed className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+              <h2 className="text-[14px] font-semibold text-ink truncate">
+                Copy Friend&apos;s Diet
+              </h2>
+            </div>
+
+            {selectedDietFriendId && friendMealsAllowed && friendMeals.length > 0 && (
+              <button
+                type="button"
+                disabled={cloningMealId !== null}
+                onClick={() =>
+                  void handleCloneDiet(selectedDietFriendId, { copyAll: true })
+                }
+                className={`h-7.5 px-2.5 rounded-lg text-[11.5px] font-semibold inline-flex items-center gap-1 shrink-0 transition-colors disabled:opacity-50 ${
+                  copiedMealIds.all
+                    ? 'bg-positive/15 border border-positive/35 text-positive'
+                    : 'bg-accent text-on-accent hover:brightness-105'
+                }`}
+              >
+                {copiedMealIds.all ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{cloningMealId === 'all' ? 'Copying...' : 'Copy All'}</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {friends.map((f) => {
+              const selected = selectedDietFriendId === f.user.id;
+              return (
+                <button
+                  key={f.user.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => void handleSelectDietFriend(f.user.id)}
+                  className={`h-7.5 px-2.5 rounded-lg text-[11.5px] shrink-0 transition-colors border ${
+                    selected
+                      ? 'bg-accent-tint border-accent/40 text-accent font-semibold'
+                      : 'bg-control border-line text-muted hover:text-ink font-medium'
+                  }`}
+                >
+                  @{f.user.username}
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedDietFriendId && (
+            <div className="space-y-2">
+              {friendMealsLoading ? (
+                <div className="h-10 rounded-xl bg-elevated animate-pulse" />
+              ) : !friendMealsAllowed ? (
+                <p className="text-[12px] text-muted py-1">
+                  Diet sharing is turned off for this friend.
+                </p>
+              ) : friendMealsError ? (
+                <p className="text-[12px] text-danger py-1">{friendMealsError}</p>
+              ) : friendMeals.length === 0 ? (
+                <p className="text-[12px] text-muted py-1">No saved meals to copy yet.</p>
+              ) : (
+                <div className="divide-y divide-line">
+                  {friendMeals.map((meal) => {
+                    const isExpanded = expandedMealId === meal.id;
+                    const isCloning = cloningMealId === meal.id || cloningMealId === 'all';
+                    const isCopied = Boolean(copiedMealIds[meal.id]);
+                    const slotLabel = MEAL_SLOT_LABELS[meal.mealSlot] ?? 'Meal';
+                    const timeStr = formatTimeShort(meal.scheduledTime);
+                    return (
+                      <div key={meal.id} className="py-2.5 first:pt-0 last:pb-0 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedMealId(isExpanded ? null : meal.id)
+                            }
+                            aria-expanded={isExpanded}
+                            className="flex items-center gap-2 min-w-0 text-left flex-1"
+                          >
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="text-[13px] font-semibold text-ink truncate">
+                                {meal.name}
+                              </div>
+                              <div className="text-[11px] text-muted tabular-nums">
+                                {slotLabel}
+                                {timeStr ? ` · ${timeStr}` : ''}
+                              </div>
+                              <div className="text-[11px] text-muted tabular-nums">
+                                {formatFriendMealMacrosLine(meal, unitPrefs)}
+                              </div>
+                            </div>
+                            {isExpanded ? (
+                              <ChevronUp className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+                            ) : (
+                              <ChevronDown className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isCloning}
+                            onClick={() =>
+                              void handleCloneDiet(selectedDietFriendId, { mealId: meal.id })
+                            }
+                            className={`h-7.5 px-2.5 rounded-lg text-[11.5px] font-semibold inline-flex items-center gap-1 shrink-0 transition-colors disabled:opacity-50 ${
+                              isCopied
+                                ? 'bg-positive/15 border border-positive/35 text-positive'
+                                : 'bg-accent text-on-accent hover:brightness-105'
+                            }`}
+                          >
+                            {isCopied ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{cloningMealId === meal.id ? 'Copying...' : 'Copy'}</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+
+                        {isExpanded && meal.ingredients.length > 0 && (
+                          <ul className="pt-1.5 space-y-1 text-[11.5px] text-muted tabular-nums">
+                            {meal.ingredients.map((ing, ingIdx) => {
+                              const portion =
+                                Math.round(ing.quantity * ing.servingSize * 10) / 10;
+                              return (
+                                <li
+                                  key={`${meal.id}-${ing.foodItemId}-${ingIdx}`}
+                                  className="flex items-center justify-between gap-2"
+                                >
+                                  <span className="truncate text-ink">
+                                    {ing.name}{' '}
+                                    <span className="text-muted">
+                                      ({portion} {ing.servingUnit})
+                                    </span>
+                                  </span>
+                                  <span className="shrink-0 text-[11px] text-muted">
+                                    {formatEnergyString(ing.energyKcal, unitPrefs, 0)} ·{' '}
+                                    {Math.round(ing.proteinG)}g P
+                                  </span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {dietCloneFeedback && (
+                <p
+                  className={`text-[12px] ${
+                    dietCloneFeedback.tone === 'ok' ? 'text-positive' : 'text-danger'
+                  }`}
+                >
+                  {dietCloneFeedback.text}
                 </p>
               )}
             </div>

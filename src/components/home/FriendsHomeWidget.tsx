@@ -2,10 +2,12 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Users } from 'lucide-react';
+import { ArrowRight, Users, UtensilsCrossed } from 'lucide-react';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import {
   buildHomeFriendsCallout,
+  formatFriendMealMacrosLine,
+  getVisibleFriendMeals,
   REACTION_EMOJI_DISPLAY,
   type FriendsOverviewPayload,
 } from '@/lib/friends';
@@ -13,6 +15,16 @@ import { emitFriendsUpdated } from '@/lib/useFriendsOverview';
 import type { FriendReactionEmoji } from '@/types/database';
 
 const REACTION_KEYS: FriendReactionEmoji[] = ['fire', 'muscle', 'bolt'];
+
+function formatMealAgeShort(iso: string): string {
+  const diffMs = Math.max(0, Date.now() - new Date(iso).getTime());
+  const mins = Math.round(diffMs / 60_000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return 'yesterday';
+}
 
 export function FriendsHomeWidget({
   overview,
@@ -27,8 +39,18 @@ export function FriendsHomeWidget({
       show_kg: preferences.show_kg,
       show_lbs: preferences.show_lbs,
       primary_mass_unit: preferences.primary_mass_unit,
+      show_kcal: preferences.show_kcal,
+      show_kj: preferences.show_kj,
+      primary_energy_unit: preferences.primary_energy_unit,
     }),
-    [preferences.show_kg, preferences.show_lbs, preferences.primary_mass_unit]
+    [
+      preferences.show_kg,
+      preferences.show_lbs,
+      preferences.primary_mass_unit,
+      preferences.show_kcal,
+      preferences.show_kj,
+      preferences.primary_energy_unit,
+    ]
   );
 
   const callout = useMemo(() => {
@@ -36,8 +58,19 @@ export function FriendsHomeWidget({
     return buildHomeFriendsCallout({ overview, unitPrefs });
   }, [overview, unitPrefs]);
 
+  const visibleMeals = useMemo(
+    () => (overview ? getVisibleFriendMeals(overview) : []),
+    [overview]
+  );
+
   if (!overview || !callout) return null;
   if (overview.settings.home_friends_widget_enabled === false) return null;
+
+  const extraMeals = visibleMeals
+    .filter(
+      (m) => !(callout.kind === 'friend_meal' && callout.reactTarget?.targetId === m.id)
+    )
+    .slice(0, 2);
 
   const handleReact = async (emoji: FriendReactionEmoji) => {
     const target = callout.reactTarget;
@@ -84,7 +117,7 @@ export function FriendsHomeWidget({
         <p className="text-[13.5px] font-semibold text-ink leading-snug text-pretty">
           {callout.headline}
         </p>
-        <p className="text-[12px] text-muted leading-snug">{callout.subline}</p>
+        <p className="text-[12px] text-muted leading-snug tabular-nums">{callout.subline}</p>
       </div>
 
       {callout.reactTarget && callout.reactTarget.allowReactions && (
@@ -112,6 +145,35 @@ export function FriendsHomeWidget({
               </button>
             );
           })}
+        </div>
+      )}
+
+      {extraMeals.length > 0 && (
+        <div
+          data-testid="friends-home-meals"
+          className="border-t border-line pt-2.5 space-y-2"
+        >
+          {extraMeals.map((m) => (
+            <div key={m.id} className="space-y-0.5">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <UtensilsCrossed
+                    className="w-3.5 h-3.5 text-accent shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="text-[12.5px] font-medium text-ink truncate">
+                    @{m.username} ate {m.label}
+                  </span>
+                </div>
+                <span className="text-[11px] text-muted shrink-0 tabular-nums">
+                  {formatMealAgeShort(m.loggedAt)}
+                </span>
+              </div>
+              <p className="text-[11.5px] text-muted tabular-nums pl-5">
+                {formatFriendMealMacrosLine(m, unitPrefs)}
+              </p>
+            </div>
+          ))}
         </div>
       )}
     </section>

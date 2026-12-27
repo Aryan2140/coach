@@ -6,7 +6,9 @@ import {
   computeFriendE1RM,
   createDefaultFriendSettings,
   didSetBeatPrEvent,
+  formatFriendMealMacrosLine,
   getMondayWeekStartIso,
+  getVisibleFriendMeals,
   isWithinRecentPrWindow,
   normalizeExerciseKey,
   normalizeFriendSettings,
@@ -182,6 +184,8 @@ test('friends: Home callout prioritizes PR taken > fresh friend PR > workout com
         sharesBodyweight: false,
         sharesWorkouts: true,
         sharesSplits: true,
+        sharesDiet: false,
+        sharesFoodLogs: false,
         allowReactions: true,
         isMuted: false,
       },
@@ -205,6 +209,7 @@ test('friends: Home callout prioritizes PR taken > fresh friend PR > workout com
         allowReactions: true,
       },
     ],
+    todayFriendMeals: [],
     userWorkedOutToday: false,
     challenges: [],
     mutedFriendIds: [],
@@ -356,6 +361,8 @@ test('friends: muting a friend suppresses their Workout PR chase pill and Home c
           sharesBodyweight: false,
           sharesWorkouts: true,
           sharesSplits: true,
+          sharesDiet: false,
+          sharesFoodLogs: false,
           allowReactions: true,
           isMuted: true,
         },
@@ -379,6 +386,7 @@ test('friends: muting a friend suppresses their Workout PR chase pill and Home c
           allowReactions: true,
         },
       ],
+      todayFriendMeals: [],
       userWorkedOutToday: false,
       challenges: [
         {
@@ -406,19 +414,42 @@ test('friends: settings normalization, Monday week start, home layout restructur
   );
   assert.equal(settings.show_bodyweight, true);
   assert.equal(settings.show_splits, false);
+  assert.equal(settings.show_diet, false);
+  assert.equal(settings.share_food_logs, false);
+  assert.equal(settings.view_friend_food_logs, false);
   assert.equal(settings.default_comparison_mode, 'e1rm');
   assert.equal(createDefaultFriendSettings('u-1').show_bodyweight, false);
   assert.equal(createDefaultFriendSettings('u-1').show_splits, true);
+  assert.equal(createDefaultFriendSettings('u-1').show_diet, false);
+  assert.equal(createDefaultFriendSettings('u-1').share_food_logs, false);
+  assert.equal(createDefaultFriendSettings('u-1').view_friend_food_logs, false);
+
+  const optedIn = normalizeFriendSettings(
+    { show_diet: true, share_food_logs: true, view_friend_food_logs: true },
+    'u-1'
+  );
+  assert.equal(optedIn.show_diet, true);
+  assert.equal(optedIn.share_food_logs, true);
+  assert.equal(optedIn.view_friend_food_logs, true);
 
   // Sunday Dec 27, 2026 -> Monday Dec 21, 2026
   assert.equal(getMondayWeekStartIso(new Date('2026-12-27T10:00:00Z')), '2026-12-21');
   // Monday Dec 21, 2026 -> Monday Dec 21, 2026
   assert.equal(getMondayWeekStartIso(new Date('2026-12-21T01:00:00Z')), '2026-12-21');
 
+  assert.deepEqual(DEFAULT_HOME_WIDGET_ORDER, [
+    'today_split',
+    'next_meal',
+    'macro_progress',
+    'friends',
+    'remaining_macros',
+  ]);
   const defaultHome = createDefaultHomeLayout();
   assert.deepEqual(defaultHome.order, DEFAULT_HOME_WIDGET_ORDER);
-  const moved = moveHomeWidget(defaultHome.order, 1, -1);
-  assert.equal(moved[0], 'friends');
+  const movedNextMeal = moveHomeWidget(defaultHome.order, 1, -1);
+  assert.equal(movedNextMeal[0], 'next_meal');
+  const movedFriends = moveHomeWidget(defaultHome.order, 3, -1);
+  assert.equal(movedFriends[2], 'friends');
   const normalizedHome = normalizeHomeLayout({
     order: ['macro_progress', 'unknown_id'],
     hidden: { friends: true },
@@ -434,4 +465,162 @@ test('friends: settings normalization, Monday week start, home layout restructur
     assert.doesNotMatch(slide.body, /\u2014/);
   }
   assert.doesNotMatch(FEATURE_TIPS.friends.body, /\u2014/);
+});
+
+test('friends: food meal visibility, Home callout, and energy formatting respect opt-in and mute rules', () => {
+  const sampleMeals = [
+    {
+      id: 'nl-1',
+      userId: 'u-alex',
+      username: 'alex',
+      displayName: 'Alex',
+      label: 'Chicken & Rice',
+      energyKcal: 620,
+      proteinG: 52.4,
+      carbsG: 68.1,
+      fatG: 14.2,
+      loggedAt: '2026-12-27T08:00:00Z',
+      reactions: { fire: 0, muscle: 0, bolt: 0 },
+      myReaction: null,
+      allowReactions: true,
+    },
+    {
+      id: 'nl-2',
+      userId: 'u-muted',
+      username: 'sam',
+      displayName: 'Sam',
+      label: 'Protein Shake',
+      energyKcal: 180,
+      proteinG: 30,
+      carbsG: 5,
+      fatG: 3,
+      loggedAt: '2026-12-27T07:30:00Z',
+      reactions: { fire: 0, muscle: 0, bolt: 0 },
+      myReaction: null,
+      allowReactions: true,
+    },
+  ];
+
+  // Off by default
+  const defaultSettings = createDefaultFriendSettings('u-me');
+  assert.deepEqual(
+    getVisibleFriendMeals({
+      settings: defaultSettings,
+      mutedFriendIds: [],
+      todayFriendMeals: sampleMeals,
+    }),
+    []
+  );
+
+  // Hidden when Home Friends widget is disabled
+  assert.deepEqual(
+    getVisibleFriendMeals({
+      settings: {
+        ...defaultSettings,
+        home_friends_widget_enabled: false,
+        view_friend_food_logs: true,
+      },
+      mutedFriendIds: [],
+      todayFriendMeals: sampleMeals,
+    }),
+    []
+  );
+
+  // Visible when both flags enabled, excluding muted friends
+  const visible = getVisibleFriendMeals({
+    settings: {
+      ...defaultSettings,
+      home_friends_widget_enabled: true,
+      view_friend_food_logs: true,
+    },
+    mutedFriendIds: ['u-muted'],
+    todayFriendMeals: sampleMeals,
+  });
+  assert.equal(visible.length, 1);
+  assert.equal(visible[0].id, 'nl-1');
+
+  // Energy formatting for kcal, kJ, and dual modes (no em dashes)
+  const kcalLine = formatFriendMealMacrosLine(sampleMeals[0], {
+    show_kcal: true,
+    show_kj: false,
+    primary_energy_unit: 'kcal',
+  });
+  assert.match(kcalLine, /620 kcal/);
+  assert.match(kcalLine, /52g P/);
+  assert.match(kcalLine, /68g C/);
+  assert.match(kcalLine, /14g F/);
+  assert.doesNotMatch(kcalLine, /\u2014/);
+
+  const kjLine = formatFriendMealMacrosLine(sampleMeals[0], {
+    show_kcal: false,
+    show_kj: true,
+    primary_energy_unit: 'kj',
+  });
+  assert.match(kjLine, /2,594 kJ/);
+  assert.doesNotMatch(kjLine, /kcal/);
+
+  const dualLine = formatFriendMealMacrosLine(sampleMeals[0], {
+    show_kcal: true,
+    show_kj: true,
+    primary_energy_unit: 'kcal',
+  });
+  assert.match(dualLine, /620 kcal/);
+  assert.match(dualLine, /2,594 kJ/);
+
+  // buildHomeFriendsCallout returns friend_meal only when opted in
+  const baseMealOverview = {
+    me: { id: 'u-me', username: 'aryan', displayName: 'Aryan' },
+    settings: defaultSettings,
+    friends: [
+      {
+        friendshipId: 'f1',
+        user: { id: 'u-alex', username: 'alex', displayName: 'Alex' },
+        sharesPrs: true,
+        sharesCardio: true,
+        sharesBodyweight: false,
+        sharesWorkouts: true,
+        sharesSplits: true,
+        sharesDiet: true,
+        sharesFoodLogs: true,
+        allowReactions: true,
+        isMuted: false,
+      },
+    ],
+    incomingRequests: [],
+    outgoingRequests: [],
+    searchableExercises: [],
+    comparisonsByExerciseKey: {},
+    recentPrEvents: [],
+    todayFriendWorkouts: [],
+    todayFriendMeals: [sampleMeals[0]],
+    userWorkedOutToday: false,
+    challenges: [],
+    mutedFriendIds: [],
+    rivalryByExerciseAndFriend: {},
+  };
+
+  assert.equal(
+    buildHomeFriendsCallout({
+      overview: baseMealOverview,
+      unitPrefs: KG_ONLY,
+    }).kind,
+    'quiet'
+  );
+
+  const mealCallout = buildHomeFriendsCallout({
+    overview: {
+      ...baseMealOverview,
+      settings: { ...defaultSettings, view_friend_food_logs: true },
+    },
+    unitPrefs: { ...KG_ONLY, show_kcal: true, show_kj: true, primary_energy_unit: 'kcal' },
+  });
+  assert.equal(mealCallout.kind, 'friend_meal');
+  assert.equal(mealCallout.badge, 'Meal Logged');
+  assert.equal(mealCallout.ctaLabel, 'Copy Diet');
+  assert.match(mealCallout.headline, /@alex ate Chicken & Rice/);
+  assert.match(mealCallout.subline, /620 kcal/);
+  assert.match(mealCallout.subline, /2,594 kJ/);
+  assert.equal(mealCallout.reactTarget?.targetType, 'nutrition_log');
+  assert.doesNotMatch(mealCallout.headline, /\u2014/);
+  assert.doesNotMatch(mealCallout.subline, /\u2014/);
 });

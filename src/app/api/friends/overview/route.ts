@@ -14,6 +14,7 @@ import {
   type FriendPublicProfile,
   type FriendRequestView,
   type FriendsOverviewPayload,
+  type FriendTodayMealLogItem,
   type FriendTodayWorkoutItem,
 } from '@/lib/friends';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -52,6 +53,18 @@ interface RawBodyweightRow {
 interface RawCardioRow {
   user_id: string;
   duration_seconds: number;
+  logged_date: string;
+}
+
+interface RawNutritionLogRow {
+  id: string;
+  user_id: string;
+  label: string;
+  energy_kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  logged_at: string;
   logged_date: string;
 }
 
@@ -169,6 +182,8 @@ export async function GET() {
           sharesBodyweight: otherSettings.show_bodyweight,
           sharesWorkouts: otherSettings.show_workout_completions,
           sharesSplits: otherSettings.show_splits,
+          sharesDiet: otherSettings.show_diet,
+          sharesFoodLogs: otherSettings.share_food_logs,
           allowReactions: otherSettings.allow_reactions,
           isMuted: mutedSet.has(otherId),
         });
@@ -189,7 +204,7 @@ export async function GET() {
       }
     }
 
-    // Users whose PRs / bodyweight / workouts / cardio can be aggregated
+    // Users whose PRs / bodyweight / workouts / cardio / food can be aggregated
     const prAllowedUserIds = [
       user.id,
       ...acceptedFriendIds.filter((id) => settingsMap.get(id)?.show_prs !== false),
@@ -201,6 +216,13 @@ export async function GET() {
     const workoutAllowedFriendIds = acceptedFriendIds.filter(
       (id) => settingsMap.get(id)?.show_workout_completions !== false
     );
+    const foodAllowedFriendIds =
+      settings.home_friends_widget_enabled && settings.view_friend_food_logs
+        ? acceptedFriendIds.filter((id) => {
+            const fs = settingsMap.get(id);
+            return fs?.home_friends_widget_enabled !== false && fs?.share_food_logs === true;
+          })
+        : [];
     const challengeParticipantIds = [user.id, ...acceptedFriendIds];
 
     const now = new Date();
@@ -211,6 +233,7 @@ export async function GET() {
     const lookback12wMs = nowMs - 84 * 86_400_000;
     const lookback7dIso = new Date(nowMs - 7 * 86_400_000).toISOString();
     const todayCutoffIso = new Date(nowMs - 24 * 3_600_000).toISOString();
+    const lookback2dDate = new Date(nowMs - 48 * 3_600_000).toISOString().slice(0, 10);
     const todayUtcDate = now.toISOString().slice(0, 10);
 
     const [
@@ -222,6 +245,7 @@ export async function GET() {
       cardioRes,
       challengesRes,
       reactionsRes,
+      nutritionLogsRes,
     ] = await Promise.all([
       db
         .from('set_logs')
@@ -287,6 +311,18 @@ export async function GET() {
         )
         .gte('created_at', lookback7dIso)
         .limit(300),
+      foodAllowedFriendIds.length > 0
+        ? db
+            .from('nutrition_logs')
+            .select(
+              'id, user_id, label, energy_kcal, protein_g, carbs_g, fat_g, logged_at, logged_date'
+            )
+            .in('user_id', foodAllowedFriendIds)
+            .gte('logged_date', lookback2dDate)
+            .gte('logged_at', todayCutoffIso)
+            .order('logged_at', { ascending: false })
+            .limit(25)
+        : Promise.resolve({ data: [] as RawNutritionLogRow[], error: null }),
     ]);
 
     // Latest bodyweight per allowed user
@@ -568,6 +604,37 @@ export async function GET() {
     );
     const mutedFriendIds = acceptedFriendIds.filter((id) => mutedSet.has(id));
 
+    if (nutritionLogsRes.error) {
+      console.error(
+        '[api/friends/overview] nutrition_logs error:',
+        nutritionLogsRes.error.message
+      );
+    }
+    const todayFriendMeals: FriendTodayMealLogItem[] = (
+      (nutritionLogsRes.data as RawNutritionLogRow[] | null) ?? []
+    )
+      .slice(0, 10)
+      .map((nl) => {
+        const prof = profileMap.get(nl.user_id) ?? toPublicProfile(undefined, nl.user_id);
+        const rx = reactionsByTarget.get(`nutrition_log:${nl.id}`);
+        const ownerSettings = settingsMap.get(nl.user_id);
+        return {
+          id: nl.id,
+          userId: nl.user_id,
+          username: prof.username,
+          displayName: prof.displayName,
+          label: nl.label?.trim() || 'a meal',
+          energyKcal: Number(nl.energy_kcal) || 0,
+          proteinG: Number(nl.protein_g) || 0,
+          carbsG: Number(nl.carbs_g) || 0,
+          fatG: Number(nl.fat_g) || 0,
+          loggedAt: nl.logged_at,
+          reactions: rx?.counts ?? emptyReactions(),
+          myReaction: rx?.myReaction ?? null,
+          allowReactions: ownerSettings?.allow_reactions !== false,
+        };
+      });
+
     const payload: FriendsOverviewPayload = {
       me,
       settings,
@@ -578,6 +645,7 @@ export async function GET() {
       comparisonsByExerciseKey,
       recentPrEvents,
       todayFriendWorkouts,
+      todayFriendMeals,
       userWorkedOutToday,
       challenges,
       mutedFriendIds,

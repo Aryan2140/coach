@@ -528,6 +528,9 @@ export interface FriendSettings {
   show_bodyweight: boolean;
   show_workout_completions: boolean;
   show_splits: boolean;
+  show_diet: boolean;
+  share_food_logs: boolean;
+  view_friend_food_logs: boolean;
   home_friends_widget_enabled: boolean;
   workout_pr_pills_enabled: boolean;
   pr_beat_alerts_enabled: boolean;
@@ -556,7 +559,7 @@ export interface FriendReaction {
   id: string;
   sender_id: string;
   recipient_id: string;
-  target_type: 'pr_event' | 'workout_log' | 'challenge';
+  target_type: 'pr_event' | 'workout_log' | 'challenge' | 'nutrition_log';
   target_id: string;
   emoji: FriendReactionEmoji;
   created_at: string;

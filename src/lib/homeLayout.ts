@@ -21,7 +21,7 @@ export const HOME_WIDGETS_META: Record<HomeWidgetId, HomeWidgetMeta> = {
   friends: {
     id: 'friends',
     label: 'Friends',
-    description: 'Short competitive updates when friends finish workouts or hit PRs',
+    description: 'Friends workouts, PRs, and optional meals',
     fullWidthOnDesktop: true,
   },
   next_meal: {
@@ -44,9 +44,9 @@ export const HOME_WIDGETS_META: Record<HomeWidgetId, HomeWidgetMeta> = {
 
 export const DEFAULT_HOME_WIDGET_ORDER: HomeWidgetId[] = [
   'today_split',
-  'friends',
   'next_meal',
   'macro_progress',
+  'friends',
   'remaining_macros',
 ];
 
