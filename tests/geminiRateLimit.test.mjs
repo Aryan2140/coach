@@ -7,8 +7,8 @@ import {
   getNextUtcMidnightIso,
 } from '../src/lib/geminiRateLimit.ts';
 
-test('GEMINI_DAILY_LIMIT is set to 30 calls per day', () => {
-  assert.equal(GEMINI_DAILY_LIMIT, 30);
+test('GEMINI_DAILY_LIMIT is set to 15 calls per day', () => {
+  assert.equal(GEMINI_DAILY_LIMIT, 15);
 });
 
 test('getNextUtcMidnightIso returns next UTC midnight ISO timestamp', () => {
@@ -31,7 +31,7 @@ test('buildGeminiRateLimitHeaders exposes standard X-RateLimit headers', () => {
   });
 });
 
-test('consumeGeminiDailyQuota allows requests under the limit and blocks at 30', async () => {
+test('consumeGeminiDailyQuota allows requests under the limit and blocks at 15', async () => {
   const calls = [];
   const supabaseAllow = {
     async rpc(fn, args) {
@@ -41,7 +41,7 @@ test('consumeGeminiDailyQuota allows requests under the limit and blocks at 30',
           {
             allowed: true,
             current_count: 12,
-            remaining: 18,
+            remaining: 3,
             reset_at: '2026-12-19T00:00:00.000Z',
           },
         ],
@@ -53,10 +53,10 @@ test('consumeGeminiDailyQuota allows requests under the limit and blocks at 30',
   const allowedRes = await consumeGeminiDailyQuota(supabaseAllow);
   assert.equal(allowedRes.allowed, true);
   assert.equal(allowedRes.used, 12);
-  assert.equal(allowedRes.limit, 30);
-  assert.equal(allowedRes.remaining, 18);
+  assert.equal(allowedRes.limit, 15);
+  assert.equal(allowedRes.remaining, 3);
   assert.equal(calls[0].fn, 'consume_gemini_daily_quota');
-  assert.equal(calls[0].args.p_limit, 30);
+  assert.equal(calls[0].args.p_limit, 15);
 
   const supabaseBlock = {
     async rpc() {
@@ -64,7 +64,7 @@ test('consumeGeminiDailyQuota allows requests under the limit and blocks at 30',
         data: [
           {
             allowed: false,
-            current_count: 30,
+            current_count: 15,
             remaining: 0,
             reset_at: '2026-12-19T00:00:00.000Z',
           },
@@ -76,7 +76,7 @@ test('consumeGeminiDailyQuota allows requests under the limit and blocks at 30',
 
   const blockedRes = await consumeGeminiDailyQuota(supabaseBlock);
   assert.equal(blockedRes.allowed, false);
-  assert.equal(blockedRes.used, 30);
+  assert.equal(blockedRes.used, 15);
   assert.equal(blockedRes.remaining, 0);
 });
 
@@ -95,6 +95,6 @@ test('consumeGeminiDailyQuota fails open gracefully if RPC migration is not appl
 
   const res = await consumeGeminiDailyQuota(supabaseMissing);
   assert.equal(res.allowed, true);
-  assert.equal(res.limit, 30);
-  assert.equal(res.remaining, 30);
+  assert.equal(res.limit, 15);
+  assert.equal(res.remaining, 15);
 });

@@ -184,7 +184,7 @@ test('buildWeeklyFeedbackReport suggests calorie tweak on stalled cut and contai
 
 test('getGeminiDailyQuotaStatus returns accurate remaining count and low-quota threshold is 10', async () => {
   assert.equal(GEMINI_LOW_QUOTA_WARNING_THRESHOLD, 10);
-  assert.equal(GEMINI_DAILY_LIMIT, 30);
+  assert.equal(GEMINI_DAILY_LIMIT, 15);
 
   const mockSupabase = {
     from() {

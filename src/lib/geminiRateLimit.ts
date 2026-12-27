@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-export const GEMINI_DAILY_LIMIT = 30;
+export const GEMINI_DAILY_LIMIT = 15;
 export const GEMINI_LOW_QUOTA_WARNING_THRESHOLD = 10;
 
 export interface GeminiQuotaResult {
