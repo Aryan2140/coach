@@ -220,6 +220,23 @@ export function AccountSection() {
         <LogOut className="w-4 h-4" />
         <span>{signingOut ? 'Signing out…' : 'Sign Out'}</span>
       </button>
+
+      <details className="pt-2 border-t border-line text-[11px] text-muted">
+        <summary className="cursor-pointer select-none font-medium text-muted hover:text-ink transition-colors">
+          Licenses &amp; Attributions
+        </summary>
+        <div className="mt-2 space-y-2 leading-relaxed">
+          <p>
+            3D exercise models, animations, and web player: MIT License, Copyright (c) 2026 Mustafa Cihat Aykaş.
+          </p>
+          <p>
+            3D gym equipment meshes (gym3d): MIT License, Copyright (c) 2026 devteamdrew.
+          </p>
+          <p>
+            Exercise demonstrations are for general reference only and are not medical advice.
+          </p>
+        </div>
+      </details>
     </section>
   );
 }
