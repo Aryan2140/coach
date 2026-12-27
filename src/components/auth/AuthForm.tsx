@@ -18,15 +18,23 @@ import { createClient } from '@/lib/supabase/client';
 
 interface AuthFormProps {
   mode?: 'login' | 'register';
+  onModeChange?: (mode: 'login' | 'register') => void;
+  headingAs?: 'h1' | 'h2';
+  compactFooter?: boolean;
 }
 
 const NEUTRAL_RESET_CONFIRMATION =
   'If an account exists for that email, a reset link has been sent.';
 
-export function AuthForm({ mode = 'login' }: AuthFormProps) {
+export function AuthForm({
+  mode = 'login',
+  onModeChange,
+  headingAs = 'h1',
+  compactFooter = false,
+}: AuthFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [activeMode, setActiveMode] = useState<'login' | 'register'>(() => {
+  const [internalMode, setInternalMode] = useState<'login' | 'register'>(() => {
     if (
       searchParams.get('forgot') === '1' ||
       searchParams.get('error') === 'invalid_or_expired_link' ||
@@ -36,7 +44,10 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
     }
     return mode;
   });
+  const activeMode = onModeChange ? mode : internalMode;
+  const setActiveMode = onModeChange ?? setInternalMode;
   const isRegister = activeMode === 'register';
+  const Heading = headingAs;
 
   const urlError =
     !isRegister && searchParams.get('error') === 'invalid_or_expired_link'
@@ -175,11 +186,11 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
   if (isForgotMode && !isRegister) {
     return (
       <div className="w-full">
-        <header className="mb-6">
-          <h1 className="font-display text-[26px] sm:text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-ink text-balance">
+        <header className="mb-5">
+          <Heading className="font-display text-[22px] sm:text-[24px] font-semibold leading-[1.2] tracking-[-0.02em] text-ink text-balance">
             Reset your password
-          </h1>
-          <p className="mt-1.5 text-[14px] leading-relaxed text-muted text-pretty">
+          </Heading>
+          <p className="mt-1 text-[14px] leading-relaxed text-muted text-pretty">
             Enter the email address for your account and we&apos;ll send a recovery link.
           </p>
         </header>
@@ -188,7 +199,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
           <div className="space-y-4">
             <div
               role="status"
-              className="rounded-2xl bg-canvas border border-accent/35 p-4 flex items-start gap-3"
+              className="rounded-2xl bg-surface lg:bg-canvas border border-accent/35 p-4 flex items-start gap-3"
             >
               <div className="w-9 h-9 rounded-xl bg-accent-tint border border-accent/25 flex items-center justify-center text-accent shrink-0">
                 <Mail className="w-4 h-4" aria-hidden="true" />
@@ -211,7 +222,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
                 setResetEmailError(null);
                 setIsForgotMode(false);
               }}
-              className="w-full h-12 rounded-xl bg-canvas border border-line hover:border-line-strong text-[14px] font-semibold text-ink inline-flex items-center justify-center gap-2 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="w-full h-12 rounded-xl bg-surface lg:bg-canvas border border-line hover:border-line-strong text-[14px] font-semibold text-ink inline-flex items-center justify-center gap-2 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               <span>Back to sign in</span>
@@ -245,7 +256,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
                   if (resetEmailError) setResetEmailError(null);
                 }}
                 placeholder="you@example.com"
-                className={`w-full h-12 px-3.5 rounded-xl bg-canvas border text-[16px] sm:text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
+                className={`w-full h-12 px-3.5 rounded-xl bg-surface lg:bg-canvas border text-[16px] sm:text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
                   resetEmailError
                     ? 'border-danger focus-visible:ring-danger'
                     : 'border-line hover:border-line-strong'
@@ -296,14 +307,14 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
 
   return (
     <div className="w-full">
-      <header className="mb-6">
-        <h1 className="font-display text-[26px] sm:text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-ink text-balance">
-          {isRegister ? 'Create your account' : 'Sign in to COACH'}
-        </h1>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-muted text-pretty">
+      <header className="mb-5">
+        <Heading className="font-display text-[22px] sm:text-[24px] font-semibold leading-[1.2] tracking-[-0.02em] text-ink text-balance">
+          {isRegister ? 'Create your account' : 'Log in'}
+        </Heading>
+        <p className="mt-1 text-[13px] sm:text-[14px] leading-relaxed text-muted text-pretty">
           {isRegister
-            ? 'Pick a handle and password to start logging training and macros.'
-            : 'Enter your handle and password to open your training log.'}
+            ? 'Pick a username and password to start logging.'
+            : 'Enter your username and password to open your log.'}
         </p>
       </header>
 
@@ -321,7 +332,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
               usernameLooksValid ? (
                 <span
                   translate="no"
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-accent-tint border border-accent/25 text-[11px] font-medium text-accent max-w-[180px] truncate"
+                  className="inline-flex items-center gap-1 text-[12px] font-medium text-accent max-w-[180px] truncate"
                 >
                   <Check className="w-3 h-3 shrink-0" aria-hidden="true" />
                   <span className="truncate">@{normalizedHandle}</span>
@@ -356,7 +367,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
               }
             }}
             placeholder="coach_lifts…"
-            className={`w-full h-12 px-3.5 rounded-xl bg-canvas border text-[16px] sm:text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
+            className={`w-full h-12 px-3.5 rounded-xl bg-surface lg:bg-canvas border text-[16px] sm:text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
               fieldErrors.username
                 ? 'border-danger focus-visible:ring-danger'
                 : 'border-line hover:border-line-strong'
@@ -424,7 +435,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
                 }
               }}
               placeholder={isRegister ? 'At least 8 characters…' : 'Enter your password…'}
-              className={`w-full h-12 pl-3.5 pr-12 rounded-xl bg-canvas border text-[16px] sm:text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
+              className={`w-full h-12 pl-3.5 pr-12 rounded-xl bg-surface lg:bg-canvas border text-[16px] sm:text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
                 fieldErrors.password
                   ? 'border-danger focus-visible:ring-danger'
                   : 'border-line hover:border-line-strong'
@@ -529,7 +540,7 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
                 }
               }}
               placeholder="Re-enter your password…"
-              className={`w-full h-12 px-3.5 rounded-xl bg-canvas border text-[16px] sm:text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
+              className={`w-full h-12 px-3.5 rounded-xl bg-surface lg:bg-canvas border text-[16px] sm:text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
                 fieldErrors.confirmPassword
                   ? 'border-danger focus-visible:ring-danger'
                   : 'border-line hover:border-line-strong'
@@ -567,31 +578,51 @@ export function AuthForm({ mode = 'login' }: AuthFormProps) {
           {loading ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-              <span>{isRegister ? 'Creating account…' : 'Signing in…'}</span>
+              <span>{isRegister ? 'Creating account…' : 'Logging in…'}</span>
             </>
           ) : (
-            <span>{isRegister ? 'Create Account' : 'Sign In'}</span>
+            <span>{isRegister ? 'Create Account' : 'Log in'}</span>
           )}
         </button>
       </form>
 
-      <footer className="mt-6 pt-5 border-t border-line space-y-2.5">
-        <p className="text-center text-[13px] text-muted">
-          {isRegister ? 'Already have an account?' : 'New to COACH?'}
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            setError(null);
-            setFieldErrors({});
-            setIsForgotMode(false);
-            setActiveMode(isRegister ? 'login' : 'register');
-          }}
-          className="w-full h-11 rounded-xl bg-accent-tint border border-accent/40 text-accent text-[14px] font-semibold tracking-[-0.01em] flex items-center justify-center hover:brightness-95 active:scale-[0.99] transition-[filter,transform] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
-        >
-          {isRegister ? 'Log in' : 'Create account'}
-        </button>
-      </footer>
+      {compactFooter ? (
+        <footer className="mt-5 pt-4 border-t border-line flex items-center justify-center gap-1.5 text-[13px]">
+          <span className="text-muted">
+            {isRegister ? 'Already have an account?' : 'New to COACH?'}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setFieldErrors({});
+              setIsForgotMode(false);
+              setActiveMode(isRegister ? 'login' : 'register');
+            }}
+            className="font-semibold text-accent hover:underline rounded px-1 py-0.5 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {isRegister ? 'Log in' : 'Create account'}
+          </button>
+        </footer>
+      ) : (
+        <footer className="mt-6 pt-5 border-t border-line space-y-2.5">
+          <p className="text-center text-[13px] text-muted">
+            {isRegister ? 'Already have an account?' : 'New to COACH?'}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setError(null);
+              setFieldErrors({});
+              setIsForgotMode(false);
+              setActiveMode(isRegister ? 'login' : 'register');
+            }}
+            className="w-full h-11 rounded-xl bg-accent-tint border border-accent/40 text-accent text-[14px] font-semibold tracking-[-0.01em] flex items-center justify-center hover:brightness-95 active:scale-[0.99] transition-[filter,transform] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          >
+            {isRegister ? 'Log in' : 'Create account'}
+          </button>
+        </footer>
+      )}
     </div>
   );
 }

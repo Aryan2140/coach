@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
-import { AuthForm } from '@/components/auth/AuthForm';
-import { AuthScreenLayout } from '@/components/auth/AuthScreenLayout';
+import { AuthEntry } from '@/components/auth/AuthEntry';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
   title: 'Create Account | COACH',
-  description: 'Create your COACH account to track workouts, progression, and macros.',
+  description: 'The no-nonsense gym partner. Simple progressive overload without gym clutter.',
 };
 
 async function LoginRedirectGuard() {
@@ -18,29 +17,27 @@ async function LoginRedirectGuard() {
     redirect('/');
   }
 
-  return <AuthForm mode="register" />;
+  return <AuthEntry defaultMode="register" />;
 }
 
 function LoginFallback() {
   return (
-    <div className="w-full space-y-5 animate-pulse" aria-hidden="true">
-      <div className="space-y-2 mb-8">
-        <div className="h-8 w-48 rounded-lg bg-surface" />
-        <div className="h-4 w-64 rounded-md bg-surface" />
+    <div className="min-h-[100dvh] bg-canvas" aria-hidden="true">
+      <div className="border-b border-line h-14 lg:h-16" />
+      <div className="max-w-[1080px] mx-auto px-5 sm:px-8 py-8 lg:py-14 space-y-5 animate-pulse">
+        <div className="h-9 w-72 max-w-full rounded-lg bg-surface" />
+        <div className="h-4 w-80 max-w-full rounded-md bg-surface" />
+        <div className="h-12 w-full max-w-[420px] rounded-xl bg-surface" />
+        <div className="h-12 w-full max-w-[420px] rounded-xl bg-surface" />
       </div>
-      <div className="h-12 w-full rounded-xl bg-surface" />
-      <div className="h-12 w-full rounded-xl bg-surface" />
-      <div className="h-12 w-full rounded-xl bg-surface" />
     </div>
   );
 }
 
 export default function LoginPage() {
   return (
-    <AuthScreenLayout>
-      <Suspense fallback={<LoginFallback />}>
-        <LoginRedirectGuard />
-      </Suspense>
-    </AuthScreenLayout>
+    <Suspense fallback={<LoginFallback />}>
+      <LoginRedirectGuard />
+    </Suspense>
   );
 }

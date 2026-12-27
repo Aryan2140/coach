@@ -232,7 +232,7 @@ export function ResetPasswordForm() {
               }
             }}
             placeholder="Re-enter your new password…"
-            className={`w-full h-12 px-3.5 rounded-xl bg-canvas border text-[16px] sm:text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
+            className={`w-full h-12 px-3.5 rounded-xl bg-surface sm:bg-canvas border text-[16px] sm:text-[15px] text-ink placeholder:text-muted/55 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:border-accent ${
               fieldErrors.confirmPassword
                 ? 'border-danger focus-visible:ring-danger'
                 : 'border-line hover:border-line-strong'
