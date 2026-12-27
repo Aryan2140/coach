@@ -58,7 +58,6 @@ export function NutritionSettingsPanel() {
         const { removedMealIds, removedFoodIds } =
           await removeDefaultNutritionForUser(supabase, userId, foodItems, meals);
         removeNutritionBatch(removedMealIds, removedFoodIds);
-        await updatePreferences({ default_nutrition_dismissed: true });
       } else {
         const res = await seedDefaultNutritionForUser(
           supabase,
@@ -67,7 +66,6 @@ export function NutritionSettingsPanel() {
           meals
         );
         addNutritionBatch(res.createdFoodItems, res.importedMeals);
-        await updatePreferences({ default_nutrition_dismissed: false });
       }
     } catch (err) {
       setDefaultsError(

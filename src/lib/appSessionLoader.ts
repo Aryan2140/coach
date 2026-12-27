@@ -27,10 +27,6 @@ import type { ExerciseSessionHistory } from './progressionEngine';
 export const INITIAL_NUTRITION_LOOKBACK_DAYS = 14;
 /** Initial set-log window loaded at boot for recent progression and prefill. */
 export const INITIAL_SET_LOG_LIMIT = 180;
-/** Days of nutrition history kept in memory for 30-day adherence views. */
-export const NUTRITION_LOOKBACK_DAYS = 31;
-/** Most recent set logs used for progression history. */
-export const SET_LOG_LIMIT = 400;
 /** Extended history window fetched on demand when opening /progress. */
 export const EXTENDED_NUTRITION_LOOKBACK_DAYS = 185;
 export const EXTENDED_SET_LOG_LIMIT = 1000;
@@ -94,8 +90,6 @@ export function normalizeUserPreferencesRow(
       weekday_profile_ids: {},
       date_profile_ids: {},
     },
-    default_splits_dismissed: Boolean(raw.default_splits_dismissed),
-    default_nutrition_dismissed: Boolean(raw.default_nutrition_dismissed),
     theme: raw.theme ? normalizeThemeId(raw.theme) : DEFAULT_THEME,
     color_mode: isValidColorMode(raw.color_mode) ? raw.color_mode : DEFAULT_COLOR_MODE,
     created_at: raw.created_at ?? '',

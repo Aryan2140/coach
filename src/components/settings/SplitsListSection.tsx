@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { CoachAiIcon } from '@/components/ui/CoachAiIcon';
 import { useAppData } from '@/components/providers/AppDataProvider';
-import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { AllLoggedSetsModal } from '@/components/settings/AllLoggedSetsModal';
 import { OverflowMenu } from '@/components/ui/OverflowMenu';
 import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
@@ -44,7 +43,6 @@ export function SplitsListSection({
   onDeletedSplit: (splitId: string) => void;
 }) {
   const { userId, exercises, upsertSplit, addSplitsBatch, removeSplitsBatch } = useAppData();
-  const { updatePreferences } = usePreferences();
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [confirmDefaultsStep, setConfirmDefaultsStep] = useState(false);
   const [defaultsBusy, setDefaultsBusy] = useState(false);
@@ -113,7 +111,6 @@ export function SplitsListSection({
           splits
         );
         removeSplitsBatch(removedSplitIds);
-        await updatePreferences({ default_splits_dismissed: true });
       } else {
         const res = await seedDefaultSplitsForUser(
           supabase,
@@ -122,7 +119,6 @@ export function SplitsListSection({
           exercises
         );
         addSplitsBatch(res.splits, res.splitExercises, res.createdExercises);
-        await updatePreferences({ default_splits_dismissed: false });
       }
     } catch (err) {
       setDefaultsError(

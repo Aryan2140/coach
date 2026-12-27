@@ -18,9 +18,11 @@ import { parseAndValidateNutritionImport } from '../src/lib/nutritionShare.ts';
 import {
   DEFAULT_NUTRITION,
   DEFAULT_SPLITS,
+} from '../src/lib/defaultPrograms.ts';
+import {
   hasAnyDefaultNutrition,
   hasAnyDefaultSplits,
-} from '../src/lib/defaultPrograms.ts';
+} from '../src/lib/defaultProgramMeta.ts';
 
 test('cardio timer: start, pause, elapsed/remaining, adjust, reset', () => {
   const base = createDefaultCardioTimerState({ targetSeconds: 900 });

@@ -1585,20 +1585,6 @@ export const DEFAULT_MEAL_NAMES = new Set(
   DEFAULT_NUTRITION.meals.map((m) => m.name.trim().toLowerCase())
 );
 
-export function hasAnyDefaultSplits(splits: Pick<Split, 'name'>[]): boolean {
-  return splits.some((s) => DEFAULT_SPLIT_NAMES.has(s.name.trim().toLowerCase()));
-}
-
-export function hasAnyDefaultNutrition(
-  foodItems: Pick<FoodItem, 'name'>[],
-  meals: Pick<Meal, 'name'>[]
-): boolean {
-  return (
-    meals.some((m) => DEFAULT_MEAL_NAMES.has(m.name.trim().toLowerCase())) ||
-    foodItems.some((f) => DEFAULT_FOOD_NAMES.has(f.name.trim().toLowerCase()))
-  );
-}
-
 export async function seedDefaultSplitsForUser(
   supabase: SupabaseClient,
   userId: string,

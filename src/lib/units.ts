@@ -157,13 +157,6 @@ export function resolveExerciseWeightMode(
   return normalizeWeightMode(prefs.weight_mode);
 }
 
-export function isPlateSet(set: {
-  weightMode?: WeightModeValue | null;
-  weight_mode?: WeightModeValue | null;
-}): boolean {
-  return (set.weightMode ?? set.weight_mode) === 'plate';
-}
-
 export function formatPlateLevel(
   level: number,
   style: 'short' | 'long' = 'short'

@@ -26,10 +26,6 @@ import {
 } from '@/lib/tdeeCalculator';
 import type { SaveNewPhaseInput } from '@/lib/useNutritionPhase';
 
-export function getTdeeDismissStorageKey(userId: string): string {
-  return `coach_tdee_setup_dismissed_v1_${userId}`;
-}
-
 export function TdeeSetupModal({
   isOpen,
   onClose,

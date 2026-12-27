@@ -2,16 +2,11 @@
 
 import React from 'react';
 import { useOptionalPreferences } from '@/components/providers/PreferencesProvider';
-import { getEnergyParts, getMassParts } from '@/lib/units';
-
-const DEFAULT_UNIT_PREFERENCES = {
-  show_kg: true,
-  show_lbs: false,
-  primary_mass_unit: 'kg' as const,
-  show_kcal: true,
-  show_kj: false,
-  primary_energy_unit: 'kcal' as const,
-};
+import {
+  DEFAULT_UNIT_PREFERENCES,
+  getEnergyParts,
+  getMassParts,
+} from '@/lib/units';
 
 interface UnitDisplayProps {
   type: 'mass' | 'energy';

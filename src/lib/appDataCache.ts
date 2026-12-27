@@ -225,18 +225,6 @@ export function runSingleFlightSessionFetch(
   return promise;
 }
 
-export function clearAppDataCache(userId: string): void {
-  if (!userId) return;
-  memoryCacheByUser.delete(userId);
-  inFlightFetchByUser.delete(userId);
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.removeItem(getAppCacheStorageKey(userId));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
 export function purgeAllAppDataCache(): void {
   memoryCacheByUser.clear();
   inFlightFetchByUser.clear();

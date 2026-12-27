@@ -1,4 +1,5 @@
 import { addDaysIso } from './nutritionCoach';
+import { computeEpleyE1RM } from './progression/setAlignment';
 import type { ExerciseSessionHistory } from './progressionEngine';
 import type { CardioLog, Exercise, NutritionLog } from '../types/database';
 
@@ -140,10 +141,8 @@ export function getWeekStartIso(dateIso: string): string {
   return dt.toISOString().slice(0, 10);
 }
 
-export function computeEpleyE1RM(weightKg: number, reps: number): number {
-  if (weightKg <= 0 || reps <= 0) return 0;
-  if (reps === 1) return Math.round(weightKg * 10) / 10;
-  return Math.round(weightKg * (1 + reps / 30) * 10) / 10;
+function roundedE1RM(weightKg: number, reps: number): number {
+  return Math.round(computeEpleyE1RM(weightKg, reps) * 10) / 10;
 }
 
 /* ------------------------------------------------------------------ */
@@ -194,7 +193,7 @@ export function buildStrengthSeries(
       } else if (Math.abs(w - topWeightKg) <= 0.0005 && r > bestRepsAtTop) {
         bestRepsAtTop = r;
       }
-      const est = computeEpleyE1RM(w, r);
+      const est = roundedE1RM(w, r);
       if (est > e1rmKg) e1rmKg = est;
     }
 
@@ -306,7 +305,7 @@ export function buildNutritionStrengthWeekly(input: {
 
       let best = 0;
       for (const s of clean) {
-        const est = computeEpleyE1RM(Number(s.weightKg) || 0, Math.round(Number(s.reps) || 0));
+        const est = roundedE1RM(Number(s.weightKg) || 0, Math.round(Number(s.reps) || 0));
         if (est > best) best = est;
       }
       if (best > 0) {
