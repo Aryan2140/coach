@@ -14,6 +14,7 @@ import {
   validatePassword,
   validateUsername,
 } from '@/lib/auth-helpers';
+import { requestInstallPrompt } from '@/lib/pwaInstall';
 import { createClient } from '@/lib/supabase/client';
 
 interface AuthFormProps {
@@ -174,6 +175,9 @@ export function AuthForm({
         return;
       }
 
+      if (isRegister) {
+        requestInstallPrompt();
+      }
       router.replace('/');
       router.refresh();
     } catch {

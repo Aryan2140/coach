@@ -283,3 +283,10 @@ export function detectInstallInstructions(env?: InstallEnvInput): InstallInstruc
     ],
   };
 }
+
+export const INSTALL_PROMPT_EVENT = 'coach:show-install-prompt';
+
+export function requestInstallPrompt(): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent(INSTALL_PROMPT_EVENT));
+}

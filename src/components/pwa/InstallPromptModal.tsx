@@ -1,17 +1,52 @@
 'use client';
 
-import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Download, Smartphone, X } from 'lucide-react';
-import { detectInstallInstructions } from '@/lib/pwaInstall';
+import {
+  detectInstallInstructions,
+  INSTALL_PROMPT_EVENT,
+} from '@/lib/pwaInstall';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const INSTALL_PROMPT_DELAY_MS = 10_000;
+const SCROLL_BOTTOM_THRESHOLD_PX = 160;
+const MIN_SCROLLABLE_DELTA_PX = 120;
+const MIN_SCROLL_OFFSET_PX = 40;
 const subscribeNoop = () => () => {};
+
+function isNearBottom(target: EventTarget | null): boolean {
+  if (
+    target === document ||
+    target === document.documentElement ||
+    target === document.body
+  ) {
+    const docEl = document.documentElement;
+    const maxScroll = docEl.scrollHeight - window.innerHeight;
+    if (maxScroll < MIN_SCROLLABLE_DELTA_PX) return false;
+    return (
+      window.scrollY >= MIN_SCROLL_OFFSET_PX &&
+      window.scrollY >= maxScroll - SCROLL_BOTTOM_THRESHOLD_PX
+    );
+  }
+
+  if (
+    target instanceof HTMLElement &&
+    target.matches('[data-app-scroll-container="true"]')
+  ) {
+    const maxScroll = target.scrollHeight - target.clientHeight;
+    if (maxScroll < MIN_SCROLLABLE_DELTA_PX) return false;
+    return (
+      target.scrollTop >= MIN_SCROLL_OFFSET_PX &&
+      target.scrollTop >= maxScroll - SCROLL_BOTTOM_THRESHOLD_PX
+    );
+  }
+
+  return false;
+}
 
 export function InstallPromptModal() {
   const isClient = useSyncExternalStore(
@@ -20,7 +55,9 @@ export function InstallPromptModal() {
     () => false
   );
   const [dismissed, setDismissed] = useState(false);
-  const [delayElapsed, setDelayElapsed] = useState(false);
+  const [installed, setInstalled] = useState(false);
+  const [triggered, setTriggered] = useState(false);
+  const scrollTriggeredRef = useRef(false);
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [installing, setInstalling] = useState(false);
@@ -30,35 +67,47 @@ export function InstallPromptModal() {
     [isClient]
   );
 
-  useEffect(() => {
-    if (!info?.shouldShow || dismissed) return;
-    const timer = window.setTimeout(() => {
-      setDelayElapsed(true);
-    }, INSTALL_PROMPT_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [info?.shouldShow, dismissed]);
-
-  const open = Boolean(info?.shouldShow && delayElapsed && !dismissed);
+  const canShow = Boolean(info?.shouldShow && !installed);
+  const open = Boolean(canShow && triggered && !dismissed);
 
   useEffect(() => {
-    if (!info?.shouldShow) return;
+    if (!canShow) return;
+
+    const onScroll = (e: Event) => {
+      if (scrollTriggeredRef.current) return;
+      if (isNearBottom(e.target)) {
+        scrollTriggeredRef.current = true;
+        setTriggered(true);
+      }
+    };
+
+    const onPromptRequest = () => {
+      setDismissed(false);
+      setTriggered(true);
+    };
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
+
     const onAppInstalled = () => {
+      setInstalled(true);
       setDismissed(true);
       setDeferredPrompt(null);
     };
 
+    document.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    window.addEventListener(INSTALL_PROMPT_EVENT, onPromptRequest);
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('appinstalled', onAppInstalled);
     return () => {
+      document.removeEventListener('scroll', onScroll, { capture: true });
+      window.removeEventListener(INSTALL_PROMPT_EVENT, onPromptRequest);
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('appinstalled', onAppInstalled);
     };
-  }, [info?.shouldShow]);
+  }, [canShow]);
 
   useEffect(() => {
     if (!open) return;
@@ -80,6 +129,7 @@ export function InstallPromptModal() {
       await deferredPrompt.prompt();
       const choice = await deferredPrompt.userChoice;
       if (choice.outcome === 'accepted') {
+        setInstalled(true);
         setDismissed(true);
       }
     } catch {
@@ -98,7 +148,7 @@ export function InstallPromptModal() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22 }}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
+          className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-4 bg-black/55 backdrop-blur-xs"
           role="presentation"
           onClick={closeModal}
         >
