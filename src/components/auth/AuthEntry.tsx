@@ -3,7 +3,7 @@
 import React, { useRef, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
-import { ChevronDown, Dumbbell, EyeOff, Loader2, TrendingUp, WifiOff } from 'lucide-react';
+import { ArrowDown, ChevronDown, Dumbbell, EyeOff, Loader2, TrendingUp, WifiOff } from 'lucide-react';
 import { CoachLogo } from '@/components/brand/CoachLogo';
 import { AuthForm } from '@/components/auth/AuthForm';
 import { CoachAimDemo } from '@/components/auth/CoachAimDemo';
@@ -271,9 +271,13 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
             <button
               type="button"
               onClick={handleScrollToSignup}
-              className="w-full sm:w-auto sm:px-8 h-12 rounded-xl bg-accent text-on-accent text-[15px] font-semibold tracking-[-0.01em] inline-flex items-center justify-center hover:brightness-105 active:scale-[0.99] transition-[filter,transform] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+              className="group relative w-full sm:w-auto sm:min-w-[220px] sm:px-7 h-[52px] rounded-2xl bg-[linear-gradient(180deg,color-mix(in_srgb,var(--accent-primary)_90%,white_10%)_0%,var(--accent-primary)_100%)] text-on-accent text-[15px] font-semibold tracking-[-0.01em] inline-flex items-center justify-center gap-2 ring-1 ring-inset ring-white/20 shadow-[0_1px_2px_rgba(0,0,0,0.08),0_10px_24px_-10px_color-mix(in_srgb,var(--accent-primary)_70%,transparent)] hover:brightness-[1.06] hover:shadow-[0_2px_4px_rgba(0,0,0,0.12),0_14px_28px_-10px_color-mix(in_srgb,var(--accent-primary)_82%,transparent)] active:scale-[0.985] motion-safe:transition-[filter,transform,box-shadow] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
             >
-              Create Account
+              <span>Create Account</span>
+              <ArrowDown
+                className="w-4 h-4 shrink-0 opacity-90 motion-safe:transition-transform motion-safe:duration-200 group-hover:translate-y-0.5"
+                aria-hidden="true"
+              />
             </button>
           </section>
 

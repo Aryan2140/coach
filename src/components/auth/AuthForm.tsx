@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Check, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -572,7 +572,7 @@ export function AuthForm({
         <button
           type="submit"
           disabled={loading}
-          className="w-full h-12 rounded-xl bg-accent text-on-accent text-[15px] font-semibold tracking-[-0.01em] flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.99] transition-[filter,transform,opacity] touch-manipulation disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+          className="group w-full h-[52px] rounded-2xl bg-[linear-gradient(180deg,color-mix(in_srgb,var(--accent-primary)_90%,white_10%)_0%,var(--accent-primary)_100%)] text-on-accent text-[15px] font-semibold tracking-[-0.01em] flex items-center justify-center gap-2 ring-1 ring-inset ring-white/20 shadow-[0_1px_2px_rgba(0,0,0,0.08),0_10px_24px_-10px_color-mix(in_srgb,var(--accent-primary)_70%,transparent)] hover:brightness-[1.06] hover:shadow-[0_2px_4px_rgba(0,0,0,0.12),0_14px_28px_-10px_color-mix(in_srgb,var(--accent-primary)_82%,transparent)] active:scale-[0.985] motion-safe:transition-[filter,transform,box-shadow,opacity] touch-manipulation disabled:opacity-60 disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
         >
           {loading ? (
             <>
@@ -580,7 +580,13 @@ export function AuthForm({
               <span>{isRegister ? 'Creating account…' : 'Logging in…'}</span>
             </>
           ) : (
-            <span>{isRegister ? 'Create Account' : 'Log in'}</span>
+            <>
+              <span>{isRegister ? 'Create Account' : 'Log in'}</span>
+              <ArrowRight
+                className="w-4 h-4 shrink-0 opacity-90 motion-safe:transition-transform motion-safe:duration-200 group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </>
           )}
         </button>
 
