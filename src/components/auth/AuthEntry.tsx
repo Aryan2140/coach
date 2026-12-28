@@ -257,9 +257,9 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
           </div>
         </main>
       ) : (
-        <main className="flex-1 w-full max-w-[560px] mx-auto px-4 sm:px-6 pt-7 pb-[max(env(safe-area-inset-bottom),3rem)] sm:pt-12 sm:pb-16 space-y-9 sm:space-y-11">
+        <main className="flex-1 w-full max-w-[560px] mx-auto px-4 sm:px-6 pt-7 pb-[max(env(safe-area-inset-bottom),3rem)] sm:pt-12 sm:pb-16 space-y-10 sm:space-y-12">
           {/* 2. Hero */}
-          <section className="space-y-4">
+          <section className="space-y-5">
             <div className="space-y-2.5">
               <h1 className="font-display text-[30px] sm:text-[38px] font-semibold leading-[1.08] tracking-[-0.03em] text-ink text-balance">
                 Built to guide your session, not slow it down.
@@ -272,22 +272,22 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
             <button
               type="button"
               onClick={handleScrollToSignup}
-              className="h-12 px-6 rounded-xl bg-accent text-on-accent text-[15px] font-semibold tracking-[-0.01em] inline-flex items-center justify-center hover:brightness-105 active:scale-[0.99] transition-[filter,transform] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+              className="w-full sm:w-auto sm:px-8 h-12 rounded-xl bg-accent text-on-accent text-[15px] font-semibold tracking-[-0.01em] inline-flex items-center justify-center hover:brightness-105 active:scale-[0.99] transition-[filter,transform] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
             >
               Create Account
             </button>
           </section>
 
           {/* 3. Interactive Preview */}
-          <section aria-label="Interactive app preview" className="space-y-3">
-            <div className="flex items-center gap-2">
-              <span className="text-[12px] font-medium text-muted whitespace-nowrap shrink-0">
+          <section aria-label="Interactive app preview" className="space-y-4">
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
                 Try it:
-              </span>
+              </p>
               <div
                 role="tablist"
                 aria-label="Preview features"
-                className="flex-1 min-w-0 grid grid-cols-4 gap-1 p-1 rounded-xl bg-surface border border-line"
+                className="w-full grid grid-cols-4 gap-1 p-1 rounded-2xl bg-surface border border-line"
               >
                 {PREVIEW_TABS.map((tab, index) => {
                   const isSelected = activeTab === tab.id;
@@ -305,10 +305,10 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
                       tabIndex={isSelected ? 0 : -1}
                       onClick={() => setActiveTab(tab.id)}
                       onKeyDown={(e) => handleTabKeyDown(e, index)}
-                      className={`h-8 px-1.5 rounded-lg text-[12px] font-semibold whitespace-nowrap transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                      className={`h-9 px-1.5 rounded-xl border text-[12px] font-semibold whitespace-nowrap transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                         isSelected
-                          ? 'bg-accent text-on-accent'
-                          : 'text-muted hover:text-ink'
+                          ? 'bg-accent-tint border-accent/40 text-accent'
+                          : 'border-transparent text-muted hover:text-ink'
                       }`}
                     >
                       {tab.label}
@@ -322,6 +322,7 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
               id={`preview-panel-${activeTab}`}
               role="tabpanel"
               aria-labelledby={`preview-tab-${activeTab}`}
+              className="w-full"
             >
               {activeTab === 'lift' && <CoachAimDemo />}
 
@@ -377,41 +378,46 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
             </div>
 
             {/* Compact theme pills directly underneath the preview card */}
-            <div
-              className="grid grid-cols-4 gap-1.5"
-              role="group"
-              aria-label="Preview app theme"
-            >
-              {FEATURED_THEMES.map(({ id, shortLabel, fullLabel }) => {
-                const def = getThemeDefinition(id);
-                const isSelected = activeTheme === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-label={fullLabel}
-                    aria-pressed={isSelected}
-                    onClick={() => applyPreviewTheme(id)}
-                    className={`h-8 px-2 rounded-full border text-[11px] sm:text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                      isSelected
-                        ? 'bg-surface border-accent text-ink'
-                        : 'bg-surface/50 border-line text-muted hover:text-ink hover:border-line-strong'
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="w-3 h-3 rounded-full border border-black/15 flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: def.preview.canvas }}
+            <div className="space-y-2 pt-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+                Theme
+              </p>
+              <div
+                className="w-full grid grid-cols-4 gap-1.5"
+                role="group"
+                aria-label="Preview app theme"
+              >
+                {FEATURED_THEMES.map(({ id, shortLabel, fullLabel }) => {
+                  const def = getThemeDefinition(id);
+                  const isSelected = activeTheme === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-label={fullLabel}
+                      aria-pressed={isSelected}
+                      onClick={() => applyPreviewTheme(id)}
+                      className={`h-9 px-2 rounded-full border text-[11px] sm:text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                        isSelected
+                          ? 'bg-surface border-accent text-ink'
+                          : 'bg-surface/50 border-line text-muted hover:text-ink hover:border-line-strong'
+                      }`}
                     >
                       <span
-                        className="w-1.5 h-1.5 rounded-full"
-                        style={{ backgroundColor: def.preview.accent }}
-                      />
-                    </span>
-                    <span className="truncate">{shortLabel}</span>
-                  </button>
-                );
-              })}
+                        aria-hidden="true"
+                        className="w-3 h-3 rounded-full border border-black/15 flex items-center justify-center shrink-0"
+                        style={{ backgroundColor: def.preview.canvas }}
+                      >
+                        <span
+                          className="w-1.5 h-1.5 rounded-full"
+                          style={{ backgroundColor: def.preview.accent }}
+                        />
+                      </span>
+                      <span className="truncate">{shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </section>
 
