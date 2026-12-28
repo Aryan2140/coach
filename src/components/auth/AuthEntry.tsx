@@ -32,12 +32,11 @@ interface AuthEntryProps {
   defaultMode?: 'login' | 'register';
 }
 
-type PreviewTabId = 'lift' | 'meals' | 'macros' | 'form';
+type PreviewTabId = 'lift' | 'meals' | 'form';
 
 const PREVIEW_TABS: Array<{ id: PreviewTabId; label: string }> = [
   { id: 'lift', label: 'Lift' },
-  { id: 'meals', label: 'Meals' },
-  { id: 'macros', label: 'Macros' },
+  { id: 'meals', label: 'Meals & Macros' },
   { id: 'form', label: '3D Form' },
 ];
 
@@ -287,7 +286,7 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
               <div
                 role="tablist"
                 aria-label="Preview features"
-                className="w-full grid grid-cols-4 gap-1 p-1 rounded-2xl bg-surface border border-line"
+                className="w-full grid grid-cols-3 gap-1 p-1 rounded-2xl bg-surface border border-line"
               >
                 {PREVIEW_TABS.map((tab, index) => {
                   const isSelected = activeTab === tab.id;
@@ -327,21 +326,20 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
               {activeTab === 'lift' && <CoachAimDemo />}
 
               {activeTab === 'meals' && (
-                <MealsTabDemo
-                  loggedCount={loggedMealCount}
-                  onCompleteMeal={() =>
-                    setLoggedMealCount((prev) =>
-                      Math.min(DEMO_MEALS.length, prev + 1)
-                    )
-                  }
-                  onUndoMeal={() =>
-                    setLoggedMealCount((prev) => Math.max(0, prev - 1))
-                  }
-                />
-              )}
-
-              {activeTab === 'macros' && (
-                <MacrosTabDemo loggedCount={loggedMealCount} />
+                <div className="space-y-3">
+                  <MealsTabDemo
+                    loggedCount={loggedMealCount}
+                    onCompleteMeal={() =>
+                      setLoggedMealCount((prev) =>
+                        Math.min(DEMO_MEALS.length, prev + 1)
+                      )
+                    }
+                    onUndoMeal={() =>
+                      setLoggedMealCount((prev) => Math.max(0, prev - 1))
+                    }
+                  />
+                  <MacrosTabDemo loggedCount={loggedMealCount} />
+                </div>
               )}
 
               {activeTab === 'form' && (
