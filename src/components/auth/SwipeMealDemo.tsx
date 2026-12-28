@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { MacroProgressWidget } from '@/components/home/MacroProgressWidget';
 import { NextMealWidget } from '@/components/home/NextMealWidget';
 import type { ResolvedMacroTargets, ScheduledMealItem } from '@/lib/nutrition';
@@ -190,7 +190,7 @@ const DEMO_DINNER: ScheduledMealItem = {
   isCompleted: false,
 };
 
-const DEMO_MEALS = [DEMO_LUNCH, DEMO_DINNER] as const;
+export const DEMO_MEALS = [DEMO_LUNCH, DEMO_DINNER] as const;
 
 const BASE_MACRO_TOTALS: MacroTotals = {
   energy_kcal: 1070,
@@ -212,13 +212,8 @@ const DEMO_MACRO_TARGETS: ResolvedMacroTargets = {
   custom_targets: {},
 };
 
-export function SwipeMealDemo() {
-  const [loggedCount, setLoggedCount] = useState(0);
-
-  const nextMeal = DEMO_MEALS[loggedCount] ?? null;
-  const lastLogged = loggedCount > 0 ? DEMO_MEALS[loggedCount - 1] : null;
-
-  const totals = DEMO_MEALS.slice(0, loggedCount).reduce<MacroTotals>(
+function computeDemoMacroTotals(loggedCount: number): MacroTotals {
+  return DEMO_MEALS.slice(0, loggedCount).reduce<MacroTotals>(
     (acc, item) => ({
       energy_kcal: acc.energy_kcal + item.totals.energy_kcal,
       protein_g: acc.protein_g + item.totals.protein_g,
@@ -228,31 +223,48 @@ export function SwipeMealDemo() {
     }),
     BASE_MACRO_TOTALS
   );
+}
+
+interface MealDemoProps {
+  loggedCount: number;
+  onCompleteMeal: () => void;
+  onUndoMeal: () => void;
+}
+
+export function MealsTabDemo({
+  loggedCount,
+  onCompleteMeal,
+  onUndoMeal,
+}: MealDemoProps) {
+  const nextMeal = DEMO_MEALS[loggedCount] ?? null;
+  const lastLogged = loggedCount > 0 ? DEMO_MEALS[loggedCount - 1] : null;
 
   return (
-    <div className="space-y-3">
-      <NextMealWidget
-        nextMeal={nextMeal}
-        hasScheduledMealsToday
-        showManageWhenDone={false}
-        undoState={
-          lastLogged
-            ? { logId: `demo-${lastLogged.meal.id}`, mealName: lastLogged.meal.name }
-            : null
-        }
-        onCompleteMeal={() =>
-          setLoggedCount((prev) => Math.min(DEMO_MEALS.length, prev + 1))
-        }
-        onUndoMeal={() => setLoggedCount((prev) => Math.max(0, prev - 1))}
-      />
+    <NextMealWidget
+      nextMeal={nextMeal}
+      hasScheduledMealsToday
+      showManageWhenDone={false}
+      undoState={
+        lastLogged
+          ? { logId: `demo-${lastLogged.meal.id}`, mealName: lastLogged.meal.name }
+          : null
+      }
+      onCompleteMeal={onCompleteMeal}
+      onUndoMeal={onUndoMeal}
+    />
+  );
+}
 
-      <MacroProgressWidget
-        totals={totals}
-        resolvedTargets={DEMO_MACRO_TARGETS}
-        customNutrients={[]}
-        hideLogButton
-        onOpenLogMacros={() => {}}
-      />
-    </div>
+export function MacrosTabDemo({ loggedCount }: { loggedCount: number }) {
+  const totals = computeDemoMacroTotals(loggedCount);
+
+  return (
+    <MacroProgressWidget
+      totals={totals}
+      resolvedTargets={DEMO_MACRO_TARGETS}
+      customNutrients={[]}
+      hideLogButton
+      onOpenLogMacros={() => {}}
+    />
   );
 }

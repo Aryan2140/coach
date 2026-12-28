@@ -583,6 +583,12 @@ export function AuthForm({
             <span>{isRegister ? 'Create Account' : 'Log in'}</span>
           )}
         </button>
+
+        {isRegister && (
+          <p className="text-[12px] leading-relaxed text-muted text-pretty">
+            Password recovery sends a reset link by email. Username-only accounts can&apos;t receive reset emails, so save your password. Accounts with an email address can reset it from Log in.
+          </p>
+        )}
       </form>
 
       {compactFooter ? (

@@ -1,18 +1,48 @@
 'use client';
 
-import React, { useState, useSyncExternalStore } from 'react';
+import React, { useRef, useState, useSyncExternalStore } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
-import { Dumbbell, EyeOff, TrendingUp } from 'lucide-react';
+import { ChevronDown, Dumbbell, EyeOff, Loader2, TrendingUp, WifiOff } from 'lucide-react';
 import { CoachLogo } from '@/components/brand/CoachLogo';
 import { AuthForm } from '@/components/auth/AuthForm';
 import { CoachAimDemo } from '@/components/auth/CoachAimDemo';
-import { SwipeMealDemo } from '@/components/auth/SwipeMealDemo';
+import { DEMO_MEALS, MacrosTabDemo, MealsTabDemo } from '@/components/auth/SwipeMealDemo';
+import { lookupExercise3D } from '@/lib/exercise3dMap';
 import { getThemeDefinition } from '@/lib/themes';
 import type { ThemeId } from '@/types/database';
+
+const Exercise3DViewer = dynamic(
+  () =>
+    import('@/components/workout/Exercise3DViewer').then(
+      (mod) => mod.Exercise3DViewer
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[240px] sm:h-[260px] w-full rounded-xl bg-canvas border border-line flex flex-col items-center justify-center gap-2">
+        <Loader2 className="w-5 h-5 text-accent animate-spin" aria-hidden="true" />
+        <span className="text-[12px] text-muted">Loading 3D form…</span>
+      </div>
+    ),
+  }
+);
 
 interface AuthEntryProps {
   defaultMode?: 'login' | 'register';
 }
+
+type PreviewTabId = 'lift' | 'meals' | 'macros' | 'form';
+
+const PREVIEW_TABS: Array<{ id: PreviewTabId; label: string }> = [
+  { id: 'lift', label: 'Lift' },
+  { id: 'meals', label: 'Meals' },
+  { id: 'macros', label: 'Macros' },
+  { id: 'form', label: '3D Form' },
+];
+
+const PREVIEW_3D_EXERCISE_NAME = 'Incline Dumbbell Curl 45°';
+const PREVIEW_3D_ENTRY = lookupExercise3D(PREVIEW_3D_EXERCISE_NAME);
 
 const FEATURED_THEMES: Array<{ id: ThemeId; shortLabel: string; fullLabel: string }> = [
   { id: 'stone', shortLabel: 'Stone', fullLabel: 'Stone & Slate' },
@@ -42,6 +72,21 @@ const PRINCIPLES = [
   },
 ] as const;
 
+const FAQ_ITEMS = [
+  {
+    question: 'Does it work with no reception?',
+    answer: 'Yes, offline-first set logging that syncs later.',
+  },
+  {
+    question: 'Do I need to download it from the App Store?',
+    answer: 'No, it runs and installs straight from your browser.',
+  },
+  {
+    question: 'Can I import or customise my own split?',
+    answer: 'Yes, bring your own routine or use a starter split.',
+  },
+] as const;
+
 function subscribeToTheme(callback: () => void): () => void {
   if (typeof document === 'undefined') return () => {};
   const observer = new MutationObserver(callback);
@@ -59,6 +104,24 @@ function getCurrentThemeSnapshot(): string {
 
 function getServerThemeSnapshot(): string {
   return 'stone';
+}
+
+function subscribeOnline(callback: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener('online', callback);
+  window.addEventListener('offline', callback);
+  return () => {
+    window.removeEventListener('online', callback);
+    window.removeEventListener('offline', callback);
+  };
+}
+
+function getOnlineSnapshot(): boolean {
+  return typeof navigator === 'undefined' ? true : navigator.onLine;
+}
+
+function getServerOnlineSnapshot(): boolean {
+  return true;
 }
 
 function applyPreviewTheme(themeId: ThemeId): void {
@@ -94,6 +157,9 @@ function applyPreviewTheme(themeId: ThemeId): void {
 
 export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
   const searchParams = useSearchParams();
+  const signupSectionRef = useRef<HTMLElement>(null);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
   const [activeMode, setActiveMode] = useState<'login' | 'register'>(() => {
     if (
       searchParams.get('forgot') === '1' ||
@@ -105,10 +171,19 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
     return defaultMode;
   });
 
+  const [activeTab, setActiveTab] = useState<PreviewTabId>('lift');
+  const [loggedMealCount, setLoggedMealCount] = useState(0);
+
   const activeTheme = useSyncExternalStore(
     subscribeToTheme,
     getCurrentThemeSnapshot,
     getServerThemeSnapshot
+  );
+
+  const isOnline = useSyncExternalStore(
+    subscribeOnline,
+    getOnlineSnapshot,
+    getServerOnlineSnapshot
   );
 
   const isRegister = activeMode === 'register';
@@ -117,39 +192,39 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
     setActiveMode((prev) => (prev === 'register' ? 'login' : 'register'));
   };
 
-  const principlesSection = (
-    <div className="space-y-2.5">
-      {PRINCIPLES.map((item) => {
-        const Icon = item.icon;
-        return (
-          <div
-            key={item.title}
-            className="flex items-start gap-3.5 rounded-2xl bg-surface border border-line px-4 py-3.5"
-          >
-            <div
-              className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${item.iconBg}`}
-            >
-              <Icon className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-[14px] font-semibold text-ink leading-snug">
-                {item.title}
-              </h3>
-              <p className="mt-0.5 text-[13px] leading-snug text-muted">
-                {item.body}
-              </p>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
+  const handleScrollToSignup = () => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    signupSectionRef.current?.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    });
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent, index: number) => {
+    let nextIndex = -1;
+    if (e.key === 'ArrowRight') {
+      nextIndex = (index + 1) % PREVIEW_TABS.length;
+    } else if (e.key === 'ArrowLeft') {
+      nextIndex = (index - 1 + PREVIEW_TABS.length) % PREVIEW_TABS.length;
+    } else if (e.key === 'Home') {
+      nextIndex = 0;
+    } else if (e.key === 'End') {
+      nextIndex = PREVIEW_TABS.length - 1;
+    }
+    if (nextIndex === -1) return;
+    e.preventDefault();
+    const nextTab = PREVIEW_TABS[nextIndex];
+    setActiveTab(nextTab.id);
+    tabRefs.current[nextIndex]?.focus();
+  };
 
   return (
     <div className="min-h-[100dvh] bg-canvas text-ink flex flex-col">
-      {/* Persistent slim header: immediate Log in access with zero scrolling */}
+      {/* 1. Header: Logo + COACH left, Log in button right */}
       <header className="sticky top-0 z-20 bg-canvas/95 backdrop-blur-sm border-b border-line pt-[env(safe-area-inset-top)]">
-        <div className="max-w-[1080px] mx-auto px-4 sm:px-8 h-14 lg:h-16 flex items-center justify-between gap-4">
+        <div className="max-w-[960px] mx-auto px-4 sm:px-8 h-14 lg:h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <CoachLogo size={30} />
             <span
@@ -182,83 +257,224 @@ export function AuthEntry({ defaultMode = 'register' }: AuthEntryProps) {
           </div>
         </main>
       ) : (
-        <main className="flex-1 w-full max-w-[1080px] mx-auto px-4 sm:px-8 pt-4 pb-[max(env(safe-area-inset-bottom),2rem)] sm:py-8 lg:py-10">
-          {/* 1. Theme choice at the very top, neat 4-column horizontal bar on vertical iPhone */}
-          <div
-            className="grid grid-cols-4 gap-1.5 sm:inline-flex sm:items-center sm:gap-2 mb-6 lg:mb-8"
-            role="group"
-            aria-label="Preview app theme"
-          >
-            {FEATURED_THEMES.map(({ id, shortLabel, fullLabel }) => {
-              const def = getThemeDefinition(id);
-              const isSelected = activeTheme === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-label={fullLabel}
-                  aria-pressed={isSelected}
-                  onClick={() => applyPreviewTheme(id)}
-                  className={`h-9 px-2 sm:pl-2 sm:pr-3 rounded-full border text-[11px] sm:text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                    isSelected
-                      ? 'bg-surface border-accent text-ink'
-                      : 'bg-surface/50 border-line text-muted hover:text-ink hover:border-line-strong'
-                  }`}
-                >
-                  <span
-                    aria-hidden="true"
-                    className="w-3.5 h-3.5 rounded-full border border-black/15 flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: def.preview.canvas }}
+        <main className="flex-1 w-full max-w-[560px] mx-auto px-4 sm:px-6 pt-7 pb-[max(env(safe-area-inset-bottom),3rem)] sm:pt-12 sm:pb-16 space-y-9 sm:space-y-11">
+          {/* 2. Hero */}
+          <section className="space-y-4">
+            <div className="space-y-2.5">
+              <h1 className="font-display text-[30px] sm:text-[38px] font-semibold leading-[1.08] tracking-[-0.03em] text-ink text-balance">
+                Built to guide your session, not slow it down.
+              </h1>
+              <p className="text-[15px] sm:text-[16px] leading-relaxed text-muted text-pretty">
+                The no-nonsense gym partner. Simple progressive overload so you stay focused on the lift.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleScrollToSignup}
+              className="h-12 px-6 rounded-xl bg-accent text-on-accent text-[15px] font-semibold tracking-[-0.01em] inline-flex items-center justify-center hover:brightness-105 active:scale-[0.99] transition-[filter,transform] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+            >
+              Create Account
+            </button>
+          </section>
+
+          {/* 3. Interactive Preview */}
+          <section aria-label="Interactive app preview" className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="text-[12px] font-medium text-muted whitespace-nowrap shrink-0">
+                Try it:
+              </span>
+              <div
+                role="tablist"
+                aria-label="Preview features"
+                className="flex-1 min-w-0 grid grid-cols-4 gap-1 p-1 rounded-xl bg-surface border border-line"
+              >
+                {PREVIEW_TABS.map((tab, index) => {
+                  const isSelected = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      ref={(el) => {
+                        tabRefs.current[index] = el;
+                      }}
+                      id={`preview-tab-${tab.id}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      aria-controls={`preview-panel-${tab.id}`}
+                      tabIndex={isSelected ? 0 : -1}
+                      onClick={() => setActiveTab(tab.id)}
+                      onKeyDown={(e) => handleTabKeyDown(e, index)}
+                      className={`h-8 px-1.5 rounded-lg text-[12px] font-semibold whitespace-nowrap transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                        isSelected
+                          ? 'bg-accent text-on-accent'
+                          : 'text-muted hover:text-ink'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div
+              id={`preview-panel-${activeTab}`}
+              role="tabpanel"
+              aria-labelledby={`preview-tab-${activeTab}`}
+            >
+              {activeTab === 'lift' && <CoachAimDemo />}
+
+              {activeTab === 'meals' && (
+                <MealsTabDemo
+                  loggedCount={loggedMealCount}
+                  onCompleteMeal={() =>
+                    setLoggedMealCount((prev) =>
+                      Math.min(DEMO_MEALS.length, prev + 1)
+                    )
+                  }
+                  onUndoMeal={() =>
+                    setLoggedMealCount((prev) => Math.max(0, prev - 1))
+                  }
+                />
+              )}
+
+              {activeTab === 'macros' && (
+                <MacrosTabDemo loggedCount={loggedMealCount} />
+              )}
+
+              {activeTab === 'form' && (
+                <div className="rounded-2xl bg-surface border border-line overflow-hidden">
+                  <div className="px-4 py-3.5 border-b border-line flex items-baseline justify-between gap-3">
+                    <span className="text-[14px] font-semibold text-ink truncate">
+                      {PREVIEW_3D_EXERCISE_NAME}
+                    </span>
+                    <span className="text-[12px] text-muted shrink-0">
+                      Dumbbell
+                    </span>
+                  </div>
+                  <div className="p-3">
+                    {!isOnline ? (
+                      <div className="h-[220px] rounded-xl bg-canvas border border-line flex items-center justify-center gap-2 px-4 text-[12px] text-muted">
+                        <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Offline - Reconnect to view Form</span>
+                      </div>
+                    ) : PREVIEW_3D_ENTRY ? (
+                      <Exercise3DViewer
+                        clipId={PREVIEW_3D_ENTRY.id}
+                        shares={PREVIEW_3D_ENTRY.shares}
+                      />
+                    ) : (
+                      <div className="h-[220px] rounded-xl bg-canvas border border-line flex items-center justify-center px-4 text-center">
+                        <p className="text-[12px] text-muted">
+                          3D form preview unavailable right now.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Compact theme pills directly underneath the preview card */}
+            <div
+              className="grid grid-cols-4 gap-1.5"
+              role="group"
+              aria-label="Preview app theme"
+            >
+              {FEATURED_THEMES.map(({ id, shortLabel, fullLabel }) => {
+                const def = getThemeDefinition(id);
+                const isSelected = activeTheme === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-label={fullLabel}
+                    aria-pressed={isSelected}
+                    onClick={() => applyPreviewTheme(id)}
+                    className={`h-8 px-2 rounded-full border text-[11px] sm:text-[12px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap min-w-0 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                      isSelected
+                        ? 'bg-surface border-accent text-ink'
+                        : 'bg-surface/50 border-line text-muted hover:text-ink hover:border-line-strong'
+                    }`}
                   >
                     <span
-                      className="w-1.5 h-1.5 rounded-full"
-                      style={{ backgroundColor: def.preview.accent }}
-                    />
-                  </span>
-                  <span className="truncate sm:hidden">{shortLabel}</span>
-                  <span className="hidden sm:inline">{fullLabel}</span>
-                </button>
+                      aria-hidden="true"
+                      className="w-3 h-3 rounded-full border border-black/15 flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: def.preview.canvas }}
+                    >
+                      <span
+                        className="w-1.5 h-1.5 rounded-full"
+                        style={{ backgroundColor: def.preview.accent }}
+                      />
+                    </span>
+                    <span className="truncate">{shortLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 4. Value Cards */}
+          <section aria-label="Key principles" className="space-y-2.5">
+            {PRINCIPLES.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="flex items-start gap-3.5 rounded-2xl bg-surface border border-line px-4 py-3.5"
+                >
+                  <div
+                    className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ${item.iconBg}`}
+                  >
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-[14px] font-semibold text-ink leading-snug">
+                      {item.title}
+                    </h2>
+                    <p className="mt-0.5 text-[13px] leading-snug text-muted">
+                      {item.body}
+                    </p>
+                  </div>
+                </div>
               );
             })}
-          </div>
+          </section>
 
-          <div className="grid gap-7 lg:grid-cols-[minmax(0,1.08fr)_minmax(380px,420px)] lg:gap-16 xl:gap-20 items-start">
-            {/* 2-5. Heading, subheading, Lift Log Leave interactive, Swipe Meal + Macros interactive */}
-            <div className="space-y-6 min-w-0">
-              <div className="space-y-2 max-w-[540px]">
-                <h1 className="font-display text-[28px] sm:text-[34px] lg:text-[40px] font-semibold leading-[1.1] tracking-[-0.03em] text-ink text-balance">
-                  Built to guide your session, not slow it down.
-                </h1>
-                <p className="text-[15px] lg:text-[16px] leading-relaxed text-muted text-pretty">
-                  The no-nonsense gym partner. Simple progressive overload so you stay focused on the lift.
-                </p>
-              </div>
+          {/* 5. Sign-up Form */}
+          <section
+            id="signup-form"
+            ref={signupSectionRef}
+            className="scroll-mt-20 lg:rounded-2xl lg:bg-surface lg:border lg:border-line lg:p-7"
+          >
+            <AuthForm
+              mode={activeMode}
+              onModeChange={setActiveMode}
+              headingAs="h2"
+              compactFooter
+            />
+          </section>
 
-              <div className="space-y-3">
-                <h2 className="font-display text-[22px] sm:text-[26px] font-bold tracking-[-0.025em] leading-tight text-ink border-l-4 border-accent pl-3">
-                  Lift, Log, Leave
-                </h2>
-                <CoachAimDemo />
-              </div>
-
-              <SwipeMealDemo />
-
-              <div className="hidden lg:block pt-1">{principlesSection}</div>
+          {/* 6. Mini FAQ */}
+          <section aria-label="Frequently asked questions">
+            <div className="rounded-2xl bg-surface border border-line divide-y divide-line overflow-hidden">
+              {FAQ_ITEMS.map((item) => (
+                <details key={item.question} className="group">
+                  <summary className="list-none [&::-webkit-details-marker]:hidden cursor-pointer px-4 py-3.5 min-h-[48px] flex items-center justify-between gap-3 text-[14px] font-medium text-ink hover:bg-control/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset">
+                    <span>{item.question}</span>
+                    <ChevronDown
+                      className="w-4 h-4 text-muted shrink-0 transition-transform duration-200 group-open:rotate-180"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <p className="px-4 pb-3.5 text-[13px] leading-relaxed text-muted">
+                    {item.answer}
+                  </p>
+                </details>
+              ))}
             </div>
-
-            {/* 6. Create your account form */}
-            <div className="w-full lg:sticky lg:top-24 lg:rounded-2xl lg:bg-surface lg:border lg:border-line lg:p-7">
-              <AuthForm
-                mode={activeMode}
-                onModeChange={setActiveMode}
-                headingAs="h2"
-                compactFooter
-              />
-            </div>
-
-            {/* 7. Mobile Aim / Distractions / Gym info */}
-            <div className="lg:hidden">{principlesSection}</div>
-          </div>
+          </section>
         </main>
       )}
     </div>
