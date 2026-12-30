@@ -4,14 +4,21 @@ import {
   ACTIVITY_LEVEL_OPTIONS,
   calculateTdeeMacros,
   DEFAULT_ACTIVITY_LEVEL,
+  DEFAULT_AGE_YEARS,
+  DEFAULT_HEIGHT_CM,
+  DEFAULT_SEX,
   DEFAULT_TDEE_GOAL,
+  feetInchesToCm,
   MUSCLE_MASS_OPTIONS,
   needsInitialMacroSetup,
   normalizeWeightToKg,
   TDEE_GOAL_OPTIONS,
 } from '../src/lib/tdeeCalculator.ts';
 
-test('tdeeCalculator: defaults to moderate (1.55) activity level and maintenance goal', () => {
+test('tdeeCalculator: defaults to male, 175 cm, 25 yrs, moderate (1.55) activity, and maintenance goal', () => {
+  assert.equal(DEFAULT_SEX, 'male');
+  assert.equal(DEFAULT_HEIGHT_CM, 175);
+  assert.equal(DEFAULT_AGE_YEARS, 25);
   assert.equal(DEFAULT_ACTIVITY_LEVEL, 'moderate');
   assert.equal(DEFAULT_TDEE_GOAL, 'maintenance');
 
@@ -21,6 +28,9 @@ test('tdeeCalculator: defaults to moderate (1.55) activity level and maintenance
   const implicit = calculateTdeeMacros({ weightKg: 80, muscleMassLevel: 'average' });
   const explicit = calculateTdeeMacros({
     weightKg: 80,
+    heightCm: 175,
+    ageYears: 25,
+    sex: 'male',
     muscleMassLevel: 'average',
     activityLevel: 'moderate',
     goal: 'maintenance',
@@ -30,37 +40,84 @@ test('tdeeCalculator: defaults to moderate (1.55) activity level and maintenance
   assert.equal(implicit.goal, 'maintenance');
 });
 
-test('tdeeCalculator: computes Katch-McArdle RMR, TDEE, kJ, protein, carbs, fat, and fibre across muscle mass tiers', () => {
-  const tiers = [
-    { level: 'beginner', lbmFactor: 0.72, proteinFactor: 1.8 },
-    { level: 'average', lbmFactor: 0.78, proteinFactor: 2.0 },
-    { level: 'muscular', lbmFactor: 0.83, proteinFactor: 2.1 },
-    { level: 'advanced', lbmFactor: 0.87, proteinFactor: 2.2 },
-  ];
+test('tdeeCalculator: computes Mifflin-St Jeor BMR/TDEE across height, age, and sex and scales protein by muscle tier', () => {
+  // Male: 80kg, 180cm, 25yrs => 10*80 + 6.25*180 - 5*25 + 5 = 1805 kcal
+  const youngTall = calculateTdeeMacros({
+    weightKg: 80,
+    heightCm: 180,
+    ageYears: 25,
+    sex: 'male',
+    activityLevel: 'moderate',
+    goal: 'maintenance',
+  });
+  assert.equal(youngTall.rmrKcal, 1805);
+  assert.equal(youngTall.tdeeKcal, Math.round(1805 * 1.55));
+  assert.equal(youngTall.kj, Math.round(youngTall.tdeeKcal * 4.184));
 
-  let prevTdee = 0;
+  // Older male: 80kg, 180cm, 55yrs => 1655 kcal (-150 BMR)
+  const older = calculateTdeeMacros({
+    weightKg: 80,
+    heightCm: 180,
+    ageYears: 55,
+    sex: 'male',
+    activityLevel: 'moderate',
+    goal: 'maintenance',
+  });
+  assert.equal(older.rmrKcal, 1655);
+  assert.ok(older.tdeeKcal < youngTall.tdeeKcal);
+
+  // Shorter male: 80kg, 165cm, 25yrs => 1711 kcal
+  const shorter = calculateTdeeMacros({
+    weightKg: 80,
+    heightCm: 165,
+    ageYears: 25,
+    sex: 'male',
+    activityLevel: 'moderate',
+    goal: 'maintenance',
+  });
+  assert.equal(shorter.rmrKcal, Math.round(800 + 6.25 * 165 - 125 + 5));
+  assert.ok(shorter.tdeeKcal < youngTall.tdeeKcal);
+
+  // Female: 65kg, 165cm, 28yrs => 650 + 1031.25 - 140 - 161 = 1380 kcal
+  const female = calculateTdeeMacros({
+    weightKg: 65,
+    heightCm: 165,
+    ageYears: 28,
+    sex: 'female',
+    activityLevel: 'moderate',
+    goal: 'maintenance',
+  });
+  assert.equal(female.rmrKcal, Math.round(650 + 1031.25 - 140 - 161));
+  assert.equal(female.tdeeKcal, Math.round((650 + 1031.25 - 140 - 161) * 1.55));
+
+  // Imperial height helper: 5 ft 10 in = 70 in * 2.54 = 177.8 cm
+  assert.ok(Math.abs(feetInchesToCm(5, 10) - 177.8) < 0.01);
+
+  // Muscle mass tiers still scale protein factor without altering Mifflin-St Jeor BMR
+  const tiers = [
+    { level: 'beginner', proteinFactor: 1.8 },
+    { level: 'average', proteinFactor: 2.0 },
+    { level: 'muscular', proteinFactor: 2.1 },
+    { level: 'advanced', proteinFactor: 2.2 },
+  ];
   for (const t of tiers) {
     const res = calculateTdeeMacros({
       weightKg: 80,
+      heightCm: 180,
+      ageYears: 25,
+      sex: 'male',
       muscleMassLevel: t.level,
       activityLevel: 'moderate',
       goal: 'maintenance',
     });
-    const expectedRawRmr = 370 + 21.6 * (80 * t.lbmFactor);
-    const expectedTdee = Math.round(expectedRawRmr * 1.55);
-    assert.equal(res.rmrKcal, Math.round(expectedRawRmr));
-    assert.equal(res.tdeeKcal, expectedTdee);
-    assert.equal(res.kcal, expectedTdee);
-    assert.equal(res.kj, Math.round(expectedTdee * 4.184));
+    assert.equal(res.rmrKcal, 1805);
     assert.equal(res.protein_g, Math.round(80 * t.proteinFactor));
     assert.equal(res.fat_g, Math.max(50, Math.round(80 * 0.75)));
     assert.equal(
       res.carbs_g,
-      Math.max(50, Math.round((expectedTdee - res.protein_g * 4 - res.fat_g * 9) / 4))
+      Math.max(50, Math.round((res.tdeeKcal - res.protein_g * 4 - res.fat_g * 9) / 4))
     );
-    assert.equal(res.fibre_g, Math.round((expectedTdee / 1000) * 14));
-    assert.ok(res.tdeeKcal > prevTdee, 'higher muscle mass should raise TDEE');
-    prevTdee = res.tdeeKcal;
+    assert.equal(res.fibre_g, Math.round((res.tdeeKcal / 1000) * 14));
   }
 });
 

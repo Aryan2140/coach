@@ -1,10 +1,14 @@
 import { KCAL_TO_KJ, lbsToKg } from './units';
 import type { NutritionPhaseType, UserPreferences } from '../types/database';
 
+export type BiologicalSex = 'male' | 'female';
 export type MuscleMassLevel = 'beginner' | 'average' | 'muscular' | 'advanced';
 export type ActivityLevel = 'light' | 'moderate' | 'active' | 'very_active';
 export type TdeeGoal = 'maintenance' | 'lean_bulk' | 'recomp' | 'cut' | 'mini_cut';
 
+export const DEFAULT_SEX: BiologicalSex = 'male';
+export const DEFAULT_HEIGHT_CM = 175;
+export const DEFAULT_AGE_YEARS = 25;
 export const DEFAULT_MUSCLE_MASS_LEVEL: MuscleMassLevel = 'average';
 export const DEFAULT_ACTIVITY_LEVEL: ActivityLevel = 'moderate';
 export const DEFAULT_TDEE_GOAL: TdeeGoal = 'maintenance';
@@ -135,6 +139,9 @@ export const TDEE_GOAL_OPTIONS: TdeeGoalOption[] = [
 
 export interface TdeeInput {
   weightKg: number;
+  heightCm?: number;
+  ageYears?: number;
+  sex?: BiologicalSex;
   muscleMassLevel?: MuscleMassLevel;
   activityLevel?: ActivityLevel;
   goal?: TdeeGoal;
@@ -142,6 +149,9 @@ export interface TdeeInput {
 
 export interface TdeeResult {
   weightKg: number;
+  heightCm: number;
+  ageYears: number;
+  sex: BiologicalSex;
   lbmKg: number;
   rmrKcal: number;
   tdeeKcal: number;
@@ -161,8 +171,25 @@ export function normalizeWeightToKg(weight: number, unit: 'kg' | 'lbs'): number 
   return unit === 'lbs' ? lbsToKg(safe) : safe;
 }
 
+export function feetInchesToCm(feet: number, inches: number): number {
+  const safeFeet = Number.isFinite(feet) ? Math.max(0, feet) : 0;
+  const safeInches = Number.isFinite(inches) ? Math.max(0, inches) : 0;
+  const totalInches = safeFeet * 12 + safeInches;
+  if (totalInches <= 0) return DEFAULT_HEIGHT_CM;
+  return totalInches * 2.54;
+}
+
 export function calculateTdeeMacros(input: TdeeInput): TdeeResult {
   const weightKg = Math.max(30, Math.min(300, Number(input.weightKg) || 75));
+  const heightCm = Math.max(
+    120,
+    Math.min(250, Number(input.heightCm) || DEFAULT_HEIGHT_CM)
+  );
+  const ageYears = Math.max(
+    13,
+    Math.min(100, Math.round(Number(input.ageYears) || DEFAULT_AGE_YEARS))
+  );
+  const sex: BiologicalSex = input.sex === 'female' ? 'female' : DEFAULT_SEX;
   const muscleMassLevel = input.muscleMassLevel ?? DEFAULT_MUSCLE_MASS_LEVEL;
   const activityLevel = input.activityLevel ?? DEFAULT_ACTIVITY_LEVEL;
   const goal = input.goal ?? DEFAULT_TDEE_GOAL;
@@ -177,9 +204,11 @@ export function calculateTdeeMacros(input: TdeeInput): TdeeResult {
     TDEE_GOAL_OPTIONS.find((g) => g.id === goal) ?? TDEE_GOAL_OPTIONS[0];
 
   const rawLbm = weightKg * muscleOpt.lbmFactor;
-  const rawRmr = 370 + 21.6 * rawLbm;
-  const rmrKcal = Math.round(rawRmr);
-  const tdeeKcal = Math.round(rawRmr * activityOpt.multiplier);
+  // Mifflin-St Jeor equation for resting/basal metabolic rate
+  const sexOffset = sex === 'female' ? -161 : 5;
+  const rawBmr = 10 * weightKg + 6.25 * heightCm - 5 * ageYears + sexOffset;
+  const rmrKcal = Math.round(rawBmr);
+  const tdeeKcal = Math.round(rawBmr * activityOpt.multiplier);
   const kcal = Math.max(1200, Math.round(tdeeKcal + goalOpt.deltaKcal));
   const kj = Math.round(kcal * KCAL_TO_KJ);
 
@@ -191,6 +220,9 @@ export function calculateTdeeMacros(input: TdeeInput): TdeeResult {
 
   return {
     weightKg: Math.round(weightKg * 10) / 10,
+    heightCm: Math.round(heightCm * 10) / 10,
+    ageYears,
+    sex,
     lbmKg: Math.round(rawLbm * 10) / 10,
     rmrKcal,
     tdeeKcal,

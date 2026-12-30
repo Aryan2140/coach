@@ -15,12 +15,17 @@ import {
   ACTIVITY_LEVEL_OPTIONS,
   calculateTdeeMacros,
   DEFAULT_ACTIVITY_LEVEL,
+  DEFAULT_AGE_YEARS,
+  DEFAULT_HEIGHT_CM,
   DEFAULT_MUSCLE_MASS_LEVEL,
+  DEFAULT_SEX,
   DEFAULT_TDEE_GOAL,
+  feetInchesToCm,
   MUSCLE_MASS_OPTIONS,
   normalizeWeightToKg,
   TDEE_GOAL_OPTIONS,
   type ActivityLevel,
+  type BiologicalSex,
   type MuscleMassLevel,
   type TdeeGoal,
 } from '@/lib/tdeeCalculator';
@@ -41,9 +46,14 @@ export function TdeeSetupModal({
   const massUnit = preferences.primary_mass_unit;
   const energyUnit = preferences.primary_energy_unit;
 
+  const [sex, setSex] = useState<BiologicalSex>(DEFAULT_SEX);
+  const [ageInput, setAgeInput] = useState<number>(DEFAULT_AGE_YEARS);
   const [weightInput, setWeightInput] = useState<number>(() =>
     massUnit === 'lbs' ? 165 : 75
   );
+  const [heightCmInput, setHeightCmInput] = useState<number>(DEFAULT_HEIGHT_CM);
+  const [heightFeetInput, setHeightFeetInput] = useState<number>(5);
+  const [heightInchesInput, setHeightInchesInput] = useState<number>(9);
   const [muscleMass, setMuscleMass] = useState<MuscleMassLevel>(
     DEFAULT_MUSCLE_MASS_LEVEL
   );
@@ -53,13 +63,31 @@ export function TdeeSetupModal({
 
   const calculated = useMemo(() => {
     const weightKg = normalizeWeightToKg(weightInput, massUnit);
+    const heightCm =
+      massUnit === 'lbs'
+        ? feetInchesToCm(heightFeetInput, heightInchesInput)
+        : heightCmInput;
     return calculateTdeeMacros({
       weightKg,
+      heightCm,
+      ageYears: ageInput,
+      sex,
       muscleMassLevel: muscleMass,
       activityLevel: activity,
       goal,
     });
-  }, [activity, goal, massUnit, muscleMass, weightInput]);
+  }, [
+    activity,
+    ageInput,
+    goal,
+    heightCmInput,
+    heightFeetInput,
+    heightInchesInput,
+    massUnit,
+    muscleMass,
+    sex,
+    weightInput,
+  ]);
 
   const [overrides, setOverrides] = useState<{
     energyDisplay?: number;
@@ -165,32 +193,172 @@ export function TdeeSetupModal({
           </div>
         )}
 
-        {/* 1. Body Weight */}
-        <div className="flex items-center justify-between gap-3 rounded-xl bg-control border border-line px-3.5 h-12">
-          <label
-            htmlFor="tdee-body-weight"
-            className="text-[13px] font-medium text-ink shrink-0"
+        {/* 1. Sex, Age, Weight & Height */}
+        <div className="space-y-2">
+          <div
+            role="radiogroup"
+            aria-label="Biological sex"
+            className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-control border border-line"
           >
-            Body Weight ({massUnit})
-          </label>
-          <NumericInput
-            id="tdee-body-weight"
-            aria-label={`Body weight in ${massUnit}`}
-            min={massUnit === 'lbs' ? 66 : 30}
-            max={massUnit === 'lbs' ? 660 : 300}
-            decimals={1}
-            value={weightInput}
-            fallback={massUnit === 'lbs' ? 165 : 75}
-            onLiveChange={(v) => {
-              setWeightInput(v);
-              resetOverrides();
-            }}
-            onCommit={(v) => {
-              setWeightInput(v);
-              resetOverrides();
-            }}
-            className="w-24 h-9 rounded-lg bg-surface border border-line px-2.5 text-right text-[14px] font-semibold text-ink tabular-nums focus:outline-none focus:border-accent"
-          />
+            {(
+              [
+                { id: 'male', label: 'Male' },
+                { id: 'female', label: 'Female' },
+              ] as const
+            ).map((opt) => {
+              const active = sex === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => {
+                    setSex(opt.id);
+                    resetOverrides();
+                  }}
+                  className={`h-8 rounded-lg text-[12px] transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                    active
+                      ? 'bg-surface border border-accent/40 text-accent font-semibold'
+                      : 'border border-transparent text-muted font-medium hover:text-ink'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-control border border-line px-3 h-12">
+              <label
+                htmlFor="tdee-body-weight"
+                className="text-[12px] font-medium text-ink shrink-0"
+              >
+                Weight ({massUnit})
+              </label>
+              <NumericInput
+                id="tdee-body-weight"
+                aria-label={`Body weight in ${massUnit}`}
+                min={massUnit === 'lbs' ? 66 : 30}
+                max={massUnit === 'lbs' ? 660 : 300}
+                decimals={1}
+                value={weightInput}
+                fallback={massUnit === 'lbs' ? 165 : 75}
+                onLiveChange={(v) => {
+                  setWeightInput(v);
+                  resetOverrides();
+                }}
+                onCommit={(v) => {
+                  setWeightInput(v);
+                  resetOverrides();
+                }}
+                className="w-20 h-8 rounded-lg bg-surface border border-line px-2 text-right text-[13px] font-semibold text-ink tabular-nums focus:outline-none focus:border-accent"
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-control border border-line px-3 h-12">
+              <label
+                htmlFor="tdee-age"
+                className="text-[12px] font-medium text-ink shrink-0"
+              >
+                Age
+              </label>
+              <NumericInput
+                id="tdee-age"
+                aria-label="Age in years"
+                integer
+                min={13}
+                max={100}
+                value={ageInput}
+                fallback={DEFAULT_AGE_YEARS}
+                onLiveChange={(v) => {
+                  setAgeInput(v);
+                  resetOverrides();
+                }}
+                onCommit={(v) => {
+                  setAgeInput(v);
+                  resetOverrides();
+                }}
+                className="w-20 h-8 rounded-lg bg-surface border border-line px-2 text-right text-[13px] font-semibold text-ink tabular-nums focus:outline-none focus:border-accent"
+              />
+            </div>
+          </div>
+
+          {massUnit === 'lbs' ? (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-control border border-line px-3 h-12">
+              <span className="text-[12px] font-medium text-ink shrink-0">
+                Height (ft / in)
+              </span>
+              <div className="flex items-center gap-1.5">
+                <NumericInput
+                  id="tdee-height-ft"
+                  aria-label="Height feet"
+                  integer
+                  min={4}
+                  max={8}
+                  value={heightFeetInput}
+                  fallback={5}
+                  onLiveChange={(v) => {
+                    setHeightFeetInput(v);
+                    resetOverrides();
+                  }}
+                  onCommit={(v) => {
+                    setHeightFeetInput(v);
+                    resetOverrides();
+                  }}
+                  className="w-14 h-8 rounded-lg bg-surface border border-line px-2 text-right text-[13px] font-semibold text-ink tabular-nums focus:outline-none focus:border-accent"
+                />
+                <span className="text-[11px] text-muted">ft</span>
+                <NumericInput
+                  id="tdee-height-in"
+                  aria-label="Height inches"
+                  integer
+                  min={0}
+                  max={11}
+                  value={heightInchesInput}
+                  fallback={9}
+                  onLiveChange={(v) => {
+                    setHeightInchesInput(v);
+                    resetOverrides();
+                  }}
+                  onCommit={(v) => {
+                    setHeightInchesInput(v);
+                    resetOverrides();
+                  }}
+                  className="w-14 h-8 rounded-lg bg-surface border border-line px-2 text-right text-[13px] font-semibold text-ink tabular-nums focus:outline-none focus:border-accent"
+                />
+                <span className="text-[11px] text-muted">in</span>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-control border border-line px-3 h-12">
+              <label
+                htmlFor="tdee-height-cm"
+                className="text-[12px] font-medium text-ink shrink-0"
+              >
+                Height (cm)
+              </label>
+              <NumericInput
+                id="tdee-height-cm"
+                aria-label="Height in centimeters"
+                integer
+                min={120}
+                max={250}
+                value={heightCmInput}
+                fallback={DEFAULT_HEIGHT_CM}
+                onLiveChange={(v) => {
+                  setHeightCmInput(v);
+                  resetOverrides();
+                }}
+                onCommit={(v) => {
+                  setHeightCmInput(v);
+                  resetOverrides();
+                }}
+                className="w-24 h-8 rounded-lg bg-surface border border-line px-2 text-right text-[13px] font-semibold text-ink tabular-nums focus:outline-none focus:border-accent"
+              />
+            </div>
+          )}
         </div>
 
         {/* 2. Muscle Mass Level */}
@@ -317,7 +485,7 @@ export function TdeeSetupModal({
               Daily Target Preview
             </span>
             <span className="text-muted">
-              RMR{' '}
+              BMR{' '}
               <UnitDisplay
                 type="energy"
                 value={calculated.rmrKcal}
