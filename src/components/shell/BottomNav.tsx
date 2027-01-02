@@ -374,7 +374,7 @@ export function BottomNav() {
         href={tab.href}
         aria-current={active ? 'page' : undefined}
         className={`relative flex flex-col items-center justify-center gap-0.5 h-[48px] min-h-[48px] min-w-[48px] rounded-full transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-          active ? 'text-accent' : 'text-muted hover:text-ink'
+          active ? 'text-ink' : 'text-muted hover:text-ink'
         }`}
       >
         {active && (
@@ -382,7 +382,7 @@ export function BottomNav() {
             layoutId={prefersReducedMotion ? undefined : 'bottom-nav-active-pill'}
             transition={{ type: 'spring', stiffness: 460, damping: 34 }}
             aria-hidden="true"
-            className="absolute inset-0 rounded-full bg-[var(--nav-active-pill)] border border-[var(--border-hairline)]"
+            className="absolute inset-0 rounded-full bg-[var(--nav-active-pill)] border border-white/[0.22] shadow-[inset_0_1px_0_rgba(255,255,255,0.34),inset_0_-1px_0_rgba(255,255,255,0.08)]"
           />
         )}
         <motion.div
@@ -395,7 +395,7 @@ export function BottomNav() {
             {tab.kind === 'cardio' && cardioRunning && (
               <span
                 aria-label="Cardio timer running"
-                className="absolute -top-0.5 -right-1 w-1.5 h-1.5 rounded-full bg-accent"
+                className="absolute -top-0.5 -right-1 w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.65)]"
               />
             )}
           </div>
@@ -420,7 +420,7 @@ export function BottomNav() {
             href="/workout"
             aria-label="Workout"
             aria-current={workoutActive ? 'page' : undefined}
-            className="relative flex items-center justify-center min-w-[64px] min-h-[64px] -my-2 rounded-full touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="relative flex items-center justify-center min-w-[68px] min-h-[68px] -my-2.5 rounded-full touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <motion.div
               whileTap={prefersReducedMotion ? undefined : { scale: 0.93 }}
@@ -433,27 +433,28 @@ export function BottomNav() {
               {hasInProgressWorkout && !prefersReducedMotion && (
                 <motion.span
                   aria-hidden="true"
-                  animate={{ opacity: [0.22, 0, 0.22], scale: [1, 1.1, 1] }}
+                  animate={{ opacity: [0.3, 0, 0.3], scale: [1, 1.12, 1] }}
                   transition={{
                     duration: 3.5,
                     repeat: Infinity,
                     ease: 'easeInOut',
                   }}
-                  className="absolute inset-0 rounded-full border border-accent pointer-events-none"
+                  className="absolute inset-0 rounded-full border border-white/50 pointer-events-none"
                 />
               )}
 
+              {/* Subtle translucent glass halo ring framing the bright white glossy dumbbell button */}
               <div
-                className={`w-[64px] h-[64px] rounded-full bg-accent text-on-accent flex items-center justify-center shadow-[0_6px_18px_rgba(0,0,0,0.38)] ring-[3px] transition-transform ${
-                  workoutActive
-                    ? 'ring-accent/40'
-                    : 'ring-[var(--bg-canvas)]/60'
+                className={`p-[4px] rounded-full bg-white/[0.10] border backdrop-blur-md shadow-[0_10px_28px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.34)] transition-colors ${
+                  workoutActive ? 'border-white/40' : 'border-white/22'
                 }`}
               >
-                <BarbellIcon
-                  active={workoutActive}
-                  reducedMotion={prefersReducedMotion}
-                />
+                <div className="w-[58px] h-[58px] rounded-full glass-pill-white flex items-center justify-center">
+                  <BarbellIcon
+                    active={workoutActive}
+                    reducedMotion={prefersReducedMotion}
+                  />
+                </div>
               </div>
             </motion.div>
           </Link>

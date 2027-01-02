@@ -5,7 +5,6 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeftRight, ArrowRight, Dumbbell, Plus, Upload } from 'lucide-react';
 import { CoachAiIcon } from '@/components/ui/CoachAiIcon';
 import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
-import { accentColorVar } from '@/lib/accentColors';
 import type { DailyPriorityGoal } from '@/lib/progressionEngine';
 import type { Split } from '@/types/database';
 
@@ -65,19 +64,14 @@ export function TodaySplitWidget({
   return (
     <section
       data-testid="widget-today-split"
-      className="flex flex-col gap-2.5 pt-0.5"
+      className="glass-card rounded-[28px] p-3.5 flex flex-col gap-2.5"
     >
-      {/* Row 1: Today's Split label + Recessed Regular | Short Toggle directly on open canvas */}
+      {/* Row 1: Today's Split label + Recessed Regular | Short Toggle */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span
             aria-hidden="true"
-            className="w-2 h-2 rounded-full shrink-0"
-            style={{
-              backgroundColor: selectedSplit
-                ? accentColorVar(selectedSplit.accent_color)
-                : 'var(--accent-primary)',
-            }}
+            className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.5)] shrink-0"
           />
           <span className="text-[13px] font-medium text-muted truncate">
             Today&apos;s Split
@@ -93,7 +87,7 @@ export function TodaySplitWidget({
           <div
             role="group"
             aria-label="Session length"
-            className="inline-flex items-center h-[36px] rounded-full glass-recessed border border-[var(--border-hairline)] p-[3px] shrink-0"
+            className="inline-flex items-center h-[34px] rounded-full glass-track p-[3px] shrink-0"
           >
             {(['regular', 'short'] as const).map((m) => {
               const active = sessionMode === m;
@@ -103,7 +97,7 @@ export function TodaySplitWidget({
                   type="button"
                   aria-pressed={active}
                   onClick={() => onSetSessionMode(m)}
-                  className={`relative h-full min-w-[62px] px-3 rounded-full text-[12px] leading-none inline-flex items-center justify-center transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  className={`relative h-full min-w-[60px] px-3 rounded-full text-[12px] leading-none inline-flex items-center justify-center transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     active
                       ? 'text-on-accent font-semibold'
                       : 'text-muted font-medium hover:text-ink'
@@ -114,7 +108,7 @@ export function TodaySplitWidget({
                       layoutId={prefersReducedMotion ? undefined : 'home-session-mode-thumb'}
                       transition={{ type: 'spring', stiffness: 480, damping: 34 }}
                       aria-hidden="true"
-                      className="absolute inset-0 rounded-full bg-accent"
+                      className="absolute inset-0 rounded-full glass-pill-white"
                     />
                   )}
                   <span className="relative z-10">
@@ -128,7 +122,7 @@ export function TodaySplitWidget({
       </div>
 
       {splits.length === 0 ? (
-        <div className="glass-card rounded-2xl p-3.5">
+        <div className="glass-recessed-card rounded-[20px] p-3.5">
           <SmartEmptyState
             compact
             icon={<Dumbbell className="w-4 h-4" aria-hidden="true" />}
@@ -186,7 +180,7 @@ export function TodaySplitWidget({
                       : { x: -swipeDir * 24, opacity: 0 }
                   }
                   transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                  className="text-[30px] sm:text-[34px] font-display font-extrabold uppercase tracking-[-0.02em] leading-[1.06] text-ink truncate"
+                  className="text-[28px] sm:text-[32px] font-display font-extrabold uppercase tracking-[-0.02em] leading-[1.06] text-ink truncate"
                 >
                   {selectedSplit.name}
                 </motion.h2>
@@ -204,31 +198,31 @@ export function TodaySplitWidget({
             </button>
           </div>
 
-          {/* Row 3: COACH FOCUS — the ONLY element wrapped in a Smokey Liquid Glass card */}
+          {/* Row 3: COACH FOCUS — recessed darker nested glass card with translucent white accent bar */}
           <div
             data-testid="widget-priority-goal"
-            className="glass-card rounded-2xl px-3.5 py-2.5 flex items-stretch gap-3"
+            className="glass-recessed-card rounded-[18px] px-3.5 py-2.5 flex items-stretch gap-3"
           >
             <span
               aria-hidden="true"
-              className="w-[2.5px] rounded-full bg-accent/80 shrink-0 my-0.5"
+              className="w-[2.5px] rounded-full bg-white/25 shrink-0 my-0.5"
             />
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
                 <CoachAiIcon className="w-3.5 h-3.5 shrink-0 text-muted" />
                 <span>Coach Focus</span>
               </div>
-              <p className="text-[13.5px] font-medium text-ink leading-[1.35] text-pretty">
+              <p className="text-[13px] font-medium text-ink leading-[1.35] text-pretty">
                 {coachCopy}
               </p>
             </div>
           </div>
 
-          {/* Row 4: Full-width solid theme-accent primary button directly over open background */}
+          {/* Row 4: Full-width glossy white frosted pill button */}
           <button
             type="button"
             onClick={onOpenWorkout}
-            className="w-full h-12 min-h-[48px] px-4 mt-0.5 rounded-full bg-accent text-on-accent text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.985] transition-transform touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+            className="w-full h-[46px] min-h-[46px] px-4 mt-0.5 rounded-full glass-pill-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.985] transition-transform touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
           >
             <span className="truncate">Open Workout</span>
             <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -237,7 +231,7 @@ export function TodaySplitWidget({
       ) : (
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2.5">
-            <h2 className="text-[30px] sm:text-[34px] font-display font-extrabold uppercase tracking-[-0.02em] leading-[1.06] text-ink truncate">
+            <h2 className="text-[28px] sm:text-[32px] font-display font-extrabold uppercase tracking-[-0.02em] leading-[1.06] text-ink truncate">
               Rest day
             </h2>
             <button
@@ -253,18 +247,18 @@ export function TodaySplitWidget({
 
           <div
             data-testid="widget-priority-goal"
-            className="glass-card rounded-2xl px-3.5 py-2.5 flex items-stretch gap-3"
+            className="glass-recessed-card rounded-[18px] px-3.5 py-2.5 flex items-stretch gap-3"
           >
             <span
               aria-hidden="true"
-              className="w-[2.5px] rounded-full bg-accent/80 shrink-0 my-0.5"
+              className="w-[2.5px] rounded-full bg-white/25 shrink-0 my-0.5"
             />
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
                 <CoachAiIcon className="w-3.5 h-3.5 shrink-0 text-muted" />
                 <span>Coach Focus</span>
               </div>
-              <p className="text-[13.5px] font-medium text-ink leading-[1.35] text-pretty">
+              <p className="text-[13px] font-medium text-ink leading-[1.35] text-pretty">
                 {dailyGoal.headline}
               </p>
             </div>

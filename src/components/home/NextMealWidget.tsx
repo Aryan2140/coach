@@ -246,7 +246,7 @@ export function NextMealWidget({
     <>
       <section
         data-testid="widget-next-meal"
-        className="glass-card relative overflow-hidden rounded-2xl p-3.5 space-y-2.5"
+        className="glass-card relative overflow-hidden rounded-[24px] p-3.5 space-y-2.5"
       >
         {/* Header Row */}
         <div className="flex items-center justify-between gap-2">
@@ -273,7 +273,7 @@ export function NextMealWidget({
                   Meals
                 </Link>
               ) : (
-                <span className="text-[12px] font-medium text-accent shrink-0">
+                <span className="text-[12px] font-medium text-ink shrink-0">
                   Done
                 </span>
               )
@@ -302,7 +302,7 @@ export function NextMealWidget({
               <motion.div
                 aria-hidden="true"
                 style={{ opacity: revealOpacity }}
-                className="absolute inset-0 flex items-center gap-1.5 text-[13px] font-semibold text-accent pointer-events-none"
+                className="absolute inset-0 flex items-center gap-1.5 text-[13px] font-semibold text-ink pointer-events-none"
               >
                 <Check className="w-4 h-4 shrink-0" />
                 <span className="truncate">Logging {nextMeal.meal.name}</span>
@@ -345,20 +345,20 @@ export function NextMealWidget({
               </AnimatePresence>
             </div>
 
-            {/* Unified Recessed Slide-to-Log Track */}
+            {/* Unified Recessed Dark Glass Slide-to-Log Track */}
             <div
               ref={trackRef}
               onPointerDown={(e) => handlePointerDown(e, 'track')}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerEnd}
               onPointerCancel={handlePointerEnd}
-              className="relative h-11 min-h-[44px] rounded-xl glass-recessed border border-[var(--border-hairline)] overflow-hidden select-none touch-pan-y cursor-grab active:cursor-grabbing flex items-center"
+              className="relative h-11 min-h-[44px] rounded-full glass-track overflow-hidden select-none touch-pan-y cursor-grab active:cursor-grabbing flex items-center"
             >
-              {/* Theme-accent progress fill inside track */}
+              {/* Subtle frosted white progress fill inside track */}
               <motion.div
                 aria-hidden="true"
                 style={{ scaleX: fillScaleX, transformOrigin: '0% 50%' }}
-                className="absolute inset-0 bg-accent/20 pointer-events-none"
+                className="absolute inset-0 bg-white/[0.14] pointer-events-none"
               />
 
               {/* Centered subtle guide text */}
@@ -370,7 +370,7 @@ export function NextMealWidget({
                 Slide to Log →
               </motion.span>
 
-              {/* Draggable + accessible tappable theme-accent Log thumb */}
+              {/* Draggable + accessible tappable glossy white frosted Log thumb */}
               <motion.div
                 ref={thumbRef}
                 style={{ x: dragX }}
@@ -380,7 +380,7 @@ export function NextMealWidget({
                   type="button"
                   onClick={handleThumbClick}
                   aria-label={`Log ${nextMeal.meal.name}`}
-                  className="h-[38px] px-4 rounded-[9px] bg-accent text-on-accent text-[13px] font-semibold inline-flex items-center gap-1.5 hover:brightness-105 active:scale-[0.98] transition-transform touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-canvas"
+                  className="h-[36px] px-4 rounded-full glass-pill-white text-[13px] font-semibold inline-flex items-center gap-1.5 hover:brightness-105 active:scale-[0.98] transition-transform touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-canvas"
                 >
                   <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
                   <span>Log</span>
@@ -393,7 +393,7 @@ export function NextMealWidget({
             <div className="flex items-center gap-2.5 min-w-0">
               <span
                 aria-hidden="true"
-                className="w-8 h-8 rounded-full glass-recessed border border-[var(--border-hairline)] text-accent flex items-center justify-center shrink-0"
+                className="w-8 h-8 rounded-full glass-track text-ink flex items-center justify-center shrink-0"
               >
                 <Check className="w-4 h-4 stroke-[2.5]" />
               </span>
@@ -435,7 +435,7 @@ export function NextMealWidget({
               animate={{ opacity: 1, y: 0 }}
               exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
               transition={{ duration: 0.18 }}
-              className="absolute inset-x-0 bottom-0 z-20 h-[66px] glass-sheet border-0 border-t border-[var(--border-hairline)] rounded-t-none rounded-b-2xl px-3.5 flex items-center justify-between gap-2"
+              className="absolute inset-x-0 bottom-0 z-20 h-[66px] glass-sheet bg-[var(--bg-surface-solid)]/92 border-0 border-t border-[var(--border-hairline)] rounded-t-none rounded-b-[24px] px-3.5 flex items-center justify-between gap-2"
             >
               <span className="text-[12.5px] font-medium text-ink truncate">
                 Logged {undoState.mealName}
@@ -473,7 +473,7 @@ export function NextMealWidget({
       >
         {nextMeal && (
           <div className="space-y-4">
-            <div className="rounded-xl glass-recessed px-3.5 py-3 flex items-center justify-between gap-3 tabular-nums">
+            <div className="rounded-xl glass-recessed-card px-3.5 py-3 flex items-center justify-between gap-3 tabular-nums">
               <div className="space-y-0.5">
                 <div className="text-[11px] font-medium text-muted">Totals</div>
                 <div className="text-[13px] font-semibold text-ink">
@@ -519,7 +519,7 @@ export function NextMealWidget({
               <button
                 type="button"
                 onClick={() => commitMealLog(nextMeal)}
-                className="w-full h-12 rounded-full bg-accent text-on-accent text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.985] transition-transform"
+                className="w-full h-12 rounded-full glass-pill-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.985] transition-transform"
               >
                 <Check className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
                 <span>Log {nextMeal.meal.name}</span>

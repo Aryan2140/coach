@@ -120,9 +120,18 @@ export function AmbientHeartbeatAura({
       data-aura-pace={pace}
       className="ambient-heartbeat-aura fixed inset-0 z-0 pointer-events-none overflow-hidden select-none"
     >
-      {/* Pool 1: Primary Hero Aura (upper-right / upper-center behind Today & split hero) */}
+      {/* Subtle top-half diffused light mesh wash behind Today's Split & POSTERIOR */}
       <div
-        className="aura-drift-1 absolute -top-[18%] left-[6%] w-[112vw] max-w-[780px] aspect-square"
+        className="absolute inset-x-0 top-0 h-[62vh] pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(ellipse 88% 68% at 52% 16%, color-mix(in oklab, var(--aura-primary) 42%, transparent) 0%, color-mix(in oklab, var(--aura-secondary) 22%, transparent) 48%, transparent 82%)',
+        }}
+      />
+
+      {/* Pool 1: Primary Hero Emerald/Teal Bloom (concentrated behind Today's Split & POSTERIOR) */}
+      <div
+        className="aura-drift-1 absolute -top-[14%] left-[4%] w-[112vw] max-w-[780px] aspect-square"
       >
         <div
           ref={(el) => {
@@ -131,15 +140,15 @@ export function AmbientHeartbeatAura({
           className="aura-pulse w-full h-full rounded-full"
           style={{
             background:
-              'radial-gradient(circle at 50% 50%, var(--aura-primary) 0%, var(--aura-primary) 22%, transparent 66%)',
-            filter: 'blur(48px)',
+              'radial-gradient(circle at 50% 45%, var(--aura-primary) 0%, color-mix(in oklab, var(--aura-primary) 68%, var(--aura-secondary)) 28%, transparent 68%)',
+            filter: 'blur(54px)',
           }}
         />
       </div>
 
-      {/* Pool 2: Secondary Mid/Lower Aura (drifting softly behind Next Meal & lower glass tiles) */}
+      {/* Pool 2: Secondary Teal-Emerald Light Pool (refracting through Hero & Next Meal cards) */}
       <div
-        className="aura-drift-2 absolute top-[32%] -left-[24%] w-[98vw] max-w-[680px] aspect-square"
+        className="aura-drift-2 absolute top-[18%] -left-[22%] w-[98vw] max-w-[680px] aspect-square"
       >
         <div
           ref={(el) => {
@@ -148,16 +157,16 @@ export function AmbientHeartbeatAura({
           className="aura-pulse w-full h-full rounded-full"
           style={{
             background:
-              'radial-gradient(circle at 50% 50%, var(--aura-secondary) 0%, var(--aura-secondary) 18%, transparent 68%)',
-            filter: 'blur(56px)',
+              'radial-gradient(circle at 50% 50%, var(--aura-secondary) 0%, color-mix(in oklab, var(--aura-secondary) 55%, var(--aura-primary)) 26%, transparent 70%)',
+            filter: 'blur(62px)',
             animationDelay: '-0.12s',
           }}
         />
       </div>
 
-      {/* Pool 3: Soft Lower-Right Periphery Pool (subtle sheen behind bento & floating dock) */}
+      {/* Pool 3: Soft Lower-Right Periphery Pool (subtle refraction behind Daily Macros & floating dock) */}
       <div
-        className="aura-drift-3 absolute -bottom-[22%] -right-[18%] w-[86vw] max-w-[560px] aspect-square"
+        className="aura-drift-3 absolute -bottom-[18%] -right-[16%] w-[86vw] max-w-[560px] aspect-square"
       >
         <div
           ref={(el) => {
@@ -166,8 +175,8 @@ export function AmbientHeartbeatAura({
           className="aura-pulse w-full h-full rounded-full"
           style={{
             background:
-              'radial-gradient(circle at 50% 50%, var(--aura-primary) 0%, var(--aura-primary) 16%, transparent 70%)',
-            filter: 'blur(60px)',
+              'radial-gradient(circle at 50% 50%, var(--aura-secondary) 0%, transparent 70%)',
+            filter: 'blur(66px)',
             animationDelay: '-0.24s',
           }}
         />

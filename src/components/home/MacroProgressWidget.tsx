@@ -62,7 +62,7 @@ export function MacroProgressWidget({
       className="grid grid-cols-[46fr_54fr] gap-2.5 sm:gap-3 items-stretch"
     >
       {/* Left Bento Tile: Daily Macros + Tag + Interactive Calorie Ring + Secondary Energy */}
-      <div className="glass-card rounded-2xl p-3 flex flex-col items-center justify-between gap-2 min-w-0">
+      <div className="glass-card rounded-[24px] p-3 flex flex-col items-center justify-between gap-1.5 min-w-0">
         <div className="w-full flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
           <div className="flex items-center gap-1 min-w-0 shrink-0">
             <Flame className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
@@ -71,13 +71,13 @@ export function MacroProgressWidget({
             </span>
           </div>
           {resolvedTargets.profileName && (
-            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--surface-recessed)] border border-[var(--border-hairline)] text-[10px] font-medium text-muted truncate max-w-full leading-none">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full glass-button text-[10px] font-medium text-ink/85 truncate max-w-full leading-none">
               {resolvedTargets.profileName}
             </span>
           )}
         </div>
 
-        {/* Circular SVG Calorie Ring — tap to toggle consumed / remaining */}
+        {/* Circular SVG Calorie Ring — recessed glossy dark glass track, tap to toggle consumed / remaining */}
         <button
           type="button"
           onClick={() => setShowRemaining((prev) => !prev)}
@@ -91,19 +91,37 @@ export function MacroProgressWidget({
         >
           <svg
             viewBox="0 0 120 120"
-            className="w-[106px] h-[106px] sm:w-[114px] sm:h-[114px] -rotate-90"
+            className="w-[104px] h-[104px] sm:w-[112px] sm:h-[112px] -rotate-90"
             aria-hidden="true"
           >
-            {/* Empty neutral track */}
+            {/* Outer subtle specular rim highlight for recessed glass well */}
+            <circle
+              cx="60"
+              cy="60"
+              r={RING_RADIUS + 4.2}
+              fill="none"
+              stroke="rgba(255, 255, 255, 0.10)"
+              strokeWidth="1"
+            />
+            {/* Recessed glossy dark glass track */}
             <circle
               cx="60"
               cy="60"
               r={RING_RADIUS}
               fill="none"
               stroke="var(--ring-track)"
-              strokeWidth="7.5"
+              strokeWidth="8"
             />
-            {/* Render accent arc ONLY when progress > 0 (zero fake coloured sliver at 0) */}
+            {/* Inner recessed rim shadow */}
+            <circle
+              cx="60"
+              cy="60"
+              r={RING_RADIUS - 4.2}
+              fill="none"
+              stroke="rgba(255, 255, 255, 0.06)"
+              strokeWidth="0.9"
+            />
+            {/* Render luminous white progress arc ONLY when progress > 0 (zero fake coloured sliver at 0) */}
             {totals.energy_kcal > 0 && (
               <motion.circle
                 cx="60"
@@ -114,6 +132,11 @@ export function MacroProgressWidget({
                 strokeWidth="7.5"
                 strokeLinecap="round"
                 strokeDasharray={RING_CIRCUMFERENCE}
+                style={{
+                  filter: isOver
+                    ? undefined
+                    : 'drop-shadow(0 0 5px rgba(255, 255, 255, 0.35))',
+                }}
                 initial={
                   prefersReducedMotion
                     ? { strokeDashoffset }
@@ -172,7 +195,7 @@ export function MacroProgressWidget({
       </div>
 
       {/* Right Bento Tile: + Log Button & Evenly Spaced Macro Progress Rows */}
-      <div className="glass-card rounded-2xl p-3 flex flex-col justify-between gap-2 min-w-0">
+      <div className="glass-card rounded-[24px] p-3 flex flex-col justify-between gap-2 min-w-0">
         {!hideLogButton && (
           <div className="flex justify-end">
             <button
@@ -201,10 +224,10 @@ export function MacroProgressWidget({
                   </span>
                 </span>
               </div>
-              <div className="h-[5px] rounded-full bg-[var(--surface-recessed)] overflow-hidden mt-1">
+              <div className="h-[6px] rounded-full glass-track overflow-hidden mt-1">
                 {m.val > 0 && (
                   <div
-                    className="h-full rounded-full bg-accent transition-[width] duration-500 ease-out"
+                    className="h-full rounded-full bg-accent shadow-[0_0_8px_rgba(255,255,255,0.35)] transition-[width] duration-500 ease-out"
                     style={{ width: `${Math.min(100, Math.max(3, m.pct))}%` }}
                   />
                 )}
