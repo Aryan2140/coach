@@ -273,7 +273,7 @@ export function NextMealWidget({
                   Meals
                 </Link>
               ) : (
-                <span className="text-[12px] font-medium text-ink shrink-0">
+                <span className="text-[12px] font-medium text-accent shrink-0">
                   Done
                 </span>
               )
@@ -302,7 +302,7 @@ export function NextMealWidget({
               <motion.div
                 aria-hidden="true"
                 style={{ opacity: revealOpacity }}
-                className="absolute inset-0 flex items-center gap-1.5 text-[13px] font-semibold text-ink pointer-events-none"
+                className="absolute inset-0 flex items-center gap-1.5 text-[13px] font-semibold text-accent pointer-events-none"
               >
                 <Check className="w-4 h-4 shrink-0" />
                 <span className="truncate">Logging {nextMeal.meal.name}</span>
@@ -354,11 +354,11 @@ export function NextMealWidget({
               onPointerCancel={handlePointerEnd}
               className="relative h-11 min-h-[44px] rounded-full glass-track overflow-hidden select-none touch-pan-y cursor-grab active:cursor-grabbing flex items-center"
             >
-              {/* Subtle frosted white progress fill inside track */}
+              {/* Subtle theme-accent progress fill inside track */}
               <motion.div
                 aria-hidden="true"
                 style={{ scaleX: fillScaleX, transformOrigin: '0% 50%' }}
-                className="absolute inset-0 bg-white/[0.14] pointer-events-none"
+                className="absolute inset-0 bg-accent/22 pointer-events-none"
               />
 
               {/* Centered subtle guide text */}
@@ -370,21 +370,23 @@ export function NextMealWidget({
                 Slide to Log →
               </motion.span>
 
-              {/* Draggable + accessible tappable glossy white frosted Log thumb */}
+              {/* Draggable + accessible tappable theme-coloured tactile Log thumb */}
               <motion.div
                 ref={thumbRef}
                 style={{ x: dragX }}
                 className="relative z-10 m-[3px] shrink-0"
               >
-                <button
+                <motion.button
                   type="button"
                   onClick={handleThumbClick}
                   aria-label={`Log ${nextMeal.meal.name}`}
-                  className="h-[36px] px-4 rounded-full glass-pill-white text-[13px] font-semibold inline-flex items-center gap-1.5 hover:brightness-105 active:scale-[0.98] transition-transform touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-canvas"
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 24, mass: 0.7 }}
+                  className="h-[36px] px-4 rounded-full glass-pill-accent text-[13px] font-semibold inline-flex items-center gap-1.5 hover:brightness-105 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-canvas"
                 >
                   <Check className="w-3.5 h-3.5 stroke-[2.5]" aria-hidden="true" />
                   <span>Log</span>
-                </button>
+                </motion.button>
               </motion.div>
             </div>
           </div>
@@ -393,7 +395,7 @@ export function NextMealWidget({
             <div className="flex items-center gap-2.5 min-w-0">
               <span
                 aria-hidden="true"
-                className="w-8 h-8 rounded-full glass-track text-ink flex items-center justify-center shrink-0"
+                className="w-8 h-8 rounded-full glass-track text-accent flex items-center justify-center shrink-0"
               >
                 <Check className="w-4 h-4 stroke-[2.5]" />
               </span>
@@ -440,15 +442,17 @@ export function NextMealWidget({
               <span className="text-[12.5px] font-medium text-ink truncate">
                 Logged {undoState.mealName}
               </span>
-              <button
+              <motion.button
                 type="button"
                 onClick={onUndoMeal}
                 aria-label={`Undo ${undoState.mealName}`}
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
+                transition={{ type: 'spring', stiffness: 520, damping: 24, mass: 0.7 }}
                 className="h-9 px-3.5 rounded-full glass-button text-ink text-[12px] font-semibold inline-flex items-center gap-1.5 hover:border-line-strong transition-colors shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Undo</span>
-              </button>
+              </motion.button>
             </motion.div>
           )}
         </AnimatePresence>
@@ -516,14 +520,16 @@ export function NextMealWidget({
             )}
 
             <div className="grid grid-cols-1 gap-2 pt-1">
-              <button
+              <motion.button
                 type="button"
                 onClick={() => commitMealLog(nextMeal)}
-                className="w-full h-12 rounded-full glass-pill-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.985] transition-transform"
+                whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
+                transition={{ type: 'spring', stiffness: 520, damping: 24, mass: 0.7 }}
+                className="w-full h-12 rounded-full glass-pill-accent text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105"
               >
                 <Check className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
                 <span>Log {nextMeal.meal.name}</span>
-              </button>
+              </motion.button>
               <Link
                 href="/nutrition"
                 onClick={() => setDetailOpen(false)}

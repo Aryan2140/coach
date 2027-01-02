@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { motion, useReducedMotion } from 'framer-motion';
+import { usePathname, useRouter } from 'next/navigation';
+import { motion, useMotionValue, useReducedMotion, useSpring } from 'framer-motion';
 import {
   useAppData,
   useWorkoutSession,
@@ -27,6 +27,12 @@ const RIGHT_TABS: NavTab[] = [
   { href: '/cardio', label: 'Cardio', kind: 'cardio' },
   { href: '/progress', label: 'Progress', kind: 'progress' },
 ];
+
+const ALL_TABS: NavTab[] = [...LEFT_TABS, ...RIGHT_TABS];
+
+const LENS_X_SPRING = { stiffness: 460, damping: 30, mass: 0.75 };
+const LENS_SCALE_SPRING = { stiffness: 520, damping: 24, mass: 0.65 };
+const TACTILE_SPRING = { type: 'spring' as const, stiffness: 520, damping: 24, mass: 0.7 };
 
 function AnimatedHomeIcon({
   active,
@@ -313,10 +319,45 @@ function BarbellIcon({
 
 export function BottomNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const prefersReducedMotion = Boolean(useReducedMotion());
   const { userId } = useAppData();
   const { loggedSlots, sessionCompleted } = useWorkoutSession();
   const [cardioRunning, setCardioRunning] = useState(false);
+
+  const navRef = useRef<HTMLElement | null>(null);
+  const tabRefs = useRef<Array<HTMLAnchorElement | null>>([null, null, null, null]);
+  const slotMetricsRef = useRef<Array<{ left: number; width: number; center: number }>>([]);
+  const initializedRef = useRef(false);
+
+  const [lensWidth, setLensWidth] = useState<number>(0);
+  const [lensReady, setLensReady] = useState(false);
+  const [isInteracting, setIsInteracting] = useState(false);
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+
+  const rawX = useMotionValue(0);
+  const rawScaleX = useMotionValue(1);
+  const rawScaleY = useMotionValue(1);
+
+  const lensX = useSpring(rawX, LENS_X_SPRING);
+  const lensScaleX = useSpring(rawScaleX, LENS_SCALE_SPRING);
+  const lensScaleY = useSpring(rawScaleY, LENS_SCALE_SPRING);
+
+  const gestureRef = useRef<{
+    pointerId: number | null;
+    startX: number;
+    lastX: number;
+    lastTime: number;
+    gliding: boolean;
+    suppressNextClick: boolean;
+  }>({
+    pointerId: null,
+    startX: 0,
+    lastX: 0,
+    lastTime: 0,
+    gliding: false,
+    suppressNextClick: false,
+  });
 
   useEffect(() => {
     if (!userId) return;
@@ -333,14 +374,205 @@ export function BottomNav() {
     };
   }, [userId, pathname]);
 
-  const isActive = (href: string) => {
-    if (href === '/') return pathname === '/';
-    return pathname === href || pathname.startsWith(`${href}/`);
-  };
+  const isActive = useCallback(
+    (href: string) => {
+      if (href === '/') return pathname === '/';
+      return pathname === href || pathname.startsWith(`${href}/`);
+    },
+    [pathname]
+  );
 
+  const activeTabIndex = ALL_TABS.findIndex((t) => isActive(t.href));
   const workoutActive = isActive('/workout');
   const hasInProgressWorkout =
     !workoutActive && !sessionCompleted && Object.keys(loggedSlots).length > 0;
+
+  const measureSlots = useCallback(
+    (instant: boolean) => {
+      const navEl = navRef.current;
+      if (!navEl) return;
+      const metrics = ALL_TABS.map((_, idx) => {
+        const el = tabRefs.current[idx];
+        if (!el) return { left: 0, width: 0, center: 0 };
+        return {
+          left: el.offsetLeft,
+          width: el.offsetWidth,
+          center: el.offsetLeft + el.offsetWidth / 2,
+        };
+      });
+      slotMetricsRef.current = metrics;
+      const targetIdx = activeTabIndex >= 0 ? activeTabIndex : 0;
+      const slot = metrics[targetIdx];
+      if (!slot || slot.width <= 0) return;
+
+      setLensWidth(slot.width);
+      if (instant || !initializedRef.current || prefersReducedMotion) {
+        rawX.jump(slot.left);
+        lensX.jump(slot.left);
+        initializedRef.current = true;
+      } else {
+        rawX.set(slot.left);
+      }
+      setLensReady(true);
+    },
+    [activeTabIndex, lensX, prefersReducedMotion, rawX]
+  );
+
+  useEffect(() => {
+    measureSlots(!initializedRef.current);
+  }, [measureSlots]);
+
+  useEffect(() => {
+    const navEl = navRef.current;
+    if (!navEl || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      measureSlots(true);
+    });
+    ro.observe(navEl);
+    return () => ro.disconnect();
+  }, [measureSlots]);
+
+  const findNearestSlotIndex = (localCenterX: number): number => {
+    const metrics = slotMetricsRef.current;
+    if (metrics.length === 0) return 0;
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < metrics.length; i++) {
+      const d = Math.abs(metrics[i].center - localCenterX);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  };
+
+  const handleNavPointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    // Ignore presses on the central Workout FAB
+    if (target?.closest('[data-nav-fab="true"]')) return;
+
+    const navEl = navRef.current;
+    if (!navEl || slotMetricsRef.current.length === 0) return;
+
+    gestureRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      lastX: e.clientX,
+      lastTime: performance.now(),
+      gliding: false,
+      suppressNextClick: false,
+    };
+
+    const rect = navEl.getBoundingClientRect();
+    const localX = e.clientX - rect.left;
+    const idx = findNearestSlotIndex(localX);
+    const slot = slotMetricsRef.current[idx];
+    if (slot) {
+      setIsInteracting(true);
+      setHoverIdx(idx);
+      if (!prefersReducedMotion) {
+        rawX.set(slot.left);
+        rawScaleX.set(1.06);
+        rawScaleY.set(1.08);
+      }
+    }
+  };
+
+  const handleNavPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const g = gestureRef.current;
+    if (g.pointerId !== e.pointerId) return;
+    const navEl = navRef.current;
+    const metrics = slotMetricsRef.current;
+    if (!navEl || metrics.length === 0) return;
+
+    const dx = e.clientX - g.startX;
+    if (!g.gliding && Math.abs(dx) > 6) {
+      g.gliding = true;
+      g.suppressNextClick = true;
+      try {
+        navEl.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore pointer capture failures on synthetic events
+      }
+    }
+
+    if (!g.gliding) return;
+
+    const rect = navEl.getBoundingClientRect();
+    const localX = e.clientX - rect.left;
+    const first = metrics[0];
+    const last = metrics[metrics.length - 1];
+    const halfW = (first?.width || lensWidth || 64) / 2;
+    const clampedLeft = Math.max(
+      first.left,
+      Math.min(last.left, localX - halfW)
+    );
+
+    const now = performance.now();
+    const dt = Math.max(1, now - g.lastTime);
+    const speed = Math.abs(e.clientX - g.lastX) / dt;
+    g.lastX = e.clientX;
+    g.lastTime = now;
+
+    const nearestIdx = findNearestSlotIndex(localX);
+    setHoverIdx(nearestIdx);
+
+    if (prefersReducedMotion) {
+      rawX.jump(metrics[nearestIdx].left);
+      return;
+    }
+
+    rawX.set(clampedLeft);
+    const stretch = Math.min(0.14, speed * 0.08);
+    rawScaleX.set(1.06 + stretch);
+    rawScaleY.set(Math.max(0.93, 1.04 - stretch * 0.55));
+  };
+
+  const finishNavGesture = (e: React.PointerEvent<HTMLElement>, cancelled: boolean) => {
+    const g = gestureRef.current;
+    if (g.pointerId !== e.pointerId) return;
+    g.pointerId = null;
+
+    const wasGliding = g.gliding;
+    g.gliding = false;
+
+    setIsInteracting(false);
+    rawScaleX.set(1);
+    rawScaleY.set(1);
+
+    const metrics = slotMetricsRef.current;
+    const navEl = navRef.current;
+
+    if (wasGliding && !cancelled && navEl && metrics.length > 0) {
+      const rect = navEl.getBoundingClientRect();
+      const targetIdx = findNearestSlotIndex(e.clientX - rect.left);
+      const targetSlot = metrics[targetIdx];
+      const targetTab = ALL_TABS[targetIdx];
+      if (targetSlot) {
+        rawX.set(targetSlot.left);
+      }
+      setHoverIdx(null);
+
+      if (targetTab && !isActive(targetTab.href)) {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          try {
+            navigator.vibrate(8);
+          } catch {
+            // ignore vibration errors
+          }
+        }
+        router.push(targetTab.href);
+      }
+      return;
+    }
+
+    setHoverIdx(null);
+    if (activeTabIndex >= 0 && metrics[activeTabIndex]) {
+      rawX.set(metrics[activeTabIndex].left);
+    }
+  };
 
   const renderIcon = (kind: NavTabKind, active: boolean) => {
     switch (kind) {
@@ -365,37 +597,41 @@ export function BottomNav() {
     }
   };
 
-  const renderTab = (tab: NavTab) => {
+  const renderTab = (tab: NavTab, index: number) => {
     const active = isActive(tab.href);
+    const highlighted = isInteracting ? hoverIdx === index : active;
 
     return (
       <Link
         key={tab.href}
+        ref={(el) => {
+          tabRefs.current[index] = el;
+        }}
         href={tab.href}
+        draggable={false}
+        onDragStart={(e) => e.preventDefault()}
         aria-current={active ? 'page' : undefined}
-        className={`relative flex flex-col items-center justify-center gap-0.5 h-[48px] min-h-[48px] min-w-[48px] rounded-full transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-          active ? 'text-ink' : 'text-muted hover:text-ink'
+        onClick={(e) => {
+          if (gestureRef.current.suppressNextClick) {
+            gestureRef.current.suppressNextClick = false;
+            e.preventDefault();
+          }
+        }}
+        className={`relative z-10 flex flex-col items-center justify-center gap-0.5 h-[48px] min-h-[48px] min-w-[48px] rounded-full transition-colors select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+          highlighted ? 'text-accent' : 'text-muted hover:text-ink'
         }`}
       >
-        {active && (
-          <motion.span
-            layoutId={prefersReducedMotion ? undefined : 'bottom-nav-active-pill'}
-            transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-            aria-hidden="true"
-            className="absolute inset-0 rounded-full bg-[var(--nav-active-pill)] border border-white/[0.22] shadow-[inset_0_1px_0_rgba(255,255,255,0.34),inset_0_-1px_0_rgba(255,255,255,0.08)]"
-          />
-        )}
         <motion.div
-          whileTap={prefersReducedMotion ? undefined : { scale: 0.92 }}
-          transition={{ type: 'spring', stiffness: 480, damping: 30 }}
-          className="relative z-10 flex flex-col items-center justify-center gap-0.5"
+          whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
+          transition={TACTILE_SPRING}
+          className="relative flex flex-col items-center justify-center gap-0.5"
         >
           <div className="relative flex items-center justify-center">
-            {renderIcon(tab.kind, active)}
+            {renderIcon(tab.kind, highlighted)}
             {tab.kind === 'cardio' && cardioRunning && (
               <span
                 aria-label="Cardio timer running"
-                className="absolute -top-0.5 -right-1 w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.65)]"
+                className="absolute -top-0.5 -right-1 w-1.5 h-1.5 rounded-full bg-accent"
               />
             )}
           </div>
@@ -407,17 +643,46 @@ export function BottomNav() {
     );
   };
 
+  const showLens = lensReady && (activeTabIndex >= 0 || isInteracting);
+
   return (
     <div className="fixed inset-x-0 bottom-0 z-50 pointer-events-none px-4 pb-[max(12px,env(safe-area-inset-bottom))]">
       <nav
+        ref={navRef}
         aria-label="Primary Navigation"
-        className="pointer-events-auto relative mx-auto max-w-[420px] h-[60px] rounded-full glass-dock px-1.5 grid grid-cols-[1fr_1fr_auto_1fr_1fr] items-center gap-0.5"
+        onDragStart={(e) => e.preventDefault()}
+        onPointerDown={handleNavPointerDown}
+        onPointerMove={handleNavPointerMove}
+        onPointerUp={(e) => finishNavGesture(e, false)}
+        onPointerCancel={(e) => finishNavGesture(e, true)}
+        className="pointer-events-auto relative mx-auto max-w-[420px] h-[60px] rounded-full glass-dock px-1.5 grid grid-cols-[1fr_1fr_auto_1fr_1fr] items-center gap-0.5 touch-none"
       >
-        {LEFT_TABS.map(renderTab)}
+        {/* Reactive Liquid Glass Lens Indicator (GPU-composited transform + opacity only) */}
+        <motion.div
+          aria-hidden="true"
+          data-testid="nav-glass-lens"
+          style={{
+            width: lensWidth > 0 ? lensWidth : undefined,
+            x: lensX,
+            scaleX: lensScaleX,
+            scaleY: lensScaleY,
+            willChange: 'transform, opacity',
+          }}
+          animate={{ opacity: showLens ? 1 : 0 }}
+          transition={{ duration: 0.16 }}
+          className={`pointer-events-none absolute top-[6px] left-0 h-[48px] rounded-full transition-[background-color,border-color,box-shadow] duration-150 ${
+            isInteracting
+              ? 'bg-white/[0.16] border border-white/[0.32] shadow-[inset_0_1px_0_rgba(255,255,255,0.42),inset_0_-1px_0_rgba(255,255,255,0.10),0_4px_16px_rgba(0,0,0,0.28)]'
+              : 'bg-[var(--nav-active-pill)] border border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.24),inset_0_-1px_0_rgba(255,255,255,0.05)]'
+          }`}
+        />
 
-        <div className="flex items-center justify-center px-1.5">
+        {LEFT_TABS.map((tab, i) => renderTab(tab, i))}
+
+        <div className="relative z-10 flex items-center justify-center px-1.5">
           <Link
             href="/workout"
+            data-nav-fab="true"
             aria-label="Workout"
             aria-current={workoutActive ? 'page' : undefined}
             className="relative flex items-center justify-center min-w-[68px] min-h-[68px] -my-2.5 rounded-full touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -427,7 +692,7 @@ export function BottomNav() {
               animate={
                 prefersReducedMotion ? undefined : { y: workoutActive ? -1 : 0 }
               }
-              transition={{ type: 'spring', stiffness: 500, damping: 32 }}
+              transition={TACTILE_SPRING}
               className="relative flex items-center justify-center"
             >
               {hasInProgressWorkout && !prefersReducedMotion && (
@@ -439,17 +704,17 @@ export function BottomNav() {
                     repeat: Infinity,
                     ease: 'easeInOut',
                   }}
-                  className="absolute inset-0 rounded-full border border-white/50 pointer-events-none"
+                  className="absolute inset-0 rounded-full border border-accent/60 pointer-events-none"
                 />
               )}
 
-              {/* Subtle translucent glass halo ring framing the bright white glossy dumbbell button */}
+              {/* Subtle translucent glass halo ring framing the tactile theme-accent dumbbell FAB */}
               <div
-                className={`p-[4px] rounded-full bg-white/[0.10] border backdrop-blur-md shadow-[0_10px_28px_rgba(0,0,0,0.48),inset_0_1px_0_rgba(255,255,255,0.34)] transition-colors ${
-                  workoutActive ? 'border-white/40' : 'border-white/22'
+                className={`p-[4px] rounded-full bg-white/[0.08] border backdrop-blur-md shadow-[0_10px_28px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.2)] transition-colors ${
+                  workoutActive ? 'border-accent/50' : 'border-white/14'
                 }`}
               >
-                <div className="w-[58px] h-[58px] rounded-full glass-pill-white flex items-center justify-center">
+                <div className="w-[58px] h-[58px] rounded-full glass-pill-accent flex items-center justify-center">
                   <BarbellIcon
                     active={workoutActive}
                     reducedMotion={prefersReducedMotion}
@@ -460,7 +725,7 @@ export function BottomNav() {
           </Link>
         </div>
 
-        {RIGHT_TABS.map(renderTab)}
+        {RIGHT_TABS.map((tab, i) => renderTab(tab, i + LEFT_TABS.length))}
       </nav>
     </div>
   );

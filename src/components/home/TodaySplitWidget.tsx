@@ -5,8 +5,11 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeftRight, ArrowRight, Dumbbell, Plus, Upload } from 'lucide-react';
 import { CoachAiIcon } from '@/components/ui/CoachAiIcon';
 import { SmartEmptyState } from '@/components/ui/SmartEmptyState';
+import { accentColorVar } from '@/lib/accentColors';
 import type { DailyPriorityGoal } from '@/lib/progressionEngine';
 import type { Split } from '@/types/database';
+
+const TACTILE_SPRING = { type: 'spring' as const, stiffness: 520, damping: 24, mass: 0.7 };
 
 export function TodaySplitWidget({
   splits,
@@ -64,14 +67,21 @@ export function TodaySplitWidget({
   return (
     <section
       data-testid="widget-today-split"
-      className="glass-card rounded-[28px] p-3.5 flex flex-col gap-2.5"
+      className="flex flex-col gap-2.5 pt-0.5"
     >
-      {/* Row 1: Today's Split label + Recessed Regular | Short Toggle */}
+      {/* Row 1: Today's Split label + Recessed Regular | Short Toggle directly on open background */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <span
             aria-hidden="true"
-            className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.5)] shrink-0"
+            className="w-2 h-2 rounded-full shrink-0"
+            style={{
+              backgroundColor: selectedSplit
+                ? accentColorVar(selectedSplit.accent_color)
+                : 'var(--accent-primary)',
+              boxShadow:
+                '0 0 8px color-mix(in oklab, var(--accent-primary) 55%, transparent)',
+            }}
           />
           <span className="text-[13px] font-medium text-muted truncate">
             Today&apos;s Split
@@ -87,34 +97,39 @@ export function TodaySplitWidget({
           <div
             role="group"
             aria-label="Session length"
-            className="inline-flex items-center h-[34px] rounded-full glass-track p-[3px] shrink-0"
+            className="relative grid grid-cols-2 items-center h-[36px] min-w-[132px] rounded-full glass-track p-[3px] shrink-0"
           >
+            {/* Local CSS transform pill — renders immediately in place on mount with zero fly-in */}
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-[3px] bottom-[3px] left-[3px] w-[calc(50%-3px)] rounded-full glass-pill-accent ${
+                prefersReducedMotion
+                  ? ''
+                  : 'transition-transform duration-300 ease-[cubic-bezier(0.34,1.36,0.64,1)]'
+              }`}
+              style={{
+                transform:
+                  sessionMode === 'short' ? 'translate3d(100%, 0, 0)' : 'translate3d(0, 0, 0)',
+              }}
+            />
             {(['regular', 'short'] as const).map((m) => {
               const active = sessionMode === m;
               return (
-                <button
+                <motion.button
                   key={m}
                   type="button"
                   aria-pressed={active}
                   onClick={() => onSetSessionMode(m)}
-                  className={`relative h-full min-w-[60px] px-3 rounded-full text-[12px] leading-none inline-flex items-center justify-center transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
+                  transition={TACTILE_SPRING}
+                  className={`relative z-10 h-full px-3 rounded-full text-[12px] leading-none inline-flex items-center justify-center transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     active
                       ? 'text-on-accent font-semibold'
                       : 'text-muted font-medium hover:text-ink'
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId={prefersReducedMotion ? undefined : 'home-session-mode-thumb'}
-                      transition={{ type: 'spring', stiffness: 480, damping: 34 }}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-full glass-pill-white"
-                    />
-                  )}
-                  <span className="relative z-10">
-                    {m === 'regular' ? 'Regular' : 'Short'}
-                  </span>
-                </button>
+                  {m === 'regular' ? 'Regular' : 'Short'}
+                </motion.button>
               );
             })}
           </div>
@@ -122,7 +137,7 @@ export function TodaySplitWidget({
       </div>
 
       {splits.length === 0 ? (
-        <div className="glass-recessed-card rounded-[20px] p-3.5">
+        <div className="glass-card rounded-[20px] p-3.5">
           <SmartEmptyState
             compact
             icon={<Dumbbell className="w-4 h-4" aria-hidden="true" />}
@@ -145,7 +160,7 @@ export function TodaySplitWidget({
         </div>
       ) : selectedSplit ? (
         <>
-          {/* Row 2: Bold Uppercase Split Title (swipe left/right to cycle) + Switch */}
+          {/* Row 2: Bold Uppercase Split Title (swipe left/right to cycle) + Switch directly on open background */}
           <div className="flex items-center justify-between gap-2 min-w-0">
             <motion.div
               drag={canSwipeSplits ? 'x' : false}
@@ -180,85 +195,91 @@ export function TodaySplitWidget({
                       : { x: -swipeDir * 24, opacity: 0 }
                   }
                   transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                  className="text-[28px] sm:text-[32px] font-display font-extrabold uppercase tracking-[-0.02em] leading-[1.06] text-ink truncate"
+                  className="text-[30px] sm:text-[34px] font-display font-extrabold uppercase tracking-[-0.02em] leading-[1.06] text-ink truncate"
                 >
                   {selectedSplit.name}
                 </motion.h2>
               </AnimatePresence>
             </motion.div>
 
-            <button
+            <motion.button
               type="button"
               onClick={onOpenSwitchSplit}
               aria-label="Change split"
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
+              transition={TACTILE_SPRING}
               className="min-h-[44px] -my-2 px-2.5 rounded-full text-[12px] font-medium text-muted hover:text-ink inline-flex items-center gap-1.5 transition-colors shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <ArrowLeftRight className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Switch</span>
-            </button>
+            </motion.button>
           </div>
 
-          {/* Row 3: COACH FOCUS — recessed darker nested glass card with translucent white accent bar */}
+          {/* Row 3: COACH FOCUS — the ONLY element wrapped in a smokey dark glass card */}
           <div
             data-testid="widget-priority-goal"
-            className="glass-recessed-card rounded-[18px] px-3.5 py-2.5 flex items-stretch gap-3"
+            className="glass-card rounded-[20px] px-3.5 py-2.5 flex items-stretch gap-3"
           >
             <span
               aria-hidden="true"
-              className="w-[2.5px] rounded-full bg-white/25 shrink-0 my-0.5"
+              className="w-[2.5px] rounded-full bg-accent/85 shrink-0 my-0.5"
             />
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
                 <CoachAiIcon className="w-3.5 h-3.5 shrink-0 text-muted" />
                 <span>Coach Focus</span>
               </div>
-              <p className="text-[13px] font-medium text-ink leading-[1.35] text-pretty">
+              <p className="text-[13.5px] font-medium text-ink leading-[1.35] text-pretty">
                 {coachCopy}
               </p>
             </div>
           </div>
 
-          {/* Row 4: Full-width glossy white frosted pill button */}
-          <button
+          {/* Row 4: Full-width tactile theme-accent pill button directly over open background */}
+          <motion.button
             type="button"
             onClick={onOpenWorkout}
-            className="w-full h-[46px] min-h-[46px] px-4 mt-0.5 rounded-full glass-pill-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.985] transition-transform touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
+            transition={TACTILE_SPRING}
+            className="w-full h-12 min-h-[48px] px-4 mt-0.5 rounded-full glass-pill-accent text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
           >
             <span className="truncate">Open Workout</span>
             <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-          </button>
+          </motion.button>
         </>
       ) : (
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2.5">
-            <h2 className="text-[28px] sm:text-[32px] font-display font-extrabold uppercase tracking-[-0.02em] leading-[1.06] text-ink truncate">
+            <h2 className="text-[30px] sm:text-[34px] font-display font-extrabold uppercase tracking-[-0.02em] leading-[1.06] text-ink truncate">
               Rest day
             </h2>
-            <button
+            <motion.button
               type="button"
               onClick={onOpenSwitchSplit}
               aria-label="Choose a split"
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.94 }}
+              transition={TACTILE_SPRING}
               className="min-h-[44px] -my-2 px-2.5 rounded-full text-[12px] font-medium text-muted hover:text-ink inline-flex items-center gap-1.5 transition-colors shrink-0 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <ArrowLeftRight className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Start split</span>
-            </button>
+            </motion.button>
           </div>
 
           <div
             data-testid="widget-priority-goal"
-            className="glass-recessed-card rounded-[18px] px-3.5 py-2.5 flex items-stretch gap-3"
+            className="glass-card rounded-[20px] px-3.5 py-2.5 flex items-stretch gap-3"
           >
             <span
               aria-hidden="true"
-              className="w-[2.5px] rounded-full bg-white/25 shrink-0 my-0.5"
+              className="w-[2.5px] rounded-full bg-accent/85 shrink-0 my-0.5"
             />
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
                 <CoachAiIcon className="w-3.5 h-3.5 shrink-0 text-muted" />
                 <span>Coach Focus</span>
               </div>
-              <p className="text-[13px] font-medium text-ink leading-[1.35] text-pretty">
+              <p className="text-[13.5px] font-medium text-ink leading-[1.35] text-pretty">
                 {dailyGoal.headline}
               </p>
             </div>

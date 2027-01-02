@@ -78,7 +78,7 @@ export function MacroProgressWidget({
         </div>
 
         {/* Circular SVG Calorie Ring — recessed glossy dark glass track, tap to toggle consumed / remaining */}
-        <button
+        <motion.button
           type="button"
           onClick={() => setShowRemaining((prev) => !prev)}
           aria-pressed={showRemaining}
@@ -87,7 +87,9 @@ export function MacroProgressWidget({
               ? `Showing remaining energy: ${primaryRemaining.value} ${primaryRemaining.unit} ${isOver ? 'over' : 'left'}. Tap to show consumed.`
               : `Showing consumed energy: ${primaryConsumed.value} of ${primaryTarget.value} ${primaryTarget.unit}. Tap to show remaining.`
           }
-          className="relative flex items-center justify-center rounded-full shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent touch-manipulation active:scale-[0.98] transition-transform"
+          whileTap={prefersReducedMotion ? undefined : { scale: 0.96 }}
+          transition={{ type: 'spring', stiffness: 520, damping: 24, mass: 0.7 }}
+          className="relative flex items-center justify-center rounded-full shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent touch-manipulation"
         >
           <svg
             viewBox="0 0 120 120"
@@ -100,7 +102,7 @@ export function MacroProgressWidget({
               cy="60"
               r={RING_RADIUS + 4.2}
               fill="none"
-              stroke="rgba(255, 255, 255, 0.10)"
+              stroke="rgba(255, 255, 255, 0.08)"
               strokeWidth="1"
             />
             {/* Recessed glossy dark glass track */}
@@ -118,10 +120,10 @@ export function MacroProgressWidget({
               cy="60"
               r={RING_RADIUS - 4.2}
               fill="none"
-              stroke="rgba(255, 255, 255, 0.06)"
+              stroke="rgba(255, 255, 255, 0.05)"
               strokeWidth="0.9"
             />
-            {/* Render luminous white progress arc ONLY when progress > 0 (zero fake coloured sliver at 0) */}
+            {/* Render theme-accent progress arc ONLY when progress > 0 (zero fake coloured sliver at 0) */}
             {totals.energy_kcal > 0 && (
               <motion.circle
                 cx="60"
@@ -135,7 +137,7 @@ export function MacroProgressWidget({
                 style={{
                   filter: isOver
                     ? undefined
-                    : 'drop-shadow(0 0 5px rgba(255, 255, 255, 0.35))',
+                    : 'drop-shadow(0 0 5px color-mix(in oklab, var(--accent-primary) 42%, transparent))',
                 }}
                 initial={
                   prefersReducedMotion
@@ -164,7 +166,7 @@ export function MacroProgressWidget({
                 : `/ ${primaryTarget.value} ${primaryTarget.unit}`}
             </span>
           </div>
-        </button>
+        </motion.button>
 
         {/* Secondary Energy Readout (e.g. 0 / 9,552 kJ) */}
         <div className="text-[11px] text-muted tabular-nums text-center leading-tight truncate max-w-full">
@@ -198,15 +200,17 @@ export function MacroProgressWidget({
       <div className="glass-card rounded-[24px] p-3 flex flex-col justify-between gap-2 min-w-0">
         {!hideLogButton && (
           <div className="flex justify-end">
-            <button
+            <motion.button
               type="button"
               onClick={onOpenLogMacros}
               aria-label="Quick log macros"
-              className="h-8 min-h-[34px] -my-0.5 px-3 rounded-full glass-button text-ink text-[12px] font-semibold inline-flex items-center gap-1 hover:border-line-strong active:scale-[0.97] transition-transform touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.95 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 24, mass: 0.7 }}
+              className="h-8 min-h-[34px] -my-0.5 px-3 rounded-full glass-button text-ink text-[12px] font-semibold inline-flex items-center gap-1 hover:border-line-strong touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <Plus className="w-3.5 h-3.5 text-ink" aria-hidden="true" />
               <span>Log</span>
-            </button>
+            </motion.button>
           </div>
         )}
 
@@ -227,8 +231,12 @@ export function MacroProgressWidget({
               <div className="h-[6px] rounded-full glass-track overflow-hidden mt-1">
                 {m.val > 0 && (
                   <div
-                    className="h-full rounded-full bg-accent shadow-[0_0_8px_rgba(255,255,255,0.35)] transition-[width] duration-500 ease-out"
-                    style={{ width: `${Math.min(100, Math.max(3, m.pct))}%` }}
+                    className="h-full rounded-full bg-accent transition-[width] duration-500 ease-out"
+                    style={{
+                      width: `${Math.min(100, Math.max(3, m.pct))}%`,
+                      boxShadow:
+                        '0 0 8px color-mix(in oklab, var(--accent-primary) 42%, transparent)',
+                    }}
                   />
                 )}
               </div>
