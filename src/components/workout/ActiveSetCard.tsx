@@ -135,7 +135,7 @@ export function ActiveSetCard({
                 )}
                 <div
                   data-testid="set-indicator"
-                  className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-surface border border-line"
+                  className="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-button"
                 >
                   <span className="text-[12px] font-semibold text-ink tabular-nums">
                     Set {safeSetIdx + 1}/{setTotalDisplay}
@@ -172,7 +172,7 @@ export function ActiveSetCard({
                   data-testid="open-exercise-list-btn"
                   onClick={onOpenExerciseList}
                   aria-label="Exercise list"
-                  className="h-9 min-h-[36px] px-3.5 rounded-full bg-surface border border-line hover:border-accent/50 flex items-center justify-center text-muted hover:text-ink transition-colors shrink-0"
+                  className="h-9 min-h-[36px] px-3.5 rounded-full glass-button hover:border-line-strong flex items-center justify-center text-muted hover:text-ink transition-colors shrink-0"
                 >
                   <ListChecks className="w-4 h-4" />
                 </button>
@@ -252,7 +252,7 @@ export function ActiveSetCard({
             {restIsRunning ? (
               <div
                 data-testid="rest-countdown-panel"
-                className="rounded-2xl bg-surface border border-line-strong px-4 py-6 flex flex-col items-center justify-center gap-4"
+                className="rounded-2xl glass-card px-4 py-6 flex flex-col items-center justify-center gap-4"
               >
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                   Rest Period
@@ -264,7 +264,7 @@ export function ActiveSetCard({
                     data-testid="rest-minus-running-btn"
                     onClick={() => onAdjustRestSeconds(-15)}
                     aria-label="Decrease rest by 15 seconds"
-                    className="w-12 h-12 min-w-12 min-h-12 rounded-xl bg-elevated border border-line text-ink flex items-center justify-center hover:border-line-strong active:scale-95 transition-transform"
+                    className="w-12 h-12 min-w-12 min-h-12 rounded-xl glass-button text-ink flex items-center justify-center hover:border-line-strong active:scale-95 transition-transform"
                   >
                     <Minus className="w-4 h-4" />
                   </button>
@@ -281,16 +281,16 @@ export function ActiveSetCard({
                     data-testid="rest-plus-running-btn"
                     onClick={() => onAdjustRestSeconds(15)}
                     aria-label="Increase rest by 15 seconds"
-                    className="w-12 h-12 min-w-12 min-h-12 rounded-xl bg-elevated border border-line text-ink flex items-center justify-center hover:border-line-strong active:scale-95 transition-transform"
+                    className="w-12 h-12 min-w-12 min-h-12 rounded-xl glass-button text-ink flex items-center justify-center hover:border-line-strong active:scale-95 transition-transform"
                   >
                     <Plus className="w-4 h-4" />
                   </button>
                 </div>
 
                 {/* Progress bar */}
-                <div className="w-full max-w-[240px] h-1.5 rounded-full bg-elevated overflow-hidden">
+                <div className="w-full max-w-[240px] h-1.5 rounded-full bg-[var(--surface-recessed)] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-accent transition-all duration-300"
+                    className="h-full rounded-full bg-accent transition-[width] duration-300"
                     style={{
                       width: `${Math.max(
                         0,

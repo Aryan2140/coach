@@ -67,7 +67,7 @@ export function createDefaultHomeLayout(): HomeLayoutPreferences {
       friends: false,
       next_meal: false,
       macro_progress: false,
-      remaining_macros: false,
+      remaining_macros: true,
     },
   };
 }

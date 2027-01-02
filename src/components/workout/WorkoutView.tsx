@@ -1318,7 +1318,7 @@ export function WorkoutView() {
             <div
               role="group"
               aria-label="Session length mode"
-              className="inline-flex rounded-xl bg-surface border border-line p-1 gap-0.5"
+              className="inline-flex h-10 rounded-full glass-recessed border border-[var(--border-hairline)] p-1 gap-0.5"
             >
               {(['regular', 'short'] as const).map((m) => (
                 <button
@@ -1343,7 +1343,7 @@ export function WorkoutView() {
                       );
                     }
                   }}
-                  className={`min-h-[40px] min-w-[54px] px-2 rounded-lg text-[12px] font-medium transition-colors ${
+                  className={`h-full min-w-[54px] px-2.5 rounded-full text-[12px] font-medium transition-colors ${
                     sessionMode === m
                       ? 'bg-accent text-on-accent font-semibold'
                       : 'text-muted hover:text-ink'
@@ -1357,7 +1357,7 @@ export function WorkoutView() {
           <Link
             href="/settings?section=splits"
             aria-label="Split Settings"
-            className="w-12 h-12 min-w-12 min-h-12 rounded-xl bg-surface border border-line flex items-center justify-center text-muted hover:text-ink transition-colors"
+            className="w-11 h-11 min-w-11 min-h-11 rounded-full glass-button flex items-center justify-center text-muted hover:text-ink transition-colors touch-manipulation"
           >
             <Settings className="w-4 h-4" />
           </Link>

@@ -152,17 +152,14 @@ export function TactileNumberPicker({
 
   const upgradedBoxStyle: React.CSSProperties | undefined = isUpgraded
     ? {
-        backgroundColor: 'color-mix(in srgb, var(--accent-lime) 14%, var(--bg-surface))',
-        borderColor: 'color-mix(in srgb, var(--accent-lime) 62%, transparent)',
-        boxShadow:
-          '0 0 0 1px color-mix(in srgb, var(--accent-lime) 20%, transparent), 0 8px 22px -8px color-mix(in srgb, var(--accent-lime) 42%, transparent)',
+        backgroundColor: 'color-mix(in oklab, var(--accent-lime) 12%, var(--surface-glass))',
+        borderColor: 'color-mix(in oklab, var(--accent-lime) 48%, transparent)',
       }
     : undefined;
 
   const upgradedValueBoxStyle: React.CSSProperties | undefined = isUpgraded
     ? {
-        backgroundColor: 'color-mix(in srgb, var(--accent-lime) 12%, var(--bg-elevated))',
-        borderColor: 'color-mix(in srgb, var(--accent-lime) 48%, transparent)',
+        backgroundColor: 'color-mix(in oklab, var(--accent-lime) 10%, var(--surface-recessed))',
       }
     : undefined;
 
@@ -170,7 +167,7 @@ export function TactileNumberPicker({
     <div
       data-upgraded={isUpgraded ? 'true' : undefined}
       style={upgradedBoxStyle}
-      className="rounded-2xl bg-surface border border-line p-3 landscape:p-2 flex flex-col justify-between transition-colors"
+      className="rounded-2xl glass-card p-3 landscape:p-2 flex flex-col justify-between transition-colors"
     >
       <div className="flex items-center justify-between px-0.5 mb-2 min-h-[24px]">
         <span
@@ -193,15 +190,15 @@ export function TactileNumberPicker({
           onBlur={stopHold}
           onClick={() => handleStepClick(-1)}
           aria-label={isPlate ? 'Decrease plate number' : isWeight ? 'Decrease weight' : 'Decrease reps'}
-          className="w-12 h-12 min-w-12 min-h-12 landscape:h-11 rounded-xl bg-elevated border border-line-strong flex items-center justify-center text-ink active:scale-95 transition-transform shrink-0 select-none touch-manipulation"
+          className="w-12 h-12 min-w-12 min-h-12 landscape:h-11 rounded-xl glass-button flex items-center justify-center text-ink active:scale-95 transition-transform shrink-0 select-none touch-manipulation"
         >
           <Minus className="w-5 h-5" />
         </button>
 
-        {/* Scroll-Wheel / Dropdown Value Trigger */}
+        {/* Scroll-Wheel / Dropdown Value Trigger (borderless recessed depth) */}
         <div
           style={upgradedValueBoxStyle}
-          className="relative flex-1 h-12 landscape:h-11 rounded-xl bg-elevated border border-line flex items-center justify-center overflow-hidden"
+          className="relative flex-1 h-12 landscape:h-11 rounded-xl glass-recessed flex items-center justify-center overflow-hidden"
         >
           {isUpgraded && (
             <div
@@ -264,7 +261,7 @@ export function TactileNumberPicker({
           onBlur={stopHold}
           onClick={() => handleStepClick(1)}
           aria-label={isPlate ? 'Increase plate number' : isWeight ? 'Increase weight' : 'Increase reps'}
-          className="w-12 h-12 min-w-12 min-h-12 landscape:h-11 rounded-xl bg-elevated border border-line-strong flex items-center justify-center text-ink active:scale-95 transition-transform shrink-0 select-none touch-manipulation"
+          className="w-12 h-12 min-w-12 min-h-12 landscape:h-11 rounded-xl glass-button flex items-center justify-center text-ink active:scale-95 transition-transform shrink-0 select-none touch-manipulation"
         >
           <Plus className="w-5 h-5" />
         </button>

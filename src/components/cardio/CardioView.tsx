@@ -443,12 +443,12 @@ export function CardioView() {
         )}
 
         {/* Timer Card */}
-        <section className="rounded-2xl border border-line bg-surface p-4 space-y-3">
+        <section className="rounded-2xl glass-card p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div
               role="group"
               aria-label="Timer mode"
-              className="inline-flex h-10 rounded-xl bg-control p-0.5 border border-line"
+              className="inline-flex h-10 rounded-full glass-recessed border border-[var(--border-hairline)] p-1 gap-0.5"
             >
               {(['countdown', 'stopwatch'] as CardioTimerMode[]).map((m) => (
                 <button
@@ -456,10 +456,10 @@ export function CardioView() {
                   type="button"
                   aria-pressed={timer.mode === m}
                   onClick={() => handleModeChange(m)}
-                  className={`h-full px-3 rounded-[10px] text-[12px] capitalize transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  className={`h-full px-3.5 rounded-full text-[12px] capitalize transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     timer.mode === m
-                      ? 'bg-surface border border-accent/40 text-accent font-semibold'
-                      : 'border border-transparent text-muted font-medium hover:text-ink'
+                      ? 'bg-accent text-on-accent font-semibold'
+                      : 'text-muted font-medium hover:text-ink'
                   }`}
                 >
                   {m}
@@ -506,7 +506,7 @@ export function CardioView() {
                         setEditingDuration(false);
                       }
                     }}
-                    className="w-16 h-11 rounded-xl border border-line bg-control px-2 text-center text-[18px] font-semibold text-ink tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="w-16 h-11 rounded-xl glass-recessed border border-[var(--border-hairline)] px-2 text-center text-[18px] font-semibold text-ink tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   />
                 </div>
                 <span className="pb-2 text-[18px] font-semibold text-muted">:</span>
@@ -534,7 +534,7 @@ export function CardioView() {
                         setEditingDuration(false);
                       }
                     }}
-                    className="w-16 h-11 rounded-xl border border-line-strong bg-control px-2 text-center text-[18px] font-semibold text-ink tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="w-16 h-11 rounded-xl glass-recessed border border-line-strong px-2 text-center text-[18px] font-semibold text-ink tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   />
                 </div>
                 <span className="pb-2 text-[18px] font-semibold text-muted">:</span>
@@ -561,13 +561,13 @@ export function CardioView() {
                         setEditingDuration(false);
                       }
                     }}
-                    className="w-16 h-11 rounded-xl border border-line bg-control px-2 text-center text-[18px] font-semibold text-ink tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="w-16 h-11 rounded-xl glass-recessed border border-[var(--border-hairline)] px-2 text-center text-[18px] font-semibold text-ink tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={commitDurationDraft}
-                  className="h-11 px-4 rounded-xl bg-ink text-canvas text-[13px] font-semibold hover:opacity-90 transition-opacity touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  className="h-11 px-4 rounded-full bg-accent text-on-accent text-[13px] font-semibold hover:brightness-105 transition-transform touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   Set
                 </button>
@@ -583,7 +583,7 @@ export function CardioView() {
                   setSecondsDraft(String(total % 60));
                   setEditingDuration(true);
                 }}
-                className="inline-flex items-center justify-center rounded-xl px-4 py-1 hover:bg-control/70 transition-colors min-h-[48px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="inline-flex items-center justify-center rounded-2xl px-4 py-1 hover:bg-[var(--surface-recessed)]/70 transition-colors min-h-[48px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <span className="text-[48px] leading-none font-semibold tracking-tight text-ink tabular-nums">
                   {formatDurationClock(displaySeconds)}
@@ -605,7 +605,7 @@ export function CardioView() {
                 onPointerUp={stopStepHold}
                 onPointerLeave={stopStepHold}
                 onPointerCancel={stopStepHold}
-                className="h-10 min-w-[60px] px-3 rounded-xl border border-line bg-control text-ink text-[12px] font-semibold inline-flex items-center justify-center gap-1 hover:border-line-strong transition-colors select-none touch-manipulation tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="h-11 min-w-[62px] px-3 rounded-full glass-button text-ink text-[12px] font-semibold inline-flex items-center justify-center gap-1 hover:border-line-strong transition-colors select-none touch-manipulation tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <Minus className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
                 <span>5m</span>
@@ -615,7 +615,7 @@ export function CardioView() {
             <button
               type="button"
               onClick={handleToggleRun}
-              className="h-10 min-w-[116px] px-5 rounded-xl bg-accent text-on-accent text-[13px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition-transform touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+              className="h-11 min-w-[122px] px-5 rounded-full bg-accent text-on-accent text-[13px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.98] transition-transform touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
             >
               {timer.running ? (
                 <>
@@ -638,10 +638,10 @@ export function CardioView() {
                   : 'Reset timer'
               }
               onClick={handleReset}
-              className={`h-10 min-w-[40px] rounded-xl border inline-flex items-center justify-center gap-1.5 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              className={`h-11 min-w-[44px] rounded-full inline-flex items-center justify-center gap-1.5 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 confirmReset && timer.running
-                  ? 'px-3 border-danger bg-danger/10 text-danger text-[12px] font-semibold'
-                  : 'w-10 border-line bg-control text-muted hover:text-ink hover:border-line-strong'
+                  ? 'px-3.5 border border-danger bg-danger/10 text-danger text-[12px] font-semibold'
+                  : 'w-11 glass-button text-muted hover:text-ink hover:border-line-strong'
               }`}
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
@@ -656,7 +656,7 @@ export function CardioView() {
                 onPointerUp={stopStepHold}
                 onPointerLeave={stopStepHold}
                 onPointerCancel={stopStepHold}
-                className="h-10 min-w-[60px] px-3 rounded-xl border border-line bg-control text-ink text-[12px] font-semibold inline-flex items-center justify-center gap-1 hover:border-line-strong transition-colors select-none touch-manipulation tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="h-11 min-w-[62px] px-3 rounded-full glass-button text-ink text-[12px] font-semibold inline-flex items-center justify-center gap-1 hover:border-line-strong transition-colors select-none touch-manipulation tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <Plus className="w-3.5 h-3.5 text-muted" aria-hidden="true" />
                 <span>5m</span>
@@ -666,7 +666,7 @@ export function CardioView() {
         </section>
 
         {/* Modality & Parameters */}
-        <section className="rounded-2xl border border-line bg-surface p-4 space-y-3">
+        <section className="rounded-2xl glass-card p-4 space-y-3">
           {/* Sleek horizontal scrollable modality pill bar */}
           <div
             role="radiogroup"
@@ -687,10 +687,10 @@ export function CardioView() {
                       modality: m.id as CardioModality,
                     }))
                   }
-                  className={`h-9 px-3.5 rounded-full text-[12px] border shrink-0 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  className={`h-9 px-3.5 rounded-full text-[12px] shrink-0 transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     selected
-                      ? 'bg-accent-tint border-accent text-accent font-semibold'
-                      : 'bg-control border-line text-muted font-medium hover:text-ink hover:border-line-strong'
+                      ? 'bg-accent text-on-accent font-semibold'
+                      : 'glass-recessed text-muted font-medium hover:text-ink'
                   }`}
                 >
                   {m.shortLabel}
@@ -700,7 +700,7 @@ export function CardioView() {
           </div>
 
           {/* Compact 44px parameter rows */}
-          <div className="divide-y divide-line border-t border-line">
+          <div className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
             {meta.hasIncline && (
               <div className="h-11 flex items-center justify-between gap-3">
                 <label
@@ -722,7 +722,7 @@ export function CardioView() {
                         ),
                       }))
                     }
-                    className="w-9 h-9 rounded-lg border border-line bg-control text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="w-9 h-9 rounded-full glass-button text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -757,7 +757,7 @@ export function CardioView() {
                         ),
                       }))
                     }
-                    className="w-9 h-9 rounded-lg border border-line bg-control text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="w-9 h-9 rounded-full glass-button text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -797,7 +797,7 @@ export function CardioView() {
                         };
                       })
                     }
-                    className="w-9 h-9 rounded-lg border border-line bg-control text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="w-9 h-9 rounded-full glass-button text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -846,7 +846,7 @@ export function CardioView() {
                         };
                       })
                     }
-                    className="w-9 h-9 rounded-lg border border-line bg-control text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="w-9 h-9 rounded-full glass-button text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -875,7 +875,7 @@ export function CardioView() {
                         ),
                       }))
                     }
-                    className="w-9 h-9 rounded-lg border border-line bg-control text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="w-9 h-9 rounded-full glass-button text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <Minus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -909,7 +909,7 @@ export function CardioView() {
                         ),
                       }))
                     }
-                    className="w-9 h-9 rounded-lg border border-line bg-control text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="w-9 h-9 rounded-full glass-button text-ink inline-flex items-center justify-center hover:border-line-strong transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
@@ -976,7 +976,7 @@ export function CardioView() {
             type="button"
             disabled={saving}
             onClick={handleCompleteAndLog}
-            className="w-full h-12 rounded-xl bg-accent text-on-accent text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.99] transition-transform touch-manipulation disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+            className="w-full h-12 rounded-full bg-accent text-on-accent text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-105 active:scale-[0.99] transition-transform touch-manipulation disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
           >
             <Check className="w-4 h-4" aria-hidden="true" />
             <span>{saving ? 'Logging…' : 'Complete & Log Cardio'}</span>
@@ -984,7 +984,7 @@ export function CardioView() {
         </section>
 
         {/* Recent Sessions */}
-        <section className="rounded-2xl border border-line bg-surface p-4 space-y-3">
+        <section className="rounded-2xl glass-card p-4 space-y-3">
           <h2 className="text-[14px] font-semibold text-ink">
             Recent Sessions
           </h2>
@@ -996,7 +996,7 @@ export function CardioView() {
               No cardio sessions logged yet.
             </p>
           ) : (
-            <div className="divide-y divide-line border-t border-line">
+            <div className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
               {logs.map((log) => {
                 const modMeta = getModalityMeta(log.modality);
                 const mins = Math.round(log.duration_seconds / 60);

@@ -48,19 +48,22 @@ export function FeatureTipBanner({
     <div
       role="status"
       data-testid={`feature-tip-${tipId}`}
-      className={`rounded-2xl bg-accent-tint/90 border border-accent/35 p-3.5 flex items-start justify-between gap-3 ${className}`}
+      className={`rounded-2xl glass-card p-3.5 flex items-start justify-between gap-3 ${className}`}
     >
-      <div className="space-y-1 min-w-0">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-accent">
-          <CoachAiIcon className="w-3.5 h-3.5 shrink-0" />
-          <span>{tip.title}</span>
+      <div className="flex items-stretch gap-2.5 min-w-0">
+        <span aria-hidden="true" className="w-[2.5px] rounded-full bg-accent/80 shrink-0 my-0.5" />
+        <div className="space-y-1 min-w-0">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
+            <CoachAiIcon className="w-3.5 h-3.5 shrink-0 text-muted" />
+            <span>{tip.title}</span>
+          </div>
+          <p className="text-[12px] text-ink leading-snug">{tip.body}</p>
         </div>
-        <p className="text-[12px] text-ink leading-snug">{tip.body}</p>
       </div>
       <button
         type="button"
         onClick={() => markFeatureTipSeen(userId, tipId)}
-        className="h-8 px-3 rounded-xl bg-surface border border-accent/40 text-[11.5px] font-semibold text-ink hover:border-accent shrink-0 transition-colors"
+        className="h-8 px-3 rounded-full glass-button text-[11.5px] font-semibold text-ink hover:border-line-strong shrink-0 transition-colors"
       >
         Got it
       </button>

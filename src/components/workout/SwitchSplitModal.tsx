@@ -99,7 +99,7 @@ export function SwitchSplitModal({
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter splits..."
             aria-label="Filter splits"
-            className="w-full h-10 pl-8.5 pr-3 rounded-xl bg-control border border-line text-[13px] text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent"
+            className="w-full h-10 pl-8.5 pr-3 rounded-xl glass-recessed border border-[var(--border-hairline)] text-[13px] text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent"
           />
         </div>
       )}
@@ -127,10 +127,10 @@ export function SwitchSplitModal({
                   onSelectSplit(sp.id);
                   handleClose();
                 }}
-                className={`w-full min-h-12 rounded-xl border px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`w-full min-h-12 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   isActive
-                    ? 'bg-accent-tint border-accent/45'
-                    : 'bg-elevated border-line hover:border-line-strong'
+                    ? 'bg-accent/15 border border-accent/40'
+                    : 'glass-recessed hover:brightness-110'
                 }`}
               >
                 <span className="flex items-center gap-2.5 min-w-0">
@@ -145,7 +145,7 @@ export function SwitchSplitModal({
                         {sp.name}
                       </span>
                       {sp.short_enabled && (
-                        <span className="text-[10px] font-medium text-muted bg-control border border-line rounded px-1.5 py-0.5 shrink-0">
+                        <span className="text-[10px] font-medium text-muted bg-[var(--surface-glass-button)] rounded px-1.5 py-0.5 shrink-0">
                           Short
                         </span>
                       )}
@@ -169,7 +169,7 @@ export function SwitchSplitModal({
 
       {(onCreateSplit || onImportSplit) && (
         <div
-          className={`grid gap-2 pt-2 border-t border-line ${
+          className={`grid gap-2 pt-2.5 border-t border-[var(--border-hairline)] ${
             onCreateSplit && onImportSplit ? 'grid-cols-2' : 'grid-cols-1'
           }`}
         >
@@ -180,9 +180,9 @@ export function SwitchSplitModal({
                 handleClose();
                 onCreateSplit();
               }}
-              className="h-11 rounded-xl bg-elevated border border-line-strong text-[12px] font-medium text-ink inline-flex items-center justify-center gap-1.5 hover:border-accent/45 transition-colors touch-manipulation"
+              className="h-11 rounded-full glass-button text-[12px] font-medium text-ink inline-flex items-center justify-center gap-1.5 hover:border-line-strong transition-colors touch-manipulation"
             >
-              <Plus className="w-4 h-4 text-accent" aria-hidden="true" />
+              <Plus className="w-4 h-4 text-muted" aria-hidden="true" />
               <span>New Split</span>
             </button>
           )}
@@ -193,9 +193,9 @@ export function SwitchSplitModal({
                 handleClose();
                 onImportSplit();
               }}
-              className="h-11 rounded-xl bg-elevated border border-line-strong text-[12px] font-medium text-accent inline-flex items-center justify-center gap-1.5 hover:border-accent/45 transition-colors touch-manipulation"
+              className="h-11 rounded-full glass-button text-[12px] font-medium text-ink inline-flex items-center justify-center gap-1.5 hover:border-line-strong transition-colors touch-manipulation"
             >
-              <Share2 className="w-4 h-4" aria-hidden="true" />
+              <Share2 className="w-4 h-4 text-muted" aria-hidden="true" />
               <span>Import Split</span>
             </button>
           )}

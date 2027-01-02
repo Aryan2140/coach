@@ -44,7 +44,7 @@ export function SetupChecklistCard({
   return (
     <section
       data-testid="setup-checklist-card"
-      className="mb-3 rounded-2xl bg-surface border border-accent/35 p-4 space-y-3"
+      className="mb-3 glass-card rounded-2xl p-4 space-y-3"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
@@ -59,7 +59,7 @@ export function SetupChecklistCard({
           type="button"
           onClick={() => dismissSetupChecklist(userId)}
           aria-label="Dismiss quick setup"
-          className="w-8 h-8 rounded-lg bg-control border border-line flex items-center justify-center text-muted hover:text-ink shrink-0"
+          className="w-9 h-9 rounded-full glass-button flex items-center justify-center text-muted hover:text-ink shrink-0 transition-colors"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
@@ -69,7 +69,7 @@ export function SetupChecklistCard({
         <button
           type="button"
           onClick={onCreateSplit}
-          className="w-full rounded-xl bg-elevated border border-line px-3 py-2.5 flex items-center justify-between gap-2 text-left hover:border-accent/45 transition-colors"
+          className="w-full rounded-xl glass-recessed px-3 py-2.5 flex items-center justify-between gap-2 text-left hover:brightness-110 transition-all"
         >
           <span className="flex items-center gap-2.5 min-w-0">
             {hasSplit ? (
@@ -81,12 +81,12 @@ export function SetupChecklistCard({
               Create or import your first split
             </span>
           </span>
-          <Dumbbell className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+          <Dumbbell className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
         </button>
 
         <Link
           href="/nutrition"
-          className="w-full rounded-xl bg-elevated border border-line px-3 py-2.5 flex items-center justify-between gap-2 hover:border-accent/45 transition-colors"
+          className="w-full rounded-xl glass-recessed px-3 py-2.5 flex items-center justify-between gap-2 hover:brightness-110 transition-all"
         >
           <span className="flex items-center gap-2.5 min-w-0">
             {hasCustomMacros ? (
@@ -98,12 +98,12 @@ export function SetupChecklistCard({
               Set your calorie and macro targets
             </span>
           </span>
-          <Flame className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+          <Flame className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
         </Link>
 
         <Link
           href="/settings?section=notifications"
-          className="w-full rounded-xl bg-elevated border border-line px-3 py-2.5 flex items-center justify-between gap-2 hover:border-accent/45 transition-colors"
+          className="w-full rounded-xl glass-recessed px-3 py-2.5 flex items-center justify-between gap-2 hover:brightness-110 transition-all"
         >
           <span className="flex items-center gap-2.5 min-w-0">
             <Circle className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />

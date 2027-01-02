@@ -4,6 +4,7 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppDataProvider } from '@/components/providers/AppDataProvider';
 import { PreferencesProvider } from '@/components/providers/PreferencesProvider';
 import { QuickActionProvider } from '@/components/providers/QuickActionProvider';
+import { AmbientHeartbeatAura } from '@/components/shell/AmbientHeartbeatAura';
 import { AppShellSkeleton } from '@/components/shell/AppShellSkeleton';
 import { BottomNav } from '@/components/shell/BottomNav';
 import { OrientationGuard } from '@/components/shell/OrientationGuard';
@@ -131,6 +132,7 @@ export function LocalFirstAppProvider({
     >
       <AppDataProvider initialData={activeSession.data} freshData={freshSession?.data ?? null}>
         <QuickActionProvider>
+          <AmbientHeartbeatAura userId={userId} />
           {children}
           <BottomNav />
           <OrientationGuard />

@@ -13,7 +13,7 @@ export function RemainingMacrosCard({
   return (
     <section
       data-testid="widget-remaining-macros"
-      className="mt-3 rounded-2xl bg-surface border border-line p-4 space-y-3"
+      className="glass-card rounded-2xl p-4 space-y-3"
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[13px] font-semibold text-ink">
@@ -27,7 +27,7 @@ export function RemainingMacrosCard({
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 border-t border-line">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 border-t border-[var(--border-hairline)]">
         <div className="pt-2">
           <div className="text-[11px] font-medium text-muted">Energy</div>
           <div className="mt-0.5 tabular-nums">

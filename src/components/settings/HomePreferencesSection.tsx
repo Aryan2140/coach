@@ -45,7 +45,7 @@ function HomeWidgetReorderRow({
       value={widgetId}
       dragListener={false}
       dragControls={dragControls}
-      className={`rounded-xl bg-elevated border border-line px-3 py-2.5 flex items-center justify-between gap-2 select-none ${
+      className={`rounded-xl glass-recessed px-3 py-2.5 flex items-center justify-between gap-2 select-none ${
         isHidden ? 'opacity-60' : ''
       }`}
     >
@@ -74,10 +74,10 @@ function HomeWidgetReorderRow({
           onClick={() => onToggleHidden(widgetId)}
           aria-label={`${isHidden ? 'Show' : 'Hide'} ${meta.label}`}
           title={isHidden ? 'Show on Home' : 'Hide from Home'}
-          className={`h-9 px-2 rounded-lg border text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
+          className={`h-9 px-2.5 rounded-lg text-[11px] font-medium inline-flex items-center gap-1 transition-colors ${
             isHidden
-              ? 'bg-danger/10 border-danger/30 text-danger'
-              : 'bg-surface border-line text-muted hover:text-ink'
+              ? 'bg-danger/10 border border-danger/30 text-danger'
+              : 'glass-button text-muted hover:text-ink'
           }`}
         >
           {isHidden ? (
@@ -92,7 +92,7 @@ function HomeWidgetReorderRow({
           disabled={idx === 0}
           onClick={() => onMove(idx, -1)}
           aria-label={`Move ${meta.label} up`}
-          className="w-9 h-9 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-ink disabled:opacity-30"
+          className="w-9 h-9 rounded-lg glass-button flex items-center justify-center text-muted hover:text-ink disabled:opacity-30"
         >
           <ArrowUp className="w-3.5 h-3.5" />
         </button>
@@ -101,7 +101,7 @@ function HomeWidgetReorderRow({
           disabled={idx === total - 1}
           onClick={() => onMove(idx, 1)}
           aria-label={`Move ${meta.label} down`}
-          className="w-9 h-9 rounded-lg bg-surface border border-line flex items-center justify-center text-muted hover:text-ink disabled:opacity-30"
+          className="w-9 h-9 rounded-lg glass-button flex items-center justify-center text-muted hover:text-ink disabled:opacity-30"
         >
           <ArrowDown className="w-3.5 h-3.5" />
         </button>
@@ -154,7 +154,7 @@ export function HomePreferencesSection() {
   return (
     <section
       data-testid="settings-home-layout"
-      className="rounded-2xl bg-surface border border-line p-4 space-y-4"
+      className="rounded-2xl glass-card p-4 space-y-4"
     >
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -169,7 +169,7 @@ export function HomePreferencesSection() {
           type="button"
           data-testid="reset-home-layout-btn"
           onClick={handleReset}
-          className="h-9 px-3 rounded-xl bg-control border border-line text-[12px] font-medium text-muted hover:text-ink inline-flex items-center gap-1.5 shrink-0 transition-colors"
+          className="h-9 px-3 rounded-full glass-button text-[12px] font-medium text-muted hover:text-ink inline-flex items-center gap-1.5 shrink-0 transition-colors"
         >
           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Reset</span>

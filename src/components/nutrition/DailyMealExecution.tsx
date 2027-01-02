@@ -35,7 +35,7 @@ export function DailyMealExecution({
 }) {
   return (
     <div className="space-y-3">
-      <section className="relative overflow-hidden rounded-2xl bg-surface border border-line p-4 space-y-3">
+      <section className="relative overflow-hidden rounded-2xl glass-card p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[14px] font-semibold text-ink">
             Next Meal
@@ -73,7 +73,7 @@ export function DailyMealExecution({
             </div>
 
             {nextMeal.ingredients.length > 0 && (
-              <p className="text-[12px] text-muted truncate pt-2 border-t border-line tabular-nums">
+              <p className="text-[12px] text-muted truncate pt-2 border-t border-[var(--border-hairline)] tabular-nums">
                 {nextMeal.ingredients
                   .map((i) => `${i.quantity}× ${i.foodItem.name}`)
                   .join(' · ')}
@@ -83,7 +83,7 @@ export function DailyMealExecution({
             <button
               type="button"
               onClick={() => onCompleteMeal(nextMeal)}
-              className="w-full h-12 px-4 rounded-xl bg-accent text-on-accent text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 hover:brightness-105 active:scale-[0.99] transition-transform touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+              className="w-full h-12 px-4 rounded-full bg-accent text-on-accent text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 hover:brightness-105 active:scale-[0.99] transition-transform touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
             >
               <Check className="w-4 h-4" aria-hidden="true" />
               <span>Complete {nextMeal.meal.name}</span>
@@ -97,7 +97,7 @@ export function DailyMealExecution({
             <button
               type="button"
               onClick={onBuildMeal}
-              className="h-9 px-3 rounded-xl bg-control border border-line hover:border-line-strong text-[12px] font-medium text-ink transition-colors"
+              className="h-9 px-3 rounded-full glass-button hover:border-line-strong text-[12px] font-medium text-ink transition-colors"
             >
               + Build Meal
             </button>
@@ -138,7 +138,7 @@ export function DailyMealExecution({
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: '100%', opacity: 0 }}
               transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-              className="absolute inset-x-0 bottom-0 bg-surface border-t border-line-strong px-4 py-2.5 flex items-center justify-between gap-2"
+              className="absolute inset-x-0 bottom-0 glass-sheet border-t border-[var(--border-hairline)] px-4 py-2.5 flex items-center justify-between gap-2"
             >
               <span className="text-[13px] font-medium text-ink truncate">
                 Logged {undoState.mealName}
@@ -146,7 +146,7 @@ export function DailyMealExecution({
               <button
                 type="button"
                 onClick={onUndoMeal}
-                className="h-9 px-3 rounded-xl bg-control border border-line hover:border-line-strong text-ink text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+                className="h-9 px-3 rounded-full glass-button hover:border-line-strong text-ink text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Undo</span>
@@ -157,7 +157,7 @@ export function DailyMealExecution({
       </section>
 
       {scheduledMeals.length > 0 && (
-        <section className="rounded-2xl bg-surface border border-line p-4 space-y-2.5">
+        <section className="rounded-2xl glass-card p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[14px] font-semibold text-ink">
               Today&apos;s Schedule
@@ -168,7 +168,7 @@ export function DailyMealExecution({
             </span>
           </div>
 
-          <div className="divide-y divide-line border-t border-line">
+          <div className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
             {scheduledMeals.map((item) => (
               <div
                 key={item.meal.id}
@@ -205,7 +205,7 @@ export function DailyMealExecution({
                       type="button"
                       onClick={() => onUnlogMeal(item.completedLog!.id)}
                       aria-label={`Undo ${item.meal.name}`}
-                      className="w-10 h-10 rounded-xl bg-accent-tint border border-accent/35 text-accent flex items-center justify-center transition-colors touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      className="w-10 h-10 rounded-full bg-accent text-on-accent flex items-center justify-center transition-colors touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     >
                       <Check className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -214,7 +214,7 @@ export function DailyMealExecution({
                       type="button"
                       onClick={() => onCompleteMeal(item)}
                       aria-label={`Complete ${item.meal.name}`}
-                      className="w-10 h-10 rounded-xl bg-control border border-line hover:border-line-strong text-muted hover:text-ink flex items-center justify-center transition-colors touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      className="w-10 h-10 rounded-full glass-button hover:border-line-strong text-muted hover:text-ink flex items-center justify-center transition-colors touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     >
                       <Check className="w-4 h-4" aria-hidden="true" />
                     </button>

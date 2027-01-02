@@ -61,6 +61,7 @@ function ThemeCard({
       <div
         style={{
           backgroundColor: p.canvas,
+          backgroundImage: `radial-gradient(circle at 88% 12%, color-mix(in oklab, ${p.accent} 24%, transparent), transparent 60%)`,
           borderRadius: p.radiusPx,
           border: `1px solid ${
             effectiveMode === 'light' ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.10)'
@@ -185,7 +186,7 @@ export function ThemePreferencesSection() {
 
   return (
     <div className="space-y-3.5">
-      <section className="rounded-2xl bg-surface border border-line p-4 space-y-4">
+      <section className="rounded-2xl glass-card p-4 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-[13px] font-semibold text-ink">
@@ -195,7 +196,7 @@ export function ThemePreferencesSection() {
               Default calm daylight and dark palette
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-lg bg-elevated border border-line text-[11px] font-medium text-accent shrink-0">
+          <span className="px-2.5 py-1 rounded-full glass-button text-[11px] font-medium text-muted shrink-0">
             {activeDef?.name}
           </span>
         </div>
@@ -207,7 +208,7 @@ export function ThemePreferencesSection() {
           <div
             role="group"
             aria-label="Appearance mode"
-            className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-elevated border border-line"
+            className="grid grid-cols-3 gap-1 p-1 rounded-full glass-recessed border border-[var(--border-hairline)]"
           >
             {modeOptions.map((opt) => {
               const Icon = opt.icon;
@@ -219,9 +220,9 @@ export function ThemePreferencesSection() {
                   data-testid={`color-mode-${opt.id}`}
                   aria-pressed={active}
                   onClick={() => void setColorMode(opt.id)}
-                  className={`min-h-12 px-2 rounded-lg text-[13px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
+                  className={`min-h-11 px-2 rounded-full text-[13px] font-medium inline-flex items-center justify-center gap-1.5 transition-colors ${
                     active
-                      ? 'bg-surface border border-line-strong text-accent font-semibold'
+                      ? 'bg-accent text-on-accent font-semibold'
                       : 'text-muted hover:text-ink'
                   }`}
                 >

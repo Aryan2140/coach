@@ -50,21 +50,21 @@ export function WorkoutSessionComplete({
         <button
           type="button"
           onClick={onReviewLast}
-          className="h-12 px-4 rounded-xl bg-surface border border-line-strong text-ink text-[13px] font-medium"
+          className="h-12 px-5 rounded-full glass-button text-ink text-[13px] font-medium"
         >
           Review Last
         </button>
         <button
           type="button"
           onClick={onOpenLogged}
-          className="h-12 px-4 rounded-xl bg-surface border border-line-strong text-ink text-[13px] font-medium"
+          className="h-12 px-5 rounded-full glass-button text-ink text-[13px] font-medium"
         >
           Edit Logged
         </button>
         <button
           type="button"
           onClick={onNewSession}
-          className="h-12 px-4 rounded-xl bg-accent text-on-accent text-[13px] font-semibold"
+          className="h-12 px-5 rounded-full bg-accent text-on-accent text-[13px] font-semibold"
         >
           New Session
         </button>

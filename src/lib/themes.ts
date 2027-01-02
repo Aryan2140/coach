@@ -50,8 +50,8 @@ export const THEME_DEFINITIONS: ThemeDefinition[] = [
       displayStyle: 'sans',
     },
     darkPreview: {
-      canvas: '#111214',
-      surface: '#191B1E',
+      canvas: '#0C0E10',
+      surface: '#16181C',
       ink: '#F2F2F0',
       muted: '#9CA3AF',
       accent: '#34A88B',

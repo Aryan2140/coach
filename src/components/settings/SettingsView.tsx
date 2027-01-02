@@ -231,7 +231,7 @@ export function SettingsView() {
             );
             tabEl?.focus();
           }}
-          className="flex lg:grid lg:grid-cols-9 gap-1 p-1 rounded-2xl bg-surface border border-line overflow-x-auto no-scrollbar"
+          className="flex lg:grid lg:grid-cols-9 gap-1 p-1 rounded-2xl glass-recessed border border-[var(--border-hairline)] overflow-x-auto no-scrollbar"
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -248,7 +248,7 @@ export function SettingsView() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`min-h-12 min-w-[64px] lg:min-w-0 shrink-0 lg:shrink rounded-xl text-[11px] lg:text-[12px] font-medium flex flex-col lg:flex-row items-center justify-center gap-0.5 lg:gap-1.5 transition-colors px-2 lg:px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   active
-                    ? 'bg-elevated border border-line-strong text-accent font-semibold'
+                    ? 'bg-accent text-on-accent font-semibold'
                     : 'text-muted hover:text-ink'
                 }`}
               >

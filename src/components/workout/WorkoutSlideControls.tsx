@@ -71,7 +71,7 @@ export function WorkoutSlideControls({
           onClick={onPrev}
           disabled={!canGoBack}
           aria-label="Previous set"
-          className="w-12 h-12 min-w-12 min-h-12 rounded-full bg-surface border border-line flex items-center justify-center text-muted hover:text-ink disabled:opacity-30 active:scale-95 transition-transform"
+          className="w-12 h-12 min-w-12 min-h-12 rounded-full glass-button flex items-center justify-center text-muted hover:text-ink disabled:opacity-30 active:scale-95 transition-transform"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
@@ -81,7 +81,7 @@ export function WorkoutSlideControls({
           data-testid="next-set-btn"
           onClick={onNext}
           aria-label="Log set and continue"
-          className="w-[72px] h-[72px] mr-1 rounded-full bg-accent text-on-accent flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.18)] active:scale-95 transition-transform"
+          className="w-[72px] h-[72px] mr-1 rounded-full bg-accent text-on-accent flex items-center justify-center shadow-[0_6px_18px_rgba(0,0,0,0.34)] active:scale-95 transition-transform"
         >
           <ArrowRight className="w-7 h-7" strokeWidth={2.4} />
         </button>
@@ -95,7 +95,7 @@ export function WorkoutSlideControls({
           aria-expanded={menuOpen}
           aria-haspopup="menu"
           onClick={() => setMenuOpen((prev) => !prev)}
-          className="min-h-12 h-12 px-5 rounded-full bg-surface border border-line-strong text-[13px] font-medium text-ink tabular-nums inline-flex items-center gap-2 hover:border-accent/50 transition-colors"
+          className="min-h-12 h-12 px-5 rounded-full glass-button text-[13px] font-medium text-ink tabular-nums inline-flex items-center gap-2 hover:border-line-strong transition-colors"
         >
           <span>
             {isSwitchedExercise
@@ -112,7 +112,7 @@ export function WorkoutSlideControls({
         {menuOpen && (
           <div
             role="menu"
-            className="absolute bottom-full mb-2 z-40 w-[236px] rounded-2xl bg-surface border border-line-strong [box-shadow:var(--shadow-nav)] p-1.5 space-y-0.5"
+            className="absolute bottom-full mb-2 z-40 w-[236px] rounded-2xl glass-sheet p-1.5 space-y-0.5"
           >
             <button
               type="button"

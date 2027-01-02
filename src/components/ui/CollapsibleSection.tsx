@@ -21,12 +21,12 @@ export function CollapsibleSection({
   const [open, setOpen] = useState(defaultOpen);
 
   return (
-    <div className={`rounded-2xl bg-surface border border-line overflow-hidden ${className}`}>
+    <div className={`rounded-2xl glass-card overflow-hidden ${className}`}>
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="w-full min-h-12 px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-elevated/40 transition-colors"
+        className="w-full min-h-12 px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[var(--surface-recessed)]/60 transition-colors"
       >
         <span className="flex items-center gap-2 min-w-0">
           {icon}
@@ -48,7 +48,7 @@ export function CollapsibleSection({
         </span>
       </button>
 
-      {open && <div className="px-4 pb-4 pt-1 border-t border-line/60">{children}</div>}
+      {open && <div className="px-4 pb-4 pt-2 border-t border-[var(--border-hairline)]">{children}</div>}
     </div>
   );
 }

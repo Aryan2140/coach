@@ -1,12 +1,20 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Flame, Plus } from 'lucide-react';
-import { UnitDisplay } from '@/components/ui/UnitDisplay';
-import { accentColorVar } from '@/lib/accentColors';
+import { useOptionalPreferences } from '@/components/providers/PreferencesProvider';
 import { buildMacroProgressBars, computeMacroPercent } from '@/lib/macroHelpers';
 import type { ResolvedMacroTargets } from '@/lib/nutrition';
+import {
+  DEFAULT_UNIT_PREFERENCES,
+  formatNumber,
+  getEnergyParts,
+} from '@/lib/units';
 import type { CustomNutrientDefinition, MacroTotals } from '@/types/database';
+
+const RING_RADIUS = 49;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 export function MacroProgressWidget({
   totals,
@@ -21,115 +29,190 @@ export function MacroProgressWidget({
   onOpenLogMacros: () => void;
   hideLogButton?: boolean;
 }) {
+  const prefersReducedMotion = Boolean(useReducedMotion());
+  const ctx = useOptionalPreferences();
+  const unitPrefs = ctx?.preferences ?? DEFAULT_UNIT_PREFERENCES;
+  const [showRemaining, setShowRemaining] = useState(false);
+
   const energyPct = computeMacroPercent(
     totals.energy_kcal,
     resolvedTargets.energy_kcal
   );
+  const clampedFraction = Math.min(1, Math.max(0, energyPct / 100));
+  const strokeDashoffset = RING_CIRCUMFERENCE * (1 - clampedFraction);
+
+  const consumedParts = getEnergyParts(totals.energy_kcal, unitPrefs, 0);
+  const targetParts = getEnergyParts(resolvedTargets.energy_kcal, unitPrefs, 0);
+  const diffKcal = resolvedTargets.energy_kcal - totals.energy_kcal;
+  const isOver = diffKcal < 0;
+  const remainingParts = getEnergyParts(Math.abs(diffKcal), unitPrefs, 0);
+
+  const primaryConsumed = consumedParts[0];
+  const primaryTarget = targetParts[0];
+  const primaryRemaining = remainingParts[0];
+  const secondaryConsumed = consumedParts[1] ?? null;
+  const secondaryTarget = targetParts[1] ?? null;
+  const secondaryRemaining = remainingParts[1] ?? null;
+
   const bars = buildMacroProgressBars(totals, resolvedTargets, customNutrients);
-  const coreBars = bars.slice(0, 3);
-  const customBars = bars.slice(3);
 
   return (
     <section
       data-testid="widget-macro-progress"
-      className="rounded-2xl bg-surface border border-line p-4 space-y-2.5 flex flex-col justify-between"
+      className="grid grid-cols-[46fr_54fr] gap-2.5 sm:gap-3 items-stretch"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <Flame className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
-          <span className="text-[12px] font-medium text-muted shrink-0">
-            Daily Macros
-          </span>
+      {/* Left Bento Tile: Daily Macros + Tag + Interactive Calorie Ring + Secondary Energy */}
+      <div className="glass-card rounded-2xl p-3 flex flex-col items-center justify-between gap-2 min-w-0">
+        <div className="w-full flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
+          <div className="flex items-center gap-1 min-w-0 shrink-0">
+            <Flame className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
+            <span className="text-[11.5px] font-medium text-muted leading-none">
+              Daily Macros
+            </span>
+          </div>
           {resolvedTargets.profileName && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-accent-tint border border-accent/30 text-[11px] font-medium text-accent truncate max-w-[116px]">
-              <span
-                aria-hidden="true"
-                className="w-1.5 h-1.5 rounded-full shrink-0"
-                style={{
-                  backgroundColor: accentColorVar(resolvedTargets.profileColor),
-                }}
-              />
-              <span className="truncate">{resolvedTargets.profileName}</span>
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--surface-recessed)] border border-[var(--border-hairline)] text-[10px] font-medium text-muted truncate max-w-full leading-none">
+              {resolvedTargets.profileName}
             </span>
           )}
         </div>
 
-        {!hideLogButton && (
-          <button
-            type="button"
-            onClick={onOpenLogMacros}
-            aria-label="Quick log macros"
-            className="h-9 px-3 rounded-xl bg-control border border-line text-ink text-[12px] font-semibold inline-flex items-center gap-1 hover:border-accent/45 transition-colors touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        {/* Circular SVG Calorie Ring — tap to toggle consumed / remaining */}
+        <button
+          type="button"
+          onClick={() => setShowRemaining((prev) => !prev)}
+          aria-pressed={showRemaining}
+          aria-label={
+            showRemaining
+              ? `Showing remaining energy: ${primaryRemaining.value} ${primaryRemaining.unit} ${isOver ? 'over' : 'left'}. Tap to show consumed.`
+              : `Showing consumed energy: ${primaryConsumed.value} of ${primaryTarget.value} ${primaryTarget.unit}. Tap to show remaining.`
+          }
+          className="relative flex items-center justify-center rounded-full shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent touch-manipulation active:scale-[0.98] transition-transform"
+        >
+          <svg
+            viewBox="0 0 120 120"
+            className="w-[106px] h-[106px] sm:w-[114px] sm:h-[114px] -rotate-90"
+            aria-hidden="true"
           >
-            <Plus className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-            <span>Log</span>
-          </button>
-        )}
-      </div>
-
-      <div className="space-y-1.5">
-        <div className="flex items-baseline justify-between gap-2 whitespace-nowrap">
-          <UnitDisplay
-            type="energy"
-            value={totals.energy_kcal}
-            className="whitespace-nowrap !flex-nowrap"
-            primaryClassName="text-[16px] font-semibold text-ink tabular-nums"
-            secondaryClassName="text-[12px] text-muted tabular-nums"
-          />
-          <span className="text-[11px] text-muted tabular-nums shrink-0 flex items-baseline gap-1">
-            <span>/</span>
-            <UnitDisplay
-              type="energy"
-              value={resolvedTargets.energy_kcal}
-              className="whitespace-nowrap !flex-nowrap"
-              primaryClassName="text-[11px] font-medium text-muted tabular-nums"
-              secondaryClassName="text-[10px] text-muted/80 tabular-nums"
+            {/* Empty neutral track */}
+            <circle
+              cx="60"
+              cy="60"
+              r={RING_RADIUS}
+              fill="none"
+              stroke="var(--ring-track)"
+              strokeWidth="7.5"
             />
-          </span>
-        </div>
-
-        <div className="h-1.5 rounded-full bg-control overflow-hidden">
-          <div
-            className="h-full rounded-full transition-[width] duration-300"
-            style={{ width: `${energyPct}%`, backgroundColor: 'var(--tone-sage)' }}
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-3 gap-2.5 pt-0.5">
-        {coreBars.map((m) => (
-          <div key={m.key} className="space-y-1 min-w-0">
-            <div className="flex items-center justify-between gap-1 text-[11px] tabular-nums">
-              <span className="text-muted truncate">{m.label}</span>
-              <span className="text-ink font-semibold shrink-0">
-                {Math.round(m.val)}
-                <span className="text-muted font-normal">/{Math.round(m.target)}</span>
-              </span>
-            </div>
-            <div className="h-1.5 rounded-full bg-control overflow-hidden">
-              <div
-                className="h-full rounded-full transition-[width] duration-300"
-                style={{ width: `${m.pct}%`, backgroundColor: m.color }}
+            {/* Render accent arc ONLY when progress > 0 (zero fake coloured sliver at 0) */}
+            {totals.energy_kcal > 0 && (
+              <motion.circle
+                cx="60"
+                cy="60"
+                r={RING_RADIUS}
+                fill="none"
+                stroke={isOver ? 'var(--accent-coral)' : 'var(--accent-primary)'}
+                strokeWidth="7.5"
+                strokeLinecap="round"
+                strokeDasharray={RING_CIRCUMFERENCE}
+                initial={
+                  prefersReducedMotion
+                    ? { strokeDashoffset }
+                    : { strokeDashoffset: RING_CIRCUMFERENCE }
+                }
+                animate={{ strokeDashoffset }}
+                transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
               />
-            </div>
+            )}
+          </svg>
+
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2 pointer-events-none tabular-nums">
+            <span
+              className={`text-[23px] sm:text-[25px] font-bold leading-none tracking-tight ${
+                showRemaining && isOver ? 'text-danger' : 'text-ink'
+              }`}
+            >
+              {showRemaining
+                ? `${isOver ? '+' : ''}${primaryRemaining.value}`
+                : primaryConsumed.value}
+            </span>
+            <span className="text-[10px] sm:text-[10.5px] text-muted mt-1 leading-none">
+              {showRemaining
+                ? `${primaryRemaining.unit} ${isOver ? 'over' : 'left'}`
+                : `/ ${primaryTarget.value} ${primaryTarget.unit}`}
+            </span>
           </div>
-        ))}
+        </button>
+
+        {/* Secondary Energy Readout (e.g. 0 / 9,552 kJ) */}
+        <div className="text-[11px] text-muted tabular-nums text-center leading-tight truncate max-w-full">
+          {secondaryConsumed && secondaryTarget && secondaryRemaining ? (
+            showRemaining ? (
+              <span className={isOver ? 'text-danger font-medium' : ''}>
+                <span className={isOver ? 'font-semibold' : 'font-semibold text-ink'}>
+                  {isOver ? '+' : ''}
+                  {secondaryRemaining.value}
+                </span>{' '}
+                {secondaryRemaining.unit} {isOver ? 'over' : 'left'}
+              </span>
+            ) : (
+              <span>
+                <span className="font-semibold text-ink">
+                  {secondaryConsumed.value}
+                </span>
+                {' / '}
+                {secondaryTarget.value} {secondaryTarget.unit}
+              </span>
+            )
+          ) : showRemaining ? (
+            <span>Tap for consumed</span>
+          ) : (
+            <span>{formatNumber(energyPct, 0)}% of goal</span>
+          )}
+        </div>
       </div>
 
-      {customBars.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 border-t border-line text-[11px] tabular-nums">
-          {customBars.map((m) => (
-            <span key={m.key} className="text-muted">
-              {m.label}{' '}
-              <strong className="text-ink font-semibold">
-                {Math.round(m.val)}
-              </strong>
-              /{Math.round(m.target)}
-              {m.unit}
-            </span>
+      {/* Right Bento Tile: + Log Button & Evenly Spaced Macro Progress Rows */}
+      <div className="glass-card rounded-2xl p-3 flex flex-col justify-between gap-2 min-w-0">
+        {!hideLogButton && (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={onOpenLogMacros}
+              aria-label="Quick log macros"
+              className="h-8 min-h-[34px] -my-0.5 px-3 rounded-full glass-button text-ink text-[12px] font-semibold inline-flex items-center gap-1 hover:border-line-strong active:scale-[0.97] transition-transform touch-manipulation shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <Plus className="w-3.5 h-3.5 text-ink" aria-hidden="true" />
+              <span>Log</span>
+            </button>
+          </div>
+        )}
+
+        <div className="flex-1 flex flex-col justify-between gap-2.5">
+          {bars.map((m) => (
+            <div key={m.key} className="min-w-0">
+              <div className="flex items-baseline justify-between gap-1.5 text-[11.5px] leading-tight">
+                <span className="font-medium text-muted truncate">{m.label}</span>
+                <span className="tabular-nums shrink-0 whitespace-nowrap">
+                  <span className="font-semibold text-ink">{Math.round(m.val)}</span>
+                  <span className="text-muted">
+                    {' / '}
+                    {Math.round(m.target)}
+                    {m.unit}
+                  </span>
+                </span>
+              </div>
+              <div className="h-[5px] rounded-full bg-[var(--surface-recessed)] overflow-hidden mt-1">
+                {m.val > 0 && (
+                  <div
+                    className="h-full rounded-full bg-accent transition-[width] duration-500 ease-out"
+                    style={{ width: `${Math.min(100, Math.max(3, m.pct))}%` }}
+                  />
+                )}
+              </div>
+            </div>
           ))}
         </div>
-      )}
+      </div>
     </section>
   );
 }

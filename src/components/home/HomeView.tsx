@@ -384,9 +384,20 @@ export function HomeView() {
     day: 'numeric',
   });
 
+  const handleCycleSplit = (delta: -1 | 1) => {
+    if (splits.length <= 1) return;
+    const currentIdx = selectedSplit
+      ? splits.findIndex((s) => s.id === selectedSplit.id)
+      : 0;
+    const safeIdx = currentIdx >= 0 ? currentIdx : 0;
+    const nextIdx = (safeIdx + delta + splits.length) % splits.length;
+    setActiveSplitOverrideId(splits[nextIdx].id);
+  };
+
   return (
     <AppShell
       title="Today"
+      compactBottomClearance
       subtitle={
         pendingWorkoutSyncCount > 0
           ? `${dateLabel} · ${isOffline ? 'Offline' : 'Syncing'} (${pendingWorkoutSyncCount})`
@@ -396,7 +407,7 @@ export function HomeView() {
         <Link
           href="/settings?section=themes"
           aria-label="Theme Settings"
-          className="w-9 h-9 min-w-9 min-h-9 rounded-xl bg-control border border-line flex items-center justify-center text-muted hover:text-ink hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="w-11 h-11 min-w-11 min-h-11 rounded-full glass-button flex items-center justify-center text-muted hover:text-ink transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <Settings className="w-4 h-4" aria-hidden="true" />
         </Link>
@@ -413,13 +424,13 @@ export function HomeView() {
                 setPhaseQuickOpen(true);
               }
             }}
-            className={`h-8 max-w-full px-3 rounded-full bg-control border text-[11px] font-medium inline-flex items-center gap-1.5 tabular-nums transition-colors truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+            className={`h-8 max-w-full px-3 rounded-full glass-button text-[11px] font-medium inline-flex items-center gap-1.5 tabular-nums transition-colors truncate focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
               phaseProgress?.isEnded
                 ? 'border-accent/50 text-ink'
-                : 'border-line hover:border-line-strong text-ink'
+                : 'text-ink hover:border-line-strong'
             }`}
           >
-            <Calendar className="w-3 h-3 text-accent shrink-0" aria-hidden="true" />
+            <Calendar className="w-3 h-3 text-muted shrink-0" aria-hidden="true" />
             <span className="truncate">
               {formatPhasePillText(activePhase, phaseTodayIso)}
             </span>
@@ -430,7 +441,7 @@ export function HomeView() {
       {cardioTimer && (
         <Link
           href="/cardio"
-          className="mb-2.5 flex items-center justify-between rounded-xl border border-accent/35 bg-accent-tint px-3.5 py-2 text-[12px] font-medium text-ink hover:border-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="mb-2.5 flex items-center justify-between rounded-2xl glass-card px-3.5 py-2 text-[12px] font-medium text-ink hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <span className="inline-flex items-center gap-2 min-w-0">
             <Activity className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
@@ -464,7 +475,7 @@ export function HomeView() {
         onCreateSplit={openCreateSplit}
       />
 
-      <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-3">
+      <div className="flex flex-col gap-2.5 sm:gap-3 md:grid md:grid-cols-2 md:gap-3">
         {homeLayout.order.map((widgetId: HomeWidgetId) => {
           if (homeLayout.hidden[widgetId]) return null;
 
@@ -487,6 +498,7 @@ export function HomeView() {
                   activeExerciseCount={activeSplitExercises.length}
                   sessionMode={sessionMode}
                   onSetSessionMode={setSessionMode}
+                  onCycleSplit={handleCycleSplit}
                   onOpenSwitchSplit={() => setSwitchSplitOpen(true)}
                   onOpenWorkout={() => handleOpenCoachWorkout(null)}
                   onCreateSplit={openCreateSplit}
@@ -509,14 +521,14 @@ export function HomeView() {
                 <div
                   key="friends"
                   data-testid="widget-friends-skeleton"
-                  className="md:col-span-2 rounded-2xl bg-surface border border-line p-4 space-y-2.5 animate-pulse"
+                  className="md:col-span-2 rounded-2xl glass-card p-4 space-y-2.5 animate-pulse"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="h-3.5 w-16 rounded bg-elevated" />
-                    <div className="h-7 w-16 rounded-lg bg-elevated" />
+                    <div className="h-3.5 w-16 rounded bg-recessed" />
+                    <div className="h-7 w-16 rounded-full bg-recessed" />
                   </div>
-                  <div className="h-4 w-3/4 rounded bg-elevated" />
-                  <div className="h-3 w-1/2 rounded bg-elevated" />
+                  <div className="h-4 w-3/4 rounded bg-recessed" />
+                  <div className="h-3 w-1/2 rounded bg-recessed" />
                 </div>
               );
             }
@@ -543,13 +555,14 @@ export function HomeView() {
 
           if (widgetId === 'macro_progress') {
             return (
-              <MacroProgressWidget
-                key="macro_progress"
-                totals={totals}
-                resolvedTargets={resolvedTargets}
-                customNutrients={preferences.custom_nutrients ?? []}
-                onOpenLogMacros={openLogMacros}
-              />
+              <div key="macro_progress" className="md:col-span-2">
+                <MacroProgressWidget
+                  totals={totals}
+                  resolvedTargets={resolvedTargets}
+                  customNutrients={preferences.custom_nutrients ?? []}
+                  onOpenLogMacros={openLogMacros}
+                />
+              </div>
             );
           }
 

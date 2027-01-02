@@ -19,7 +19,7 @@ export function ModalSheet({
   icon,
   closeLabel = 'Close',
   maxWidthClass = 'max-w-md',
-  surfaceClass = 'bg-surface',
+  surfaceClass = 'glass-sheet',
   bodyClassName = 'flex-1 overflow-y-auto p-4',
   children,
 }: {
@@ -125,7 +125,7 @@ export function ModalSheet({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 z-[60] bg-[var(--bg-overlay)] backdrop-blur-sm overscroll-none touch-none flex items-end sm:items-center justify-center p-2 sm:p-4"
+          className="fixed inset-0 z-[60] bg-[var(--bg-overlay)] backdrop-blur-[6px] overscroll-none touch-none flex items-end sm:items-center justify-center p-2 sm:p-4"
         >
           <motion.div
             ref={dialogRef}
@@ -138,9 +138,13 @@ export function ModalSheet({
             exit={{ y: 36, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 360, damping: 30 }}
             onClick={(e) => e.stopPropagation()}
-            className={`w-full ${maxWidthClass} max-h-[88dvh] rounded-2xl ${surfaceClass} border border-line-strong flex flex-col overflow-hidden touch-auto focus:outline-none`}
+            className={`w-full ${maxWidthClass} max-h-[88dvh] rounded-2xl ${surfaceClass} flex flex-col overflow-hidden touch-auto focus:outline-none`}
           >
-            <div className="px-4 py-2.5 border-b border-line bg-surface flex items-center justify-between gap-2 shrink-0">
+            <div
+              aria-hidden="true"
+              className="w-9 h-1 rounded-full bg-ink/15 mx-auto mt-2 shrink-0 sm:hidden"
+            />
+            <div className="px-4 py-2.5 border-b border-[var(--border-hairline)] bg-transparent flex items-center justify-between gap-2 shrink-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 min-w-0">
                   {icon}
@@ -156,7 +160,7 @@ export function ModalSheet({
                 type="button"
                 onClick={onClose}
                 aria-label={closeLabel}
-                className="w-12 h-12 min-w-12 min-h-12 -mr-2 rounded-xl flex items-center justify-center text-muted hover:text-ink shrink-0"
+                className="w-11 h-11 min-w-11 min-h-11 -mr-1.5 rounded-full flex items-center justify-center text-muted hover:text-ink transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <X className="w-5 h-5" />
               </button>

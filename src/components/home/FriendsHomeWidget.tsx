@@ -96,20 +96,20 @@ export function FriendsHomeWidget({
   return (
     <section
       data-testid="widget-friends"
-      className="rounded-2xl bg-surface border border-line p-4 space-y-2.5"
+      className="glass-card rounded-2xl p-4 space-y-2.5"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Users className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+          <Users className="w-3.5 h-3.5 text-muted shrink-0" aria-hidden="true" />
           <span className="text-[12px] font-medium text-muted">Friends</span>
         </div>
 
         <Link
           href={callout.ctaHref}
-          className="h-7 px-2.5 rounded-lg bg-control border border-line hover:border-accent/45 text-[11px] font-semibold text-ink inline-flex items-center gap-1 shrink-0 transition-colors"
+          className="h-7 px-2.5 rounded-full glass-button hover:border-line-strong text-[11px] font-semibold text-ink inline-flex items-center gap-1 shrink-0 transition-colors"
         >
           <span>{callout.ctaLabel}</span>
-          <ArrowRight className="w-3 h-3 text-accent" aria-hidden="true" />
+          <ArrowRight className="w-3 h-3 text-muted" aria-hidden="true" />
         </Link>
       </div>
 
@@ -134,10 +134,10 @@ export function FriendsHomeWidget({
                 aria-pressed={active}
                 aria-label={`React ${info.label}`}
                 onClick={() => void handleReact(emoji)}
-                className={`h-7 px-2 rounded-lg text-[11.5px] border inline-flex items-center gap-1 transition-colors tabular-nums ${
+                className={`h-7 px-2.5 rounded-full text-[11.5px] inline-flex items-center gap-1 transition-colors tabular-nums ${
                   active
-                    ? 'bg-accent-tint border-accent/45 text-accent font-semibold'
-                    : 'bg-control border-line text-muted hover:text-ink'
+                    ? 'bg-accent text-on-accent font-semibold'
+                    : 'glass-recessed text-muted hover:text-ink'
                 }`}
               >
                 <span aria-hidden="true">{info.glyph}</span>
@@ -151,14 +151,14 @@ export function FriendsHomeWidget({
       {extraMeals.length > 0 && (
         <div
           data-testid="friends-home-meals"
-          className="border-t border-line pt-2.5 space-y-2"
+          className="border-t border-[var(--border-hairline)] pt-2.5 space-y-2"
         >
           {extraMeals.map((m) => (
             <div key={m.id} className="space-y-0.5">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <UtensilsCrossed
-                    className="w-3.5 h-3.5 text-accent shrink-0"
+                    className="w-3.5 h-3.5 text-muted shrink-0"
                     aria-hidden="true"
                   />
                   <span className="text-[12.5px] font-medium text-ink truncate">

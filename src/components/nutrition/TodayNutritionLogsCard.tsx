@@ -13,7 +13,7 @@ export function TodayNutritionLogsCard({
   onEditLog: (log: NutritionLog) => void;
 }) {
   return (
-    <section className="rounded-2xl bg-surface border border-line p-4 space-y-2.5">
+    <section className="rounded-2xl glass-card p-4 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[14px] font-semibold text-ink">
           Logged Today
@@ -28,7 +28,7 @@ export function TodayNutritionLogsCard({
           No entries logged today.
         </p>
       ) : (
-        <div className="divide-y divide-line border-t border-line">
+        <div className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)]">
           {todayLogs.map((item) => (
             <div
               key={item.id}
@@ -53,7 +53,7 @@ export function TodayNutritionLogsCard({
                   type="button"
                   onClick={() => onEditLog(item)}
                   aria-label={`Edit ${item.label}`}
-                  className="w-9 h-9 rounded-lg bg-control border border-line flex items-center justify-center text-muted hover:text-ink hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  className="w-9 h-9 rounded-full glass-button flex items-center justify-center text-muted hover:text-ink transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>

@@ -662,19 +662,19 @@ export function ProgressView() {
               ) : (
                 <>
                   <div className="grid grid-cols-3 gap-2">
-                    <div className="rounded-xl bg-elevated border border-line p-2.5">
+                    <div className="rounded-xl glass-recessed p-2.5">
                       <div className="text-[10.5px] text-muted">Progressing</div>
                       <div className="text-[16px] font-semibold text-accent">
                         {overloadVelocity.progressingCount}
                       </div>
                     </div>
-                    <div className="rounded-xl bg-elevated border border-line p-2.5">
+                    <div className="rounded-xl glass-recessed p-2.5">
                       <div className="text-[10.5px] text-muted">Holding</div>
                       <div className="text-[16px] font-semibold text-ink">
                         {overloadVelocity.holdingCount}
                       </div>
                     </div>
-                    <div className="rounded-xl bg-elevated border border-line p-2.5">
+                    <div className="rounded-xl glass-recessed p-2.5">
                       <div className="text-[10.5px] text-muted">Stalling</div>
                       <div className="text-[16px] font-semibold text-danger">
                         {overloadVelocity.stallingCount}
@@ -689,7 +689,7 @@ export function ProgressView() {
                         {overloadVelocity.topGainers.map((lift) => (
                           <div
                             key={lift.exerciseId}
-                            className="rounded-xl bg-elevated border border-line px-3 py-2 flex items-center justify-between gap-2 text-[12px]"
+                            className="rounded-xl glass-recessed px-3 py-2 flex items-center justify-between gap-2 text-[12px]"
                           >
                             <span className="font-medium text-ink truncate">
                               {lift.exerciseName}
@@ -710,7 +710,7 @@ export function ProgressView() {
                         {overloadVelocity.stalledLifts.map((lift) => (
                           <div
                             key={lift.exerciseId}
-                            className="rounded-xl bg-elevated border border-line px-3 py-2 flex items-center justify-between gap-2 text-[12px]"
+                            className="rounded-xl glass-recessed px-3 py-2 flex items-center justify-between gap-2 text-[12px]"
                           >
                             <span className="font-medium text-ink truncate">
                               {lift.exerciseName}
@@ -778,7 +778,7 @@ export function ProgressView() {
               ) : (
                 <>
                   <div className="grid grid-cols-3 gap-2">
-                    <div className="rounded-xl bg-elevated border border-line p-2.5">
+                    <div className="rounded-xl glass-recessed p-2.5">
                       <div className="text-[10.5px] text-muted">Avg Energy</div>
                       <div className="text-[14px] font-semibold text-ink">
                         {avgDisplayEnergy.toLocaleString()} {energyUnit}
@@ -788,7 +788,7 @@ export function ProgressView() {
                         {deltaDisplayEnergy} vs goal
                       </div>
                     </div>
-                    <div className="rounded-xl bg-elevated border border-line p-2.5">
+                    <div className="rounded-xl glass-recessed p-2.5">
                       <div className="text-[10.5px] text-muted">Avg Protein</div>
                       <div className="text-[14px] font-semibold text-accent">
                         {macroAdherence.avgProteinG}g
@@ -799,7 +799,7 @@ export function ProgressView() {
                           : `${macroAdherence.loggedDays}d avg`}
                       </div>
                     </div>
-                    <div className="rounded-xl bg-elevated border border-line p-2.5">
+                    <div className="rounded-xl glass-recessed p-2.5">
                       <div className="text-[10.5px] text-muted">Target Hit</div>
                       <div className="text-[14px] font-semibold text-ink">
                         {macroAdherence.proteinHitRatePct}%
@@ -2049,7 +2049,7 @@ export function ProgressView() {
       rightSlot={
         <Link
           href="/settings?section=progress"
-          className="h-9 px-3 rounded-xl border border-line bg-control text-[12px] font-medium text-muted hover:text-ink hover:border-line-strong inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="h-10 px-3.5 rounded-full glass-button text-[12px] font-medium text-muted hover:text-ink inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
           <span>Edit</span>
@@ -2090,7 +2090,7 @@ export function ProgressView() {
             );
             tabEl?.focus();
           }}
-          className="flex items-center gap-1 p-1 rounded-2xl bg-surface border border-line"
+          className="flex items-center gap-1 p-1 rounded-full glass-recessed border border-[var(--border-hairline)]"
         >
           {PROGRESS_SECTIONS.map((sec) => {
             const Icon = sec.icon;
@@ -2107,10 +2107,10 @@ export function ProgressView() {
                 title={sec.label}
                 tabIndex={active ? 0 : -1}
                 onClick={() => setActiveSection(sec.id)}
-                className={`h-10 rounded-xl inline-flex items-center justify-center overflow-hidden transition-[flex-grow,background-color,border-color,color,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`h-10 rounded-full inline-flex items-center justify-center overflow-hidden transition-[flex-grow,background-color,color,padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   active
-                    ? 'flex-[2.4] px-3 bg-elevated border border-accent/40 text-accent font-semibold'
-                    : 'flex-1 px-0 border border-transparent text-muted font-medium hover:text-ink'
+                    ? 'flex-[2.4] px-3 bg-accent text-on-accent font-semibold'
+                    : 'flex-1 px-0 text-muted font-medium hover:text-ink'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -2178,7 +2178,7 @@ export function ProgressView() {
                 );
                 tabEl?.focus();
               }}
-              className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-control border border-line"
+              className="grid grid-cols-4 gap-1 p-1 rounded-full glass-recessed border border-[var(--border-hairline)]"
             >
               {TIMEFRAMES.map((tf) => {
                 const active = timeframe === tf;
@@ -2192,10 +2192,10 @@ export function ProgressView() {
                     aria-controls={`progress-panel-${activeSection}`}
                     tabIndex={active ? 0 : -1}
                     onClick={() => setTimeframe(tf)}
-                    className={`h-9 rounded-[10px] text-[12px] tabular-nums transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                    className={`h-9 rounded-full text-[12px] tabular-nums transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                       active
-                        ? 'bg-surface border border-accent/40 text-accent font-semibold'
-                        : 'border border-transparent text-muted font-medium hover:text-ink'
+                        ? 'bg-accent text-on-accent font-semibold'
+                        : 'text-muted font-medium hover:text-ink'
                     }`}
                   >
                     {tf}
@@ -2205,13 +2205,13 @@ export function ProgressView() {
             </div>
 
             {visibleTabChartIds.length === 0 ? (
-              <div className="rounded-2xl bg-surface border border-line p-5 text-center space-y-2">
+              <div className="rounded-2xl glass-card p-5 text-center space-y-2">
                 <p className="text-[13px] font-medium text-ink">
                   All charts in this tab are hidden.
                 </p>
                 <Link
                   href="/settings?section=progress"
-                  className="inline-flex h-9 px-3.5 rounded-xl bg-control border border-line text-[12px] font-semibold text-accent hover:border-accent/45 items-center"
+                  className="inline-flex h-9 px-3.5 rounded-full glass-button text-[12px] font-semibold text-ink hover:border-line-strong items-center"
                 >
                   Manage Progress Cards
                 </Link>

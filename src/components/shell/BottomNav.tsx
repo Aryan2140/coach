@@ -40,12 +40,12 @@ function AnimatedHomeIcon({
     <motion.svg
       viewBox="0 0 24 24"
       fill="none"
-      className="w-[20px] h-[20px]"
+      className="w-[19px] h-[19px]"
       initial={false}
       animate={
         reducedMotion
           ? { y: 0 }
-          : { y: active ? [0, -2.5, 0.5, 0] : 0, scale: active ? [1, 1.08, 1] : 1 }
+          : { y: active ? [0, -2, 0.5, 0] : 0, scale: active ? [1, 1.06, 1] : 1 }
       }
       transition={{ duration: 0.36, ease: 'easeOut' }}
     >
@@ -56,11 +56,7 @@ function AnimatedHomeIcon({
         strokeLinecap="round"
         strokeLinejoin="round"
         initial={false}
-        animate={
-          reducedMotion
-            ? { fillOpacity: active ? 0.14 : 0 }
-            : { fillOpacity: active ? 0.14 : 0 }
-        }
+        animate={{ fillOpacity: active ? 0.14 : 0 }}
         fill="currentColor"
       />
       <motion.path
@@ -71,7 +67,7 @@ function AnimatedHomeIcon({
         strokeLinejoin="round"
         initial={false}
         animate={
-          reducedMotion ? undefined : { opacity: active ? [0.4, 1] : 0.75 }
+          reducedMotion ? undefined : { opacity: active ? [0.45, 1] : 0.78 }
         }
         transition={{ duration: 0.25 }}
       />
@@ -88,15 +84,14 @@ function AnimatedNutritionIcon({
 }) {
   const sw = active ? 2.2 : 1.75;
   return (
-    <svg viewBox="0 0 24 24" fill="none" className="w-[20px] h-[20px] overflow-visible">
-      {/* Fork */}
+    <svg viewBox="0 0 24 24" fill="none" className="w-[19px] h-[19px] overflow-visible">
       <motion.g
         style={{ transformOrigin: '8px 18px' }}
         initial={false}
         animate={
           reducedMotion
             ? { rotate: 0 }
-            : { rotate: active ? [0, -11, 5, 0] : 0, y: active ? [0, -1, 0] : 0 }
+            : { rotate: active ? [0, -10, 4, 0] : 0, y: active ? [0, -1, 0] : 0 }
         }
         transition={{ duration: 0.42, ease: 'easeOut' }}
       >
@@ -108,14 +103,13 @@ function AnimatedNutritionIcon({
           strokeLinejoin="round"
         />
       </motion.g>
-      {/* Knife */}
       <motion.g
         style={{ transformOrigin: '17px 18px' }}
         initial={false}
         animate={
           reducedMotion
             ? { rotate: 0 }
-            : { rotate: active ? [0, 11, -5, 0] : 0, y: active ? [0, -1, 0] : 0 }
+            : { rotate: active ? [0, 10, -4, 0] : 0, y: active ? [0, -1, 0] : 0 }
         }
         transition={{ duration: 0.42, ease: 'easeOut', delay: active ? 0.04 : 0 }}
       >
@@ -147,11 +141,11 @@ function AnimatedCardioIcon({
     <motion.svg
       viewBox="0 0 24 24"
       fill="none"
-      className="w-[21px] h-[21px] overflow-visible"
+      className="w-[20px] h-[20px] overflow-visible"
       initial={false}
       animate={
         beating
-          ? { scale: [1, 1.14, 0.96, 1.06, 1] }
+          ? { scale: [1, 1.12, 0.96, 1.05, 1] }
           : { scale: 1 }
       }
       transition={
@@ -164,7 +158,6 @@ function AnimatedCardioIcon({
           : { duration: 0.22 }
       }
     >
-      {/* Subtle Heart Outline */}
       <motion.path
         d="M12 20.2s-7.4-4.7-9.2-9C1.2 7.5 3.6 4 7.3 4c2.1 0 3.7 1.1 4.7 2.6C13 5.1 14.6 4 16.7 4c3.7 0 6.1 3.5 4.5 7.2-1.8 4.3-9.2 9-9.2 9Z"
         stroke="currentColor"
@@ -174,7 +167,6 @@ function AnimatedCardioIcon({
         initial={false}
         animate={{ fillOpacity: active ? 0.16 : 0 }}
       />
-      {/* Single crisp ECG line: sweeps off right, reappears from left, resets to original */}
       <motion.path
         d="M4.2 12.2h3.1l1.4-2.8 2 5.4 1.8-4 1.1 1.4h6.2"
         stroke="currentColor"
@@ -214,7 +206,7 @@ function AnimatedProgressIcon({
 }) {
   const sw = active ? 2.2 : 1.75;
   return (
-    <svg viewBox="0 0 24 24" fill="none" className="w-[20px] h-[20px] overflow-visible">
+    <svg viewBox="0 0 24 24" fill="none" className="w-[19px] h-[19px] overflow-visible">
       <path
         d="M3.5 3.5v16a1 1 0 0 0 1 1h16"
         stroke="currentColor"
@@ -245,7 +237,7 @@ function AnimatedProgressIcon({
         animate={
           reducedMotion
             ? { scale: active ? 1 : 0 }
-            : { scale: active ? [0, 1.35, 1] : 0 }
+            : { scale: active ? [0, 1.3, 1] : 0 }
         }
         transition={{ duration: 0.5, delay: active ? 0.42 : 0, ease: 'easeOut' }}
       />
@@ -271,22 +263,12 @@ function BarbellIcon({
           ? { rotate: -45, scale: 1 }
           : {
               rotate: active ? [-55, -39, -47, -45] : -45,
-              scale: active ? [0.94, 1.07, 0.99, 1] : 1,
+              scale: active ? [0.94, 1.06, 0.99, 1] : 1,
             }
       }
       transition={{ duration: 0.78, ease: [0.22, 1, 0.36, 1] }}
     >
-      {/* Centre Handle Shaft */}
-      <rect
-        x="6.5"
-        y="10.75"
-        width="11"
-        height="2.5"
-        rx="1.25"
-        fill="currentColor"
-      />
-
-      {/* Left Inner Plate */}
+      <rect x="6.5" y="10.75" width="11" height="2.5" rx="1.25" fill="currentColor" />
       <motion.rect
         x="5.2"
         y="6.5"
@@ -298,31 +280,14 @@ function BarbellIcon({
         animate={reducedMotion ? undefined : { x: active ? [-1.8, 0.35, 0] : 0 }}
         transition={{ duration: 0.62, ease: 'easeOut' }}
       />
-      {/* Left Outer Plates (slightly staggered clack) */}
       <motion.g
         initial={false}
         animate={reducedMotion ? undefined : { x: active ? [-2.7, 0.25, 0] : 0 }}
         transition={{ duration: 0.68, delay: active ? 0.08 : 0, ease: 'easeOut' }}
       >
-        <rect
-          x="2.3"
-          y="8.25"
-          width="2.3"
-          height="7.5"
-          rx="1.1"
-          fill="currentColor"
-        />
-        <rect
-          x="0.7"
-          y="10.75"
-          width="1.3"
-          height="2.5"
-          rx="0.65"
-          fill="currentColor"
-        />
+        <rect x="2.3" y="8.25" width="2.3" height="7.5" rx="1.1" fill="currentColor" />
+        <rect x="0.7" y="10.75" width="1.3" height="2.5" rx="0.65" fill="currentColor" />
       </motion.g>
-
-      {/* Right Inner Plate */}
       <motion.rect
         x="16.2"
         y="6.5"
@@ -334,28 +299,13 @@ function BarbellIcon({
         animate={reducedMotion ? undefined : { x: active ? [1.8, -0.35, 0] : 0 }}
         transition={{ duration: 0.62, ease: 'easeOut' }}
       />
-      {/* Right Outer Plates (slightly staggered clack) */}
       <motion.g
         initial={false}
         animate={reducedMotion ? undefined : { x: active ? [2.7, -0.25, 0] : 0 }}
         transition={{ duration: 0.68, delay: active ? 0.08 : 0, ease: 'easeOut' }}
       >
-        <rect
-          x="19.4"
-          y="8.25"
-          width="2.3"
-          height="7.5"
-          rx="1.1"
-          fill="currentColor"
-        />
-        <rect
-          x="22"
-          y="10.75"
-          width="1.3"
-          height="2.5"
-          rx="0.65"
-          fill="currentColor"
-        />
+        <rect x="19.4" y="8.25" width="2.3" height="7.5" rx="1.1" fill="currentColor" />
+        <rect x="22" y="10.75" width="1.3" height="2.5" rx="0.65" fill="currentColor" />
       </motion.g>
     </motion.svg>
   );
@@ -423,21 +373,22 @@ export function BottomNav() {
         key={tab.href}
         href={tab.href}
         aria-current={active ? 'page' : undefined}
-        className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] min-w-[48px] transition-colors ${
+        className={`relative flex flex-col items-center justify-center gap-0.5 h-[48px] min-h-[48px] min-w-[48px] rounded-full transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
           active ? 'text-accent' : 'text-muted hover:text-ink'
         }`}
       >
         {active && (
           <motion.span
-            layoutId={prefersReducedMotion ? undefined : 'bottom-nav-indicator'}
-            aria-hidden
-            className="absolute top-0 inset-x-4 h-[2px] rounded-full bg-accent"
+            layoutId={prefersReducedMotion ? undefined : 'bottom-nav-active-pill'}
+            transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+            aria-hidden="true"
+            className="absolute inset-0 rounded-full bg-[var(--nav-active-pill)] border border-[var(--border-hairline)]"
           />
         )}
         <motion.div
           whileTap={prefersReducedMotion ? undefined : { scale: 0.92 }}
           transition={{ type: 'spring', stiffness: 480, damping: 30 }}
-          className="relative flex flex-col items-center justify-center gap-0.5"
+          className="relative z-10 flex flex-col items-center justify-center gap-0.5"
         >
           <div className="relative flex items-center justify-center">
             {renderIcon(tab.kind, active)}
@@ -448,7 +399,7 @@ export function BottomNav() {
               />
             )}
           </div>
-          <span className="text-[10px] font-medium tracking-tight">
+          <span className="text-[10px] font-medium tracking-tight leading-none">
             {tab.label}
           </span>
         </motion.div>
@@ -457,56 +408,48 @@ export function BottomNav() {
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-50 bg-[var(--bg-nav)] backdrop-blur-md border-t border-line pb-[env(safe-area-inset-bottom)]">
+    <div className="fixed inset-x-0 bottom-0 z-50 pointer-events-none px-4 pb-[max(12px,env(safe-area-inset-bottom))]">
       <nav
         aria-label="Primary Navigation"
-        className="grid grid-cols-[1fr_1fr_auto_1fr_1fr] items-center h-[58px] px-1 max-w-lg mx-auto"
+        className="pointer-events-auto relative mx-auto max-w-[420px] h-[60px] rounded-full glass-dock px-1.5 grid grid-cols-[1fr_1fr_auto_1fr_1fr] items-center gap-0.5"
       >
         {LEFT_TABS.map(renderTab)}
 
-        <div className="flex items-center justify-center px-2">
+        <div className="flex items-center justify-center px-1.5">
           <Link
             href="/workout"
             aria-label="Workout"
             aria-current={workoutActive ? 'page' : undefined}
-            className="relative flex flex-col items-center justify-center -mt-2 min-w-[64px] min-h-[56px]"
+            className="relative flex items-center justify-center min-w-[64px] min-h-[64px] -my-2 rounded-full touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <motion.div
-              whileTap={prefersReducedMotion ? undefined : { scale: 0.92 }}
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.93 }}
               animate={
-                prefersReducedMotion ? undefined : { y: workoutActive ? -2 : 0 }
+                prefersReducedMotion ? undefined : { y: workoutActive ? -1 : 0 }
               }
               transition={{ type: 'spring', stiffness: 500, damping: 32 }}
               className="relative flex items-center justify-center"
             >
-              {/* In-progress session breathing ring */}
               {hasInProgressWorkout && !prefersReducedMotion && (
                 <motion.span
-                  aria-hidden
-                  animate={{ opacity: [0.18, 0, 0.18], scale: [1, 1.12, 1] }}
+                  aria-hidden="true"
+                  animate={{ opacity: [0.22, 0, 0.22], scale: [1, 1.1, 1] }}
                   transition={{
                     duration: 3.5,
                     repeat: Infinity,
                     ease: 'easeInOut',
                   }}
-                  className="absolute inset-0 rounded-full border-2 border-accent pointer-events-none"
+                  className="absolute inset-0 rounded-full border border-accent pointer-events-none"
                 />
               )}
 
-              {/* Active hairline focus ring */}
-              {workoutActive && (
-                <motion.span
-                  aria-hidden
-                  initial={
-                    prefersReducedMotion ? false : { scale: 0.88, opacity: 0 }
-                  }
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ duration: 0.2, ease: 'easeOut' }}
-                  className="absolute -inset-1 rounded-full border border-accent/50 pointer-events-none"
-                />
-              )}
-
-              <div className="w-16 h-16 rounded-full bg-accent text-on-accent flex items-center justify-center shadow-lg border-4 border-[var(--bg-canvas)]">
+              <div
+                className={`w-[64px] h-[64px] rounded-full bg-accent text-on-accent flex items-center justify-center shadow-[0_6px_18px_rgba(0,0,0,0.38)] ring-[3px] transition-transform ${
+                  workoutActive
+                    ? 'ring-accent/40'
+                    : 'ring-[var(--bg-canvas)]/60'
+                }`}
+              >
                 <BarbellIcon
                   active={workoutActive}
                   reducedMotion={prefersReducedMotion}

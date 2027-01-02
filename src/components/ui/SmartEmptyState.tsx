@@ -27,27 +27,27 @@ export function SmartEmptyState({
   className?: string;
 }) {
   const getBtnClass = (variant: SmartEmptyAction['variant']) => {
-    const height = compact ? 'min-h-12 px-3.5 text-[13px]' : 'h-12 px-4 text-[13px]';
+    const height = compact ? 'min-h-11 px-4 text-[13px]' : 'h-12 px-5 text-[13px]';
     if (variant === 'primary') {
-      return `${height} rounded-xl bg-accent text-on-accent font-semibold inline-flex items-center gap-1.5`;
+      return `${height} rounded-full bg-accent text-on-accent font-semibold inline-flex items-center gap-1.5`;
     }
     if (variant === 'secondary') {
-      return `${height} rounded-xl bg-positive text-on-positive font-semibold inline-flex items-center gap-1.5`;
+      return `${height} rounded-full bg-positive text-on-positive font-semibold inline-flex items-center gap-1.5`;
     }
-    return `${height} rounded-xl bg-surface border border-line-strong text-ink font-medium inline-flex items-center gap-1.5`;
+    return `${height} rounded-full glass-button text-ink font-medium inline-flex items-center gap-1.5`;
   };
 
   return (
     <div
-      className={`rounded-xl bg-elevated/60 border border-dashed border-line-strong ${
+      className={`rounded-xl glass-recessed ${
         compact ? 'p-3' : 'p-5'
       } flex flex-col items-center text-center gap-2.5 ${className}`}
     >
       {icon && (
         <div
           className={`${
-            compact ? 'w-9 h-9 rounded-xl' : 'w-11 h-11 rounded-2xl'
-          } bg-surface border border-line flex items-center justify-center text-accent`}
+            compact ? 'w-9 h-9 rounded-full' : 'w-11 h-11 rounded-full'
+          } glass-button flex items-center justify-center text-muted`}
         >
           {icon}
         </div>
